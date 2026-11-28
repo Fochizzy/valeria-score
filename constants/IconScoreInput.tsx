@@ -1,6 +1,6 @@
 import React from 'react'
 import { View, Text, TextInput, Image, StyleSheet, ImageSourcePropType } from 'react-native'
-import { theme } from '../theme/theme'
+import { theme } from '../constants/theme'
 
 type Props = {
   label: string

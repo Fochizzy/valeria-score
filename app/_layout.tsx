@@ -20,7 +20,6 @@ export default function Layout() {
           contentStyle: {
             backgroundColor: theme.colors.background,
           },
-          headerBackTitleVisible: false,
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />

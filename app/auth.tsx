@@ -1,21 +1,23 @@
 import { useState } from 'react'
 import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
   Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
+  Text,
+  TextInput,
+  View,
 } from 'react-native'
 import { router } from 'expo-router'
-import { supabase } from '../lib/supabase'
-import { theme } from '../constants/theme'
 
-const logo = require('../assets/valeria_logo.jpeg')
+import AuthEntryHeroCard from '../components/AuthEntryHeroCard'
+import { authEntrySharedStyles as styles } from '../components/auth-entry-shared-styles'
+import {
+  buildAuthSubmissionInput,
+  resolveAuthSuccessRoute,
+} from '../lib/auth-screen-state'
+import { supabase } from '../lib/supabase'
 
 export default function AuthScreen() {
   const [displayName, setDisplayName] = useState('')
@@ -23,23 +25,29 @@ export default function AuthScreen() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const signUp = async () => {
+  async function signUp() {
+    const submission = buildAuthSubmissionInput({
+      displayName,
+      email,
+      password,
+    })
+
     try {
       setLoading(true)
 
       const { error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
+        email: submission.email,
+        password: submission.password,
         options: {
           data: {
-            display_name: displayName.trim(),
+            display_name: submission.displayName,
           },
         },
       })
 
       if (error) throw error
       Alert.alert('Success', 'Account created. You can now use the app.')
-      router.replace('/home')
+      router.replace(resolveAuthSuccessRoute())
     } catch (err: any) {
       Alert.alert('Sign up failed', err.message ?? 'Unknown error')
     } finally {
@@ -47,17 +55,23 @@ export default function AuthScreen() {
     }
   }
 
-  const signIn = async () => {
+  async function signIn() {
+    const submission = buildAuthSubmissionInput({
+      displayName,
+      email,
+      password,
+    })
+
     try {
       setLoading(true)
 
       const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+        email: submission.email,
+        password: submission.password,
       })
 
       if (error) throw error
-      router.replace('/home')
+      router.replace(resolveAuthSuccessRoute())
     } catch (err: any) {
       Alert.alert('Sign in failed', err.message ?? 'Unknown error')
     } finally {
@@ -67,7 +81,7 @@ export default function AuthScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.keyboard}
+      style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -75,54 +89,51 @@ export default function AuthScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.container}>
-          <View style={styles.heroCard}>
-            <View style={styles.logoFrame}>
-              <Image source={logo} style={styles.logo} resizeMode="contain" />
-            </View>
-
-            <Text style={styles.kicker}>Valeria Score Ledger</Text>
-            <Text style={styles.title}>Enter the Realm</Text>
-            <Text style={styles.subtitle}>
-              Sign in to track your duke, record final scoring, and compare totals across the table.
-            </Text>
-          </View>
+        <View style={styles.content}>
+          <AuthEntryHeroCard
+            kicker="Valeria Score Ledger"
+            title="Enter the Realm"
+            subtitle="Sign in to track your duke, record final scoring, and compare totals across the table."
+          />
 
           <View style={styles.formCard}>
             <Text style={styles.sectionTitle}>Player Access</Text>
 
             <TextInput
               placeholder="Display Name"
-              placeholderTextColor={theme.colors.textMuted}
+              placeholderTextColor="#A79BC9"
               value={displayName}
               onChangeText={setDisplayName}
               style={styles.input}
               autoCapitalize="words"
+              editable={!loading}
             />
 
             <TextInput
               placeholder="Email"
-              placeholderTextColor={theme.colors.textMuted}
+              placeholderTextColor="#A79BC9"
               value={email}
               onChangeText={setEmail}
               style={styles.input}
               autoCapitalize="none"
               keyboardType="email-address"
+              editable={!loading}
             />
 
             <TextInput
               placeholder="Password"
-              placeholderTextColor={theme.colors.textMuted}
+              placeholderTextColor="#A79BC9"
               value={password}
               onChangeText={setPassword}
               style={styles.input}
               secureTextEntry
+              editable={!loading}
             />
 
             <Pressable
               style={({ pressed }) => [
                 styles.primaryButton,
-                pressed && styles.buttonPressed,
+                pressed && styles.pressed,
                 loading && styles.buttonDisabled,
               ]}
               onPress={signUp}
@@ -136,7 +147,7 @@ export default function AuthScreen() {
             <Pressable
               style={({ pressed }) => [
                 styles.secondaryButton,
-                pressed && styles.buttonPressed,
+                pressed && styles.pressed,
                 loading && styles.buttonDisabled,
               ]}
               onPress={signIn}
@@ -150,123 +161,3 @@ export default function AuthScreen() {
     </KeyboardAvoidingView>
   )
 }
-
-const styles = StyleSheet.create({
-  keyboard: {
-    flex: 1,
-    backgroundColor: '#140F1F',
-  },
-  scrollContent: {
-    flexGrow: 1,
-  },
-  container: {
-    flex: 1,
-    padding: 20,
-    justifyContent: 'center',
-    backgroundColor: '#140F1F',
-  },
-  heroCard: {
-    backgroundColor: '#1E152C',
-    borderRadius: 24,
-    padding: 22,
-    marginBottom: 16,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#4F3A72',
-  },
-  logoFrame: {
-    width: 180,
-    height: 108,
-    borderRadius: 18,
-    backgroundColor: '#2A1E3E',
-    borderWidth: 1,
-    borderColor: '#9272D8',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-    padding: 8,
-  },
-  logo: {
-    width: 150,
-    height: 84,
-  },
-  kicker: {
-    color: '#BCAEE0',
-    fontSize: 11,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 4,
-  },
-  title: {
-    color: '#FFF8FF',
-    fontSize: 28,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    color: '#CFC3E8',
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 21,
-  },
-  formCard: {
-    backgroundColor: '#1E152C',
-    borderRadius: 24,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: '#4F3A72',
-  },
-  sectionTitle: {
-    color: '#E6D8FF',
-    fontSize: 17,
-    fontWeight: '900',
-    marginBottom: 14,
-  },
-  input: {
-    backgroundColor: '#180F23',
-    color: '#FFFFFF',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#5A4380',
-    fontSize: 15,
-  },
-  primaryButton: {
-    backgroundColor: '#7046C9',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#AF92F5',
-    paddingVertical: 15,
-    marginTop: 6,
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  secondaryButton: {
-    backgroundColor: '#2A1E3E',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#6A4D98',
-    paddingVertical: 15,
-    marginTop: 12,
-  },
-  secondaryButtonText: {
-    color: '#E2D4FF',
-    textAlign: 'center',
-    fontWeight: '900',
-    fontSize: 16,
-  },
-  buttonPressed: {
-    opacity: 0.92,
-  },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-})

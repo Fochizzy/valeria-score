@@ -1,23 +1,41 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  View,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
-  Pressable,
-  StyleSheet,
-  ScrollView,
-  Alert,
+  View,
 } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
+
 import {
   createSharedGuestProfile,
   getGuestProfileByPlayerId,
   type GuestProfile,
 } from '../lib/guestProfiles'
+import {
+  buildGuestPlayerProfileMeta,
+  buildGuestPlayerScoreRoute,
+  normalizeGuestPlayerRouteParams,
+  prepareGuestPlayerCreateInput,
+  validateGuestPlayerSearch,
+} from '../lib/guest-player-screen-state'
 import { normalizePlayerId } from '../lib/profile'
 
 export default function GuestPlayerScreen() {
   const params = useLocalSearchParams<{ sessionId?: string; joinCode?: string }>()
+
+  const routeParams = useMemo(
+    () =>
+      normalizeGuestPlayerRouteParams({
+        sessionId: typeof params.sessionId === 'string' ? params.sessionId : '',
+        joinCode: typeof params.joinCode === 'string' ? params.joinCode : '',
+      }),
+    [params.joinCode, params.sessionId]
+  )
+
   const [displayName, setDisplayName] = useState('')
   const [playerIdSearch, setPlayerIdSearch] = useState('')
   const [newPlayerId, setNewPlayerId] = useState('')
@@ -26,30 +44,21 @@ export default function GuestPlayerScreen() {
   const [creating, setCreating] = useState(false)
 
   function continueWithProfile(profile: GuestProfile) {
-    router.push({
-      pathname: '/score',
-      params: {
-        sessionId: typeof params.sessionId === 'string' ? params.sessionId : '',
-        joinCode: typeof params.joinCode === 'string' ? params.joinCode : '',
-        guestMode: '1',
-        guestName: profile.display_name,
-        guestProfileId: profile.id,
-      },
-    })
+    router.push(buildGuestPlayerScoreRoute(profile, routeParams))
   }
 
   async function handleSearchByPlayerId() {
+    const searchState = validateGuestPlayerSearch(playerIdSearch)
+
+    if (searchState.error) {
+      Alert.alert(searchState.error.title, searchState.error.message)
+      return
+    }
+
     try {
-      const value = normalizePlayerId(playerIdSearch)
-
-      if (!value) {
-        Alert.alert('Missing Player ID', 'Enter a Player ID first.')
-        return
-      }
-
       setLoading(true)
 
-      const profile = await getGuestProfileByPlayerId(value)
+      const profile = await getGuestProfileByPlayerId(searchState.playerId)
 
       if (!profile) {
         setResults([])
@@ -66,31 +75,20 @@ export default function GuestPlayerScreen() {
   }
 
   async function handleCreate() {
+    const createState = prepareGuestPlayerCreateInput({
+      displayName,
+      playerId: newPlayerId,
+    })
+
+    if (createState.error) {
+      Alert.alert(createState.error.title, createState.error.message)
+      return
+    }
+
     try {
-      const trimmedName = displayName.trim()
-      const trimmedPlayerId = normalizePlayerId(newPlayerId)
-
-      if (!trimmedName) {
-        Alert.alert('Missing name', 'Enter a player name first.')
-        return
-      }
-
-      if (!trimmedPlayerId) {
-        Alert.alert('Missing Player ID', 'Enter a Player ID for the guest player.')
-        return
-      }
-
-      if (trimmedPlayerId.length < 3) {
-        Alert.alert('Player ID too short', 'Use at least 3 characters.')
-        return
-      }
-
       setCreating(true)
 
-      const profile = await createSharedGuestProfile({
-        displayName: trimmedName,
-        publicPlayerId: trimmedPlayerId,
-      })
+      const profile = await createSharedGuestProfile(createState.value)
 
       continueWithProfile(profile)
     } catch (err: any) {
@@ -106,9 +104,12 @@ export default function GuestPlayerScreen() {
         <Text style={styles.kicker}>Shared Player Profiles</Text>
         <Text style={styles.title}>Select Guest Player</Text>
         <Text style={styles.subtitle}>
-          Find an existing shared guest player by Player ID, or create a new shared player profile.
+          Find an existing shared guest player by Player ID, or create a new shared player
+          profile.
         </Text>
+      </View>
 
+      <View style={styles.sectionCard}>
         <Text style={styles.sectionTitle}>Find Existing Player</Text>
 
         <TextInput
@@ -136,14 +137,14 @@ export default function GuestPlayerScreen() {
           >
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{profile.display_name}</Text>
-              <Text style={styles.profileMeta}>
-                Player ID: {profile.public_player_id}
-              </Text>
+              <Text style={styles.profileMeta}>{buildGuestPlayerProfileMeta(profile)}</Text>
             </View>
             <Text style={styles.profileAction}>Use</Text>
           </Pressable>
         ))}
+      </View>
 
+      <View style={styles.sectionCard}>
         <Text style={styles.sectionTitle}>Create New Shared Player</Text>
 
         <TextInput
@@ -166,11 +167,17 @@ export default function GuestPlayerScreen() {
           maxLength={20}
         />
 
-        <Text style={styles.helper}>
-          Use letters, numbers, hyphen, or underscore.
-        </Text>
+        <Text style={styles.helper}>Use letters, numbers, hyphen, or underscore.</Text>
 
-        <Pressable style={styles.primaryButton} onPress={handleCreate} disabled={creating}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.primaryButton,
+            pressed && styles.pressed,
+            creating && styles.disabled,
+          ]}
+          onPress={handleCreate}
+          disabled={creating}
+        >
           <Text style={styles.primaryButtonText}>
             {creating ? 'Creating Shared Player...' : 'Create Shared Player'}
           </Text>
@@ -189,10 +196,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#140F1F',
   },
+
   content: {
     padding: 20,
     flexGrow: 1,
   },
+
   card: {
     backgroundColor: '#1E152C',
     borderRadius: 24,
@@ -200,6 +209,16 @@ const styles = StyleSheet.create({
     borderColor: '#4F3A72',
     padding: 20,
   },
+
+  sectionCard: {
+    backgroundColor: '#1E152C',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#4F3A72',
+    padding: 20,
+    marginTop: 14,
+  },
+
   kicker: {
     color: '#BCAEE0',
     fontSize: 11,
@@ -208,18 +227,21 @@ const styles = StyleSheet.create({
     letterSpacing: 1.1,
     marginBottom: 6,
   },
+
   title: {
     color: '#FFF8FF',
     fontSize: 28,
     fontWeight: '900',
     marginBottom: 8,
   },
+
   subtitle: {
     color: '#CFC3E8',
     fontSize: 14,
     lineHeight: 21,
     marginBottom: 18,
   },
+
   sectionTitle: {
     color: '#FFF8FF',
     fontSize: 18,
@@ -227,6 +249,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     marginTop: 8,
   },
+
   input: {
     backgroundColor: '#180F23',
     color: '#FFFFFF',
@@ -238,6 +261,7 @@ const styles = StyleSheet.create({
     borderColor: '#5A4380',
     fontSize: 15,
   },
+
   primaryButton: {
     backgroundColor: '#7046C9',
     borderRadius: 16,
@@ -246,12 +270,14 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     marginTop: 4,
   },
+
   primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '900',
     textAlign: 'center',
   },
+
   secondaryButton: {
     backgroundColor: '#2A1E3E',
     borderRadius: 16,
@@ -260,12 +286,14 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     marginBottom: 12,
   },
+
   secondaryButtonText: {
     color: '#E2D4FF',
     textAlign: 'center',
     fontWeight: '900',
     fontSize: 15,
   },
+
   profileRow: {
     backgroundColor: '#241836',
     borderRadius: 16,
@@ -278,26 +306,31 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+
   profileInfo: {
     flex: 1,
     paddingRight: 10,
   },
+
   profileName: {
     color: '#FFF8FF',
     fontSize: 15,
     fontWeight: '800',
     marginBottom: 4,
   },
+
   profileMeta: {
     color: '#CFC3E8',
     fontSize: 12,
     lineHeight: 18,
   },
+
   profileAction: {
     color: '#CDBDFF',
     fontSize: 14,
     fontWeight: '900',
   },
+
   helper: {
     color: '#CFC3E8',
     fontSize: 12,
@@ -305,7 +338,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 10,
   },
+
   pressed: {
     opacity: 0.92,
+  },
+
+  disabled: {
+    opacity: 0.7,
   },
 })

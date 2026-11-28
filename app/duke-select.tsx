@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.borderAccent ?? theme.colors.accent,
     padding: 14,
-    ...theme.shadow.glowStrong,
+    ...theme.shadow.glow,
   },
 
   selectedImageWrap: {

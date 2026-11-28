@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.borderAccent ?? theme.colors.accent,
     padding: theme.spacing.lg,
     alignItems: 'center',
-    ...theme.shadow.glowStrong,
+    ...theme.shadow.glow,
   },
 
   label: {
