@@ -1,0 +1,40 @@
+name: Database tests
+
+# Replays supabase/migrations on PGlite (Postgres compiled to WebAssembly,
+# running inside Node) and runs the role-based scenarios in supabase/tests.
+# No Supabase project, secrets or network database are involved, so this is
+# safe for forked pull requests too.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/db-tests.yml'
+  workflow_dispatch:
+
+jobs:
+  pglite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Migration replay and scenarios
+        run: npm run test:db
