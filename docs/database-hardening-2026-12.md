@@ -16,7 +16,7 @@ production yet.
 | `20261210120400_add_player_checks_membership_first.sql` | `add_player_to_session_verified` checks that the caller is at the table before it compares the password, and gives one message for a wrong password, a missing session or a session the caller is not in. Refuses to add players to a finished game. | No |
 | `20261210120500_profile_dashboard_guest_avg_score.sql` | `get_profile_dashboard` returns `avgScore` for each shared guest profile (null when the guest has no finished games). | No |
 | `20261210120600_finish_game_keeps_departed_seats.sql` | `finish_game` and `finish_game_with_tiebreak` leave a game that already has locked rows alone (a second finish used to re-rank it and could undo a tiebreak). A seat with no owner keeps its recap name and stays out of stats when a reopened game is finished again. Brings ownerless rows in already-reopened games up to the current revision, so those games can be finished. | No |
-| `20261210120700_fix_history_removal_and_account_deletion.sql` | `leave_game` and `leave_all_games` find the caller's seat by owner and guest ids, so added and claimed seats are included; anonymized seats also drop `scored_by_user_id`. `session_scores.owner_user_id` now sets null on profile delete instead of cascading. New `delete_account_data(p_user_id)`, service role only, does every database step of account deletion in one transaction and keeps finished games' seats (anonymous own seat; guest seats the user entered stay with no owner). Stops with a message if `game_sessions` cascades from `profiles` or `auth.users`. | No |
+| `20261210120700_fix_history_removal_and_account_deletion.sql` | `leave_game` and `leave_all_games` find the caller's seat by owner and guest ids, so added and claimed seats are included; anonymized seats also drop `scored_by_user_id`. `session_scores.owner_user_id` now sets null on profile delete instead of cascading. New `delete_account_data(p_user_id)`, service role only, does every database step of account deletion in one transaction and keeps finished games' seats (anonymous own seat; guest seats the user entered stay with no owner). The `scored_by` default trigger no longer refills an editor that an update cleared (with both keys set null, it made every profile delete fail). Stops with a message if `game_sessions` cascades from `profiles` or `auth.users`. | No |
 | `20261210120800_scope_addable_profile_search.sql` | `search_addable_profiles` needs a seat at the table (session player or creator), at least three characters, and treats `%`, `_` and `\` literally. Display names that are email addresses become `Player`, for stored names and on every later write (a trigger on `profiles`). | No. Older builds get no results for one- or two-character searches. |
 
 `20261210120100` needs `20261210120000` applied first, and `20261210120600`
@@ -175,6 +175,45 @@ game, then reopen and finish it again as the host; delete a test account
 that hosted a finished game with a guest and confirm the other players' seats
 are still there.
 
+## Local check
+
+All nine migrations were run against a local Postgres (PGlite 0.6.3, which
+is Postgres 19) on top of a stand-in for the core tables that no repo
+migration creates, with Supabase's `anon`, `authenticated` and
+`service_role` roles and `auth.uid()` from JWT claims. The whole migration
+history replays except `20260422_make_duke_stats_global_from_session_scores`,
+which fails because an earlier migration created those analytics objects as
+tables (a known issue with the 8-digit versions).
+
+61 scenarios then ran as the app's roles and all passed, covering:
+
+- joining by code
+- reading and writing seats
+- the unique indexes
+- finished-game locks and reopen
+- "Delete My Involvement" followed by reopen and finish
+- adding a player
+- claim codes
+- profile search
+- email-shaped names
+- account deletion
+- the cascade guard
+
+The run found one bug, now fixed in `20261210120700`: with both profile keys
+set null, the `scored_by` default trigger refilled the editor from the owner
+being deleted, so every profile delete failed.
+
+What it cannot show:
+
+- the stand-in tables are reconstructed from the migrations and the app,
+  not read from production
+- production runs an older Postgres version
+- PostgREST, realtime, the edge function runtime and the app itself were
+  not part of the run
+
+The production read-only checks above are still the way to confirm the
+real schema matches.
+
 ## Deferred: server-side score totals
 
 The lock guard part of "score_total comes from the client" is in
@@ -183,8 +222,8 @@ longer be changed through the API. Recomputing `score_total` on the server
 is not in this batch. It needs a SQL copy of `calculateTotalScore`, and that
 is only safe after a parity test between `data/cards.ts` and
 `private.duke_score_rules`, which have drifted before. A wrong recompute
-trigger would rewrite every saved total, and this branch's SQL has not been
-run against a database yet. It would also not stop a crafted request,
+trigger would rewrite every saved total, and this branch's SQL has only run
+against a local copy so far. It would also not stop a crafted request,
 since the inputs come from the client too.
 
 ## Not covered here
