@@ -8,6 +8,9 @@ import {
 } from './session-participation-state.ts'
 import { deleteInProgressSessionViaRpc } from './session-admin-flow.ts'
 import { requireExpectedPlayerCount } from './expected-player-count'
+import { isUniqueViolation } from './postgres-errors'
+
+const MAX_SESSION_INSERT_ATTEMPTS = 5
 
 export type InProgressSession = {
   id: string
@@ -61,21 +64,39 @@ export const createGameSession = async (expectedPlayerCount: number | null | und
   await ensureProfileRow()
 
   const safeExpectedPlayerCount = requireExpectedPlayerCount(expectedPlayerCount)
-  const joinCode = await createUniqueJoinCode()
 
-  const { data: session, error: sessionError } = await supabase
-    .from('game_sessions')
-    .insert({
-      created_by: user.id,
-      expected_player_count: safeExpectedPlayerCount,
-      join_code: joinCode,
-    })
-    .select()
-    .single()
+  // The pre-check in createUniqueJoinCode only sees tables this user can
+  // read, so another table can already hold the code. The unique index on
+  // game_sessions.join_code rejects that insert; try again with a new code.
+  let session: any = null
 
-  if (sessionError) {
-    console.error('Session error:', sessionError)
-    throw new Error(sessionError.message)
+  for (let attempt = 0; attempt < MAX_SESSION_INSERT_ATTEMPTS && !session; attempt += 1) {
+    const joinCode = await createUniqueJoinCode()
+
+    const { data, error: sessionError } = await supabase
+      .from('game_sessions')
+      .insert({
+        created_by: user.id,
+        expected_player_count: safeExpectedPlayerCount,
+        join_code: joinCode,
+      })
+      .select()
+      .single()
+
+    if (sessionError) {
+      if (isUniqueViolation(sessionError)) {
+        continue
+      }
+
+      console.error('Session error:', sessionError)
+      throw new Error(sessionError.message)
+    }
+
+    session = data
+  }
+
+  if (!session) {
+    throw new Error('Could not generate a unique join code')
   }
 
   const { data: existingSessionPlayer, error: existingPlayerReadError } = await supabase

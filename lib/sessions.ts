@@ -1,6 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { removeGuestCompareEntryWithAccessCheck } from './compare-guest-removal'
 import { buildGuestSessionEntryPayload } from './guest-session-entry'
+import {
+  JOIN_SESSION_RPC,
+  parseJoinedSession,
+  requireJoinCode,
+  type JoinedSession,
+} from './join-session'
 import { ensureProfileRow } from './profile'
 import {
   addGuestPlayerToSessionWithAccessCheck,
@@ -12,11 +18,7 @@ import { supabase } from './supabase'
 const ACTIVE_SESSION_ID_KEY = 'active_session_id'
 const ACTIVE_JOIN_CODE_KEY = 'active_join_code'
 
-export type GameSessionLookup = {
-  id: string
-  join_code: string
-  created_by: string
-}
+export type GameSessionLookup = JoinedSession
 
 export async function setActiveSessionId(sessionId: string) {
   await AsyncStorage.setItem(ACTIVE_SESSION_ID_KEY, sessionId)
@@ -95,66 +97,29 @@ export async function doesSessionExist(sessionId: string): Promise<boolean> {
   return data != null
 }
 
-export async function findSessionByJoinCode(joinCode: string): Promise<GameSessionLookup | null> {
-  const normalizedCode = joinCode.trim().toUpperCase()
+/**
+ * Joins the table with this code and returns it, or null when no table has
+ * that code. Sessions are only readable by the people at them, so the lookup
+ * and the session_players insert both happen inside join_session_by_code.
+ */
+export async function joinSessionByCode(joinCode: string): Promise<GameSessionLookup | null> {
+  const normalizedCode = requireJoinCode(joinCode)
 
-  if (!normalizedCode || normalizedCode.length !== 6) {
-    throw new Error('Enter the 6-character join code.')
-  }
-
-  const { data, error } = await supabase
-    .from('game_sessions')
-    .select('id, join_code, created_by')
-    .eq('join_code', normalizedCode)
-    .maybeSingle()
-
-  if (error) throw error
-  return (data ?? null) as GameSessionLookup | null
-}
-
-export async function ensureCurrentUserInSession(sessionId: string) {
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser()
-
-  if (userError || !user) {
-    throw new Error('User not authenticated')
-  }
-
+  // session_players.user_id references profiles, so the profile row has to
+  // exist before the RPC seats the caller.
   await ensureProfileRow()
 
-  const { data: existing, error: existingError } = await supabase
-    .from('session_players')
-    .select('id')
-    .eq('session_id', sessionId)
-    .eq('user_id', user.id)
-    .maybeSingle()
-
-  if (existingError) throw existingError
-  if (existing) return existing
-
-  const { data, error } = await supabase
-    .from('session_players')
-    .insert({
-      session_id: sessionId,
-      user_id: user.id,
-    })
-    .select('id')
-    .single()
+  const { data, error } = await supabase.rpc(JOIN_SESSION_RPC, {
+    p_join_code: normalizedCode,
+  })
 
   if (error) throw error
-  return data
-}
 
-export async function joinSessionByCode(joinCode: string) {
-  const session = await findSessionByJoinCode(joinCode)
+  const session = parseJoinedSession(data)
 
   if (!session) {
     return null
   }
-
-  await ensureCurrentUserInSession(session.id)
 
   await Promise.all([
     setActiveSessionId(session.id),

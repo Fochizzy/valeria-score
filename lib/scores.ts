@@ -9,6 +9,7 @@ import {
   buildScoreRowLookup,
   type ScoreRowLookup,
 } from './score-row-identity'
+import { commitScoreRow } from './score-commit'
 
 export type ExistingScoreRecord = {
   id: string
@@ -255,6 +256,34 @@ async function insertSessionScoreRow(payload: Record<string, unknown>) {
   return data
 }
 
+// A commit always writes game_locked = false, so it must never land on a row
+// the host has already locked. `not.is.true` also matches legacy null rows.
+// The database refuses that write too (session_scores_guard_writes); this
+// filter keeps the app from relying on it.
+async function updateUnlockedSessionScoreRow(rowId: string, payload: Record<string, unknown>) {
+  const { data, error } = await supabase
+    .from('session_scores')
+    .update(payload)
+    .eq('id', rowId)
+    .not('game_locked', 'is', true)
+    .select()
+    .maybeSingle()
+
+  if (error) throw error
+  return data ?? null
+}
+
+async function isSessionScoreRowLocked(rowId: string) {
+  const { data, error } = await supabase
+    .from('session_scores')
+    .select('game_locked')
+    .eq('id', rowId)
+    .maybeSingle()
+
+  if (error) throw error
+  return Boolean((data as { game_locked?: boolean | null } | null)?.game_locked)
+}
+
 export async function loadMyExistingScore(
   sessionId: string,
   options: LoadScoreOptions = {}
@@ -390,13 +419,13 @@ export async function saveMyScoreCommit(
     includedInStats: options.includedInStats,
     confirmedRevision,
   })
-  const existingId = await findExistingScoreId(sessionId, lookup)
 
-  if (existingId) {
-    return updateSessionScoreRow(existingId, payload)
-  }
-
-  return insertSessionScoreRow(payload)
+  return commitScoreRow({
+    findExistingId: () => findExistingScoreId(sessionId, lookup),
+    insertRow: () => insertSessionScoreRow(payload),
+    updateUnlockedRow: (rowId) => updateUnlockedSessionScoreRow(rowId, payload),
+    isRowLocked: isSessionScoreRowLocked,
+  })
 }
 
 export const saveMyScore = saveMyScoreCommit

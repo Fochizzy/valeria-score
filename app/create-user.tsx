@@ -22,6 +22,7 @@ import { supabase } from '../lib/supabase'
 import { Alert } from '../lib/themed-alert'
 import {
   buildSignUpClaimMetadata,
+  normalizeClaimCode,
   normalizeClaimGuestInput,
 } from '../lib/claim-guest-flow'
 import { createUserOrRecoverExistingAccount } from '../lib/create-user-flow'
@@ -40,6 +41,7 @@ export default function CreateUserScreen() {
   const [loading, setLoading] = useState(false)
   const [claimGuestExpanded, setClaimGuestExpanded] = useState(false)
   const [guestPlayerId, setGuestPlayerId] = useState('')
+  const [guestClaimCode, setGuestClaimCode] = useState('')
   const scrollRef = useRef<ScrollView | null>(null)
   const fieldRefs = useRef<Record<string, View | null>>({})
   const scrollOffsetY = useRef(0)
@@ -94,10 +96,14 @@ export default function CreateUserScreen() {
       pendingGuestClaim = claimGuestExpanded
         ? normalizeClaimGuestInput({
             publicPlayerId: guestPlayerId,
+            claimCode: guestClaimCode,
           })
         : null
     } catch (err: any) {
-      Alert.alert('Check guest fields', err?.message ?? 'Enter the guest Player ID.')
+      Alert.alert(
+        'Check guest fields',
+        err?.message ?? 'Enter the guest Player ID and claim code.'
+      )
       return
     }
 
@@ -233,9 +239,9 @@ export default function CreateUserScreen() {
               {claimGuestExpanded ? (
                 <View style={styles.claimSection}>
                   <Text style={styles.claimHelper}>
-                    Enter the guest Player ID you previously used. We will verify that guest
-                    the same way the app reuses guest profiles for a game, then move those
-                    stats onto this account after you confirm your email.
+                    Enter the guest Player ID you previously used and the claim code from the
+                    player who added you as a guest (they can make one in Manage Data). We
+                    move those stats onto this account after you confirm your email.
                   </Text>
 
                   <View ref={setFieldRef('guestPlayerId')} collapsable={false}>
@@ -247,6 +253,20 @@ export default function CreateUserScreen() {
                       autoCapitalize="characters"
                       autoCorrect={false}
                       placeholder="Example: MARY42"
+                      placeholderTextColor="#A79BC9"
+                      style={styles.input}
+                    />
+                  </View>
+
+                  <View ref={setFieldRef('guestClaimCode')} collapsable={false}>
+                    <Text style={styles.label}>Claim Code</Text>
+                    <TextInput
+                      value={guestClaimCode}
+                      onChangeText={(text) => setGuestClaimCode(normalizeClaimCode(text))}
+                      onFocus={() => scrollFieldIntoView('guestClaimCode')}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      placeholder="8 characters from the host"
                       placeholderTextColor="#A79BC9"
                       style={styles.input}
                     />

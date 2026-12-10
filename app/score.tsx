@@ -28,6 +28,7 @@ import { cardImages } from '../data/cardImages'
 import { Alert } from '../lib/themed-alert'
 import { subscribeToConnectivity } from '../lib/connectivity'
 import { isLikelyNetworkError, runWithNetworkRetry } from '../lib/network-retry'
+import { isGameFinishedWriteError } from '../lib/postgres-errors'
 import { getStatsForCard, type StatMetaItem } from '../data/statMeta'
 import {
   calculateTotalScore,
@@ -1196,7 +1197,15 @@ export default function ScoreScreen() {
         })
       )
     } catch (err: any) {
-      if (isLikelyNetworkError(err)) {
+      if (isGameFinishedWriteError(err)) {
+        // The host finished the game before this save reached the server.
+        // The server keeps the locked result; reload to show it.
+        Alert.alert(
+          'Game finished',
+          'This game was finished while you were scoring, so the result is already locked.'
+        )
+        void loadExistingScore()
+      } else if (isLikelyNetworkError(err)) {
         Alert.alert(
           "You're offline",
           'Your score is saved on this device. Tap Save again once you reconnect to sync it with the table.'
