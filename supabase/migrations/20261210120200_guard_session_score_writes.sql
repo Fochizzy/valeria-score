@@ -20,8 +20,11 @@
 --    authenticated or anon; SECURITY DEFINER functions run as their owner and
 --    the service role is trusted):
 --      * no insert into a session that already has a locked row,
---      * a locked row cannot be unlocked, or have its score or draft changed,
---        except by reopen_finished_game, which sets a transaction-local flag,
+--      * a locked row cannot be unlocked, or have its score, draft or result
+--        (placement, winner, stats flag, confirmed revision, recap name)
+--        changed, except by reopen_finished_game, which sets a
+--        transaction-local flag. finish_game only writes unlocked rows, so it
+--        needs no flag,
 --      * a row cannot move to another session, and cannot be turned into a
 --        player seat for someone other than its current owner.
 --    The finished-game errors use SQLSTATE VSFIN so the app can show its
@@ -173,6 +176,12 @@ begin
       or new.draft_duke_slug is distinct from old.draft_duke_slug
       or new.draft_inputs is distinct from old.draft_inputs
       or new.draft_score_total is distinct from old.draft_score_total
+      or new.placement is distinct from old.placement
+      or new.is_winner is distinct from old.is_winner
+      or new.included_in_stats is distinct from old.included_in_stats
+      or new.confirmed_revision is distinct from old.confirmed_revision
+      or new.recap_player_name is distinct from old.recap_player_name
+      or new.recap_player_id is distinct from old.recap_player_id
     )
   then
     raise exception 'This game is finished. Ask the host to reopen it before changing scores.'
@@ -193,7 +202,12 @@ create trigger session_scores_guard_writes
   execute function public.session_scores_guard_writes();
 
 -- reopen_finished_game is the one API path allowed to unlock rows. Same body
--- as 20260525240000, plus the transaction-local flag the guard checks.
+-- as 20260525240000, plus:
+--   * the transaction-local flag the guard checks,
+--   * seats with no owner (the player left the game or deleted their account)
+--     keep their saved score current for the new revision. Nobody can save
+--     those seats again, and finish_game still counts them, so without this a
+--     reopened game could never be finished.
 create or replace function public.reopen_finished_game(p_session_id uuid)
 returns void
 language plpgsql
@@ -202,6 +216,7 @@ as $$
 declare
   session_creator uuid;
   locked_row_count integer;
+  new_score_revision integer;
 begin
   if auth.uid() is null then
     raise exception 'User not authenticated';
@@ -231,8 +246,9 @@ begin
   end if;
 
   update public.game_sessions
-  set score_revision = score_revision + 1
-  where id = p_session_id;
+  set score_revision = coalesce(score_revision, 1) + 1
+  where id = p_session_id
+  returning score_revision into new_score_revision;
 
   perform set_config('app.score_lifecycle', 'reopen', true);
 
@@ -244,6 +260,12 @@ begin
     included_in_stats = false,
     updated_at = now()
   where session_id = p_session_id;
+
+  update public.session_scores ss
+  set confirmed_revision = new_score_revision
+  where ss.session_id = p_session_id
+    and ss.owner_user_id is null
+    and ss.duke_slug is not null;
 
   perform set_config('app.score_lifecycle', '', true);
 end;

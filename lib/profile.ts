@@ -56,7 +56,7 @@ export async function ensureProfileRow() {
 
   const { error: insertError } = await supabase.from('profiles').insert({
     id: user.id,
-    display_name: displayName || user.email || 'Player',
+    display_name: displayName || 'Player',
   })
 
   if (insertError) throw insertError

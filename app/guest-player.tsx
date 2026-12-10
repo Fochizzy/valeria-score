@@ -21,6 +21,8 @@ import { getGuestProfileLabels } from '../lib/guest-profile-identity'
 import { createGuestProfile } from '../lib/guestProfiles'
 import {
   addPlayerToSession,
+  isAddableProfileQueryLongEnough,
+  MIN_ADDABLE_PROFILE_QUERY_LENGTH,
   searchAddableProfiles,
   type AddableProfile,
 } from '../lib/addable-profile-search'
@@ -203,6 +205,14 @@ export default function GuestPlayerScreen() {
     const query = trimmedSearch
     if (!query) {
       setResults([])
+      return
+    }
+
+    if (!isAddableProfileQueryLongEnough(query)) {
+      Alert.alert(
+        'Keep typing',
+        `Enter at least ${MIN_ADDABLE_PROFILE_QUERY_LENGTH} characters of a name or Player ID.`
+      )
       return
     }
 
