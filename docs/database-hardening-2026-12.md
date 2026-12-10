@@ -26,7 +26,7 @@ followed the same day. Not applied yet: the two that need the app update
 | `20261210075614_scope_addable_profile_search.sql` | `search_addable_profiles` needs a seat at the table (session player or creator), at least three characters, and treats `%`, `_` and `\` literally. Display names that are email addresses become `Player`, for stored names and on every later write (a trigger on `profiles`). | No. Older builds get no results for one- or two-character searches. |
 | `20261210130100_detached_guest_seats_have_no_owner.sql` | A guest seat detached from a deleted guest has no owner or editor, and finish never counts a seat with a guest entry id but no guest profile; reopen keeps such seats ready. Repairs finished seats already in that shape. Redefines `delete_account_data`, `reopen_finished_game`, `finish_game` and `finish_game_with_tiebreak` with those changes only. | No. |
 | `20261210130200_profile_dashboard_counts_every_seat.sql` | `get_profile_dashboard` takes each game's table size from every finished seat (at least the highest placement), so a departed seat no longer gives "Finished #3 of 2". | No. |
-| `20261210130300_keep_finished_seats_when_a_guest_is_deleted.sql` | `session_scores_delete_scored_by` only covers unfinished games. A trigger on `guest_profiles` detaches a deleted guest's finished seats (kept under the guest's name, out of stats) and removes its unfinished ones, before any key on `guest_profile_id` acts. | No. Manage Data's "Delete guest" now leaves finished seats in place. |
+| `20261210130300_keep_finished_seats_when_a_guest_is_deleted.sql` | `session_scores_delete_scored_by` only covers unfinished games. A trigger on `guest_profiles` detaches a deleted guest's finished seats (kept under the guest's name, out of stats) and removes its unfinished ones, before any key on `guest_profile_id` acts. Finished seats that already point at a deleted guest are detached the same way. | No. Manage Data's "Delete guest" now leaves finished seats in place. |
 | `20261210130400_seat_owners_read_their_games.sql` | `session_scores`' read policy uses `can_access_game_session`, so anyone who owns or entered a seat in a game reads the whole table (a guest claimed after their games finished). | No. |
 
 `20261210120100` needs `20261210075142` applied first, `20261210120300`
@@ -336,7 +336,17 @@ where conrelid = 'public.session_scores'::regclass and contype = 'f';
 ```
 
 Finished rows with an owner or `counted = true` are what `20261210130100`
-repairs. Its repair update fires the analytics refresh triggers; production
+repairs.
+
+Results, 2026-12-10 (69 seats, all finished; 7 guests; 26 games):
+
+| Check | Result |
+| --- | --- |
+| Seats with a guest entry id but no guest profile | None. `20261210130100`'s repair has nothing to change; nobody's stats are off from finding 1 yet. |
+| Keys on `session_scores` | `owner_user_id` and `scored_by_user_id` set null on profile delete, `session_id` cascades. **No key on `guest_profile_id`**: a deleted guest's other seats kept pointing at it. |
+| Seats pointing at a deleted guest | One finished seat, still counted. `20261210130300` now detaches finished seats like that, the way its trigger handles future deletes. 19 seats point at a live guest. |
+| Policies | `session_scores_delete_scored_by` and the read policy as the repo history leaves them; the host delete policies already carry the finished-game condition (`20261210075222`). |
+| `guest_profiles` triggers | Only the two analytics refresh triggers; no name `20261210130300` uses exists. | Its repair update fires the analytics refresh triggers; production
 does not have `20261210081048_global_input_shares_default_to_zero` yet, so
 if the refresh meets a zero share the migration rolls back whole and can be
 retried after that one.
@@ -344,8 +354,9 @@ retried after that one.
 Local check: twelve scenarios on this branch's migrations plus
 `20261210075222`, all passing. Ten of them fail without the four files; the
 two that pass either way check that own, added-player and claimed seats
-still count. A separate check applies `20261210130100` over seats already
-in the bad shape and confirms only finished detached seats change. The 63
+still count. Separate checks apply `20261210130100` over seats already in
+the bad shape, and `20261210130300` over a finished seat whose guest is gone,
+and confirm only those seats change. The 63
 earlier scenarios still pass. The probe suite another session wrote for
 these findings changes in three places, each a probe that pinned the old
 behaviour (a seat that keeps its owner, a finished seat the app could

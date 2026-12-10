@@ -20,6 +20,11 @@
 --
 -- A detached seat keeps its guest entry id, so finish and reopen treat it as
 -- 20261210130100 describes: never counted, kept ready.
+--
+-- session_scores has no key on guest_profile_id, so a guest deleted before
+-- this change could leave seats in other players' games pointing at a guest
+-- that no longer exists, still counted. Finished seats like that are
+-- detached here the same way.
 
 drop policy if exists session_scores_delete_scored_by on public.session_scores;
 
@@ -79,3 +84,24 @@ create trigger guest_profiles_detach_seats
 before delete on public.guest_profiles
 for each row
 execute function public.guest_profiles_detach_seats();
+
+update public.session_scores ss
+set
+  guest_profile_id = null,
+  owner_user_id = null,
+  scored_by_user_id = null,
+  included_in_stats = false,
+  player_name = coalesce(nullif(btrim(ss.player_name), ''), nullif(btrim(ss.recap_player_name), ''), 'Guest Player'),
+  recap_player_name = coalesce(
+    nullif(btrim(ss.recap_player_name), ''),
+    nullif(btrim(ss.player_name), ''),
+    'Guest Player'
+  ),
+  updated_at = now()
+where ss.guest_profile_id is not null
+  and coalesce(ss.game_locked, false)
+  and not exists (
+    select 1
+    from public.guest_profiles gp
+    where gp.id = ss.guest_profile_id
+  );
