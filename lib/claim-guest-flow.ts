@@ -6,17 +6,34 @@
 //   - executePendingGuestClaim: called from the login flow on a fresh sign-in.
 //     If user_metadata carries a pending claim, this dispatches the RPC, then
 //     clears the metadata so we don't re-fire on every subsequent login.
+//
+// A claim needs the guest's Player ID and a claim code from the guest's host
+// (Manage Data > Guest Profiles > Claim Code). The server checks the code
+// (supabase/migrations/20261210120300_require_guest_claim_code.sql).
 
 import { normalizePlayerId } from './player-id.ts'
 
 export const CLAIM_GUEST_PUBLIC_PLAYER_ID_KEY = 'claim_guest_public_player_id'
+export const CLAIM_GUEST_CLAIM_CODE_KEY = 'claim_guest_claim_code'
 
 export type PendingGuestClaim = {
   publicPlayerId: string
+  // null only for claims saved before codes existed; the server then accepts
+  // the claim only if the guest is already linked to this account.
+  claimCode: string | null
 }
 
 export type RawSignUpClaimMetadata = {
   [CLAIM_GUEST_PUBLIC_PLAYER_ID_KEY]?: string
+  [CLAIM_GUEST_CLAIM_CODE_KEY]?: string
+}
+
+/** Upper-cases a claim code and drops spaces, dashes and other separators. */
+export function normalizeClaimCode(value: string | null | undefined) {
+  return String(value ?? '')
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase()
+    .slice(0, 16)
 }
 
 /**
@@ -25,17 +42,24 @@ export type RawSignUpClaimMetadata = {
  * out the claim section at all.
  */
 export function normalizeClaimGuestInput(
-  input: { publicPlayerId: string } | null | undefined
+  input: { publicPlayerId: string; claimCode?: string | null } | null | undefined
 ): PendingGuestClaim | null {
   if (!input) return null
   const rawPlayerId = String(input.publicPlayerId ?? '')
-  const hasAnyInput = rawPlayerId.trim().length > 0
+  const rawClaimCode = String(input.claimCode ?? '')
+  const hasAnyInput = rawPlayerId.trim().length > 0 || rawClaimCode.trim().length > 0
   const publicPlayerId = normalizePlayerId(rawPlayerId)
+  const claimCode = normalizeClaimCode(rawClaimCode)
   if (!hasAnyInput) return null
   if (!publicPlayerId) {
     throw new Error('To claim a guest account, enter the guest Player ID.')
   }
-  return { publicPlayerId }
+  if (!claimCode) {
+    throw new Error(
+      "Enter the claim code from the guest's host. They can make one in Manage Data."
+    )
+  }
+  return { publicPlayerId, claimCode }
 }
 
 /**
@@ -47,8 +71,20 @@ export function buildSignUpClaimMetadata(
   pending: PendingGuestClaim | null | undefined
 ): RawSignUpClaimMetadata {
   if (!pending) return {}
-  return {
+  const metadata: RawSignUpClaimMetadata = {
     [CLAIM_GUEST_PUBLIC_PLAYER_ID_KEY]: pending.publicPlayerId,
+  }
+  if (pending.claimCode) {
+    metadata[CLAIM_GUEST_CLAIM_CODE_KEY] = pending.claimCode
+  }
+  return metadata
+}
+
+/** The user_metadata update that clears a pending claim after it succeeds. */
+export function buildClearedClaimMetadata() {
+  return {
+    [CLAIM_GUEST_PUBLIC_PLAYER_ID_KEY]: null,
+    [CLAIM_GUEST_CLAIM_CODE_KEY]: null,
   }
 }
 
@@ -64,7 +100,10 @@ export function readPendingGuestClaim(
   const publicPlayerId =
     typeof rawPlayerId === 'string' ? normalizePlayerId(rawPlayerId) : ''
   if (!publicPlayerId) return null
-  return { publicPlayerId }
+  const rawClaimCode = metadata[CLAIM_GUEST_CLAIM_CODE_KEY]
+  const claimCode =
+    typeof rawClaimCode === 'string' ? normalizeClaimCode(rawClaimCode) : ''
+  return { publicPlayerId, claimCode: claimCode || null }
 }
 
 export type ClaimGuestRpcResult = {
