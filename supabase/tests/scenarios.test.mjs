@@ -1,6 +1,7 @@
 // Behavioural checks for the session, score, claim-code, account-deletion and
-// profile-search migrations (20261210120000 to 20261210120800), run on PGlite
-// as the Supabase API roles. Run with `npm run test:db`.
+// profile-search migrations (20261210120000 to 20261210120800) and the host
+// seat delete policies (20261210130000), run on PGlite as the Supabase API
+// roles. Run with `npm run test:db`.
 //
 // Sections share one database and build on each other's state, so they run
 // in file order. Section numbers follow docs/database-hardening-2026-12.md.
@@ -353,6 +354,63 @@ test('7. profile dashboard (120500)', async (t) => {
   await t.test('get_profile_dashboard runs and returns avgScore per shared guest', async () => {
     const d = (await rows(H, `select public.get_profile_dashboard() as d`))[0].d
     assert.ok(d && Array.isArray(d.sharedGuestProfiles), JSON.stringify(d).slice(0, 200))
+  })
+})
+
+test('host seat removal (20261210130000)', async (t) => {
+  // An extra account: added to a game by another player, then deleted.
+  const T = { id: '00000000-0000-4000-8000-000000000006', name: 'taylor' }
+  await owner((tx) => tx.query(
+    `insert into auth.users (id, email, encrypted_password, raw_user_meta_data)
+     values ($1, 'taylor@example.test', extensions.crypt('taylor-pass', extensions.gen_salt('bf', 8)), '{"display_name":"Taylor Tern"}'::jsonb)`,
+    [T.id]
+  ))
+  // What the Compare screen's remove does: a direct DELETE, decided by RLS.
+  // A seat the policies hide is not an error, just 0 rows.
+  const remove = async (user, id) => (await rows(user, `delete from public.session_scores where id = $1 returning id`, [id])).length
+  const guestSeatBy = async (user, sessionId) => (await rows(
+    user,
+    `insert into public.session_scores (session_id, owner_user_id, scored_by_user_id, player_name, guest_entry_id, duke_slug, score_total, confirmed_revision)
+     values ($1, $2, $2, 'Gwen Guest', gen_random_uuid(), $3, 12, 1) returning id`,
+    [sessionId, user.id, DUKE]
+  ))[0].id
+
+  const open = await createGame(H, 'RMV001', 4)
+  await join(P, 'RMV001')
+  await join(Q, 'RMV001')
+  const guest = await guestSeatBy(P, open)
+
+  await t.test('another seated player cannot remove a guest seat someone else entered', async () => {
+    assert.equal(await remove(Q, guest), 0)
+  })
+  await t.test('the host removes an unlocked guest seat another player entered', async () => {
+    assert.equal(await remove(H, guest), 1)
+  })
+  await t.test('the host removes an unlocked seat another player added', async () => {
+    const added = (await rows(P, `select public.add_player_to_session_verified($1, $2, 'riley-pass') as r`, [open, R.id]))[0].r.score_id
+    assert.equal(await remove(H, added), 1)
+  })
+  await t.test('the host cannot remove a seat once the game is finished', async () => {
+    const done = await createGame(H, 'RMV002', 3)
+    await join(P, 'RMV002')
+    const finishedGuest = await guestSeatBy(P, done)
+    await saveSeat(H, done, 30)
+    await saveSeat(P, done, 20)
+    await rows(H, `select public.finish_game($1)`, [done])
+    assert.equal(await remove(H, finishedGuest), 0)
+  })
+  await t.test('the host cannot remove an added seat whose player deleted their account', async () => {
+    const added = (await rows(P, `select public.add_player_to_session_verified($1, $2, 'taylor-pass') as r`, [open, T.id]))[0].r.score_id
+    await owner((tx) => tx.query(`delete from auth.users where id = $1`, [T.id]))
+    const row = (await rows('owner', `select owner_user_id, scored_by_user_id from public.session_scores where id = $1`, [added]))[0]
+    assert.ok(row.owner_user_id === null && row.scored_by_user_id === P.id, JSON.stringify(row))
+    assert.equal(await remove(H, added), 0)
+  })
+  await t.test('nobody gets host removal rights in a game with no creator', async () => {
+    // created_by becomes null when the host's account is deleted (120700).
+    await owner((tx) => tx.query(`update public.game_sessions set created_by = null where id = $1`, [open]))
+    const orphanGuest = await guestSeatBy(P, open)
+    assert.equal(await remove(H, orphanGuest), 0)
   })
 })
 

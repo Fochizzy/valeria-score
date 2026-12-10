@@ -34,9 +34,9 @@ runs. A full run takes a few seconds.
   its `create or replace view` fails. If that file ever starts applying, the
   test fails too, so the list stays accurate.
 - `scenarios.test.mjs`: role-based scenarios for the 2026-12-10 session,
-  score, claim-code, account-deletion and profile-search migrations. The
-  sections share one database and build on each other, so they run in file
-  order.
+  score, claim-code, account-deletion and profile-search migrations, and the
+  host seat delete policies. The sections share one database and build on
+  each other, so they run in file order.
 
 ## What it cannot show
 
