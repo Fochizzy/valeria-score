@@ -272,7 +272,9 @@ other function calls it, so a rollback does not need it.
 4. Ship the app changes (`eas update --channel production`; they are
    JavaScript only) and give devices time to pick the update up.
    **Done 2026-12-10:** update group `d39707bf-732c-4341-bd4c-4a3c646f6a16`
-   from commit `a65d814`, runtime `1.0.0`, Android and iOS, published with
+   from commit `26c0581` (EAS records it as `a65d814`, its hash before the
+   branch's commit email changed; same content), runtime `1.0.0`, Android
+   and iOS, published with
    `--environment production` (the worktree has no `.env`; the bundles were
    checked for the production Supabase URL). It replaced the update from
    `3e422a2`, this branch's base, so nothing was rolled back. The app uses
