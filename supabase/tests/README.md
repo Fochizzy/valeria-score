@@ -37,6 +37,9 @@ runs. A full run takes a few seconds.
   score, claim-code, account-deletion and profile-search migrations, and the
   host seat delete policies. The sections share one database and build on
   each other, so they run in file order.
+- `fresh-database.test.mjs`: behaviour on a database with no scoring
+  history yet (each test opens its own), such as finishing a first game
+  whose inputs score no points.
 
 ## What it cannot show
 
