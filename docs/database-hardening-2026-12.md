@@ -255,6 +255,15 @@ other function calls it, so a rollback does not need it.
    The app update must not ship before it. **Done 2026-12-10.**
 4. Ship the app changes (`eas update --channel production`; they are
    JavaScript only) and give devices time to pick the update up.
+   **Done 2026-12-10:** update group `d39707bf-732c-4341-bd4c-4a3c646f6a16`
+   from commit `a65d814`, runtime `1.0.0`, Android and iOS, published with
+   `--environment production` (the worktree has no `.env`; the bundles were
+   checked for the production Supabase URL). It replaced the update from
+   `3e422a2`, this branch's base, so nothing was rolled back. The app uses
+   the default `expo-updates` behaviour: it downloads the update in the
+   background on launch and runs it on the next cold start, so each device
+   needs two launches. Check adoption on the update's EAS dashboard page
+   before step 5.
 5. Apply `20261210120100` and `20261210120300`.
 6. If a migration was applied with the Supabase MCP `apply_migration` tool,
    read the versions production recorded (`list_migrations`) and rename the
