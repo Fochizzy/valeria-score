@@ -22,23 +22,49 @@
 --    separate requests, so a failure part-way left a half-deleted account.
 --    Finished games keep their seats: the user's own seat becomes anonymous,
 --    and guest seats they entered stay with no owner.
+--
+-- 4. game_sessions.created_by cascaded on profile delete in production, so
+--    deleting an account removed every game that account created, finished
+--    ones included, together with every other player's seat in them. The key
+--    now sets created_by to null instead (the column becomes nullable).
+--    Every creator-only function refuses a game with no creator ("Session
+--    not found") before it compares the caller, and the creator policies
+--    compare with =, so nobody inherits the host's rights. delete_account_data
+--    removes the user's unfinished games first, so through the app only
+--    finished games are left without a creator. A profile deleted any other
+--    way (for example from the Supabase dashboard) also leaves that user's
+--    unfinished games without one.
 
--- ---------- 0. Stop if deleting a profile would remove whole games ----------
+-- ---------- 0. Finished games outlive their creator ----------
 
 do $$
+declare
+  existing_key record;
 begin
-  if exists (
-    select 1
+  for existing_key in
+    select con.conname
     from pg_constraint con
+    join pg_attribute att
+      on att.attrelid = con.conrelid
+     and att.attnum = any (con.conkey)
     where con.contype = 'f'
       and con.conrelid = 'public.game_sessions'::regclass
-      and con.confrelid in ('public.profiles'::regclass, 'auth.users'::regclass)
-      and con.confdeltype = 'c'
-  ) then
-    raise exception 'game_sessions has a foreign key to profiles or auth.users with ON DELETE CASCADE, so deleting an account would delete every game that account created, finished ones included. Change that key first, then apply this migration again.';
-  end if;
+      and att.attname = 'created_by'
+  loop
+    execute format('alter table public.game_sessions drop constraint %I', existing_key.conname);
+  end loop;
 end;
 $$;
+
+alter table public.game_sessions
+  alter column created_by drop not null;
+
+alter table public.game_sessions
+  add constraint game_sessions_created_by_fkey
+  foreign key (created_by)
+  references public.profiles(id)
+  on delete set null
+  not valid;
 
 -- ---------- 1. Leave flows ----------
 
@@ -290,6 +316,9 @@ begin
 
   delete from public.guest_profiles where owner_user_id = p_user_id;
   delete from public.solo_game_results where owner_user_id = p_user_id;
+
+  -- Finished games this user created stay; game_sessions_created_by_fkey
+  -- clears their creator when the profile goes.
   delete from public.profiles where id = p_user_id;
 end;
 $$;

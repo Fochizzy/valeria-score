@@ -3,7 +3,8 @@
 Nine migrations that tighten who can read and write sessions and scores, fix
 history removal and account deletion, and limit profile search, plus the app
 and edge-function changes they need. Nothing here has been applied to
-production yet.
+production yet; the read-only production checks ran on 2026-12-10 (results
+below).
 
 ## The migrations
 
@@ -16,7 +17,7 @@ production yet.
 | `20261210120400_add_player_checks_membership_first.sql` | `add_player_to_session_verified` checks that the caller is at the table before it compares the password, and gives one message for a wrong password, a missing session or a session the caller is not in. Refuses to add players to a finished game. | No |
 | `20261210120500_profile_dashboard_guest_avg_score.sql` | `get_profile_dashboard` returns `avgScore` for each shared guest profile (null when the guest has no finished games). | No |
 | `20261210120600_finish_game_keeps_departed_seats.sql` | `finish_game` and `finish_game_with_tiebreak` leave a game that already has locked rows alone (a second finish used to re-rank it and could undo a tiebreak). A seat with no owner keeps its recap name and stays out of stats when a reopened game is finished again. Brings ownerless rows in already-reopened games up to the current revision, so those games can be finished. | No |
-| `20261210120700_fix_history_removal_and_account_deletion.sql` | `leave_game` and `leave_all_games` find the caller's seat by owner and guest ids, so added and claimed seats are included; anonymized seats also drop `scored_by_user_id`. `session_scores.owner_user_id` now sets null on profile delete instead of cascading. New `delete_account_data(p_user_id)`, service role only, does every database step of account deletion in one transaction and keeps finished games' seats (anonymous own seat; guest seats the user entered stay with no owner). The `scored_by` default trigger no longer refills an editor that an update cleared (with both keys set null, it made every profile delete fail). Stops with a message if `game_sessions` cascades from `profiles` or `auth.users`. | No |
+| `20261210120700_fix_history_removal_and_account_deletion.sql` | `leave_game` and `leave_all_games` find the caller's seat by owner and guest ids, so added and claimed seats are included; anonymized seats also drop `scored_by_user_id`. `session_scores.owner_user_id` now sets null on profile delete instead of cascading. New `delete_account_data(p_user_id)`, service role only, does every database step of account deletion in one transaction and keeps finished games' seats (anonymous own seat; guest seats the user entered stay with no owner). The `scored_by` default trigger no longer refills an editor that an update cleared (with both keys set null, it made every profile delete fail). `game_sessions.created_by` becomes nullable and sets null on profile delete instead of cascading, so a deleted host's finished games stay; every creator-only function already refuses a game with no creator. | No. A null `created_by` only appears on finished games of deleted accounts, and the app reads it null-safely. |
 | `20261210120800_scope_addable_profile_search.sql` | `search_addable_profiles` needs a seat at the table (session player or creator), at least three characters, and treats `%`, `_` and `\` literally. Display names that are email addresses become `Player`, for stored names and on every later write (a trigger on `profiles`). | No. Older builds get no results for one- or two-character searches. |
 
 `20261210120100` needs `20261210120000` applied first, and `20261210120600`
@@ -101,11 +102,8 @@ where guest_profile_id is not null and guest_entry_id is null;
 
 -- 6. Foreign keys that point at profiles or auth.users, with their delete
 --    rule (c = cascade, n = set null, a = no action, r = restrict).
---    20261210120700 stops if game_sessions cascades. A no-action key on
---    game_sessions.created_by would make account deletion fail for anyone
---    who hosted a finished game (it already would today). Also confirms
---    whether the 20260427280000 cascade on session_scores.owner_user_id is
---    live.
+--    20261210120700 replaces the keys on session_scores.owner_user_id and
+--    game_sessions.created_by, whatever their names, with set-null keys.
 select con.conrelid::regclass as table_name, con.conname,
        pg_get_constraintdef(con.oid) as definition, con.confdeltype
 from pg_constraint con
@@ -147,13 +145,35 @@ where n.nspname = 'public'
   and p.proname in ('delete_my_profile', 'delete_game', 'handle_new_user');
 ```
 
+## Production check results, 2026-12-10
+
+Run read-only against the production project (Postgres 17.6). 26 games, 69
+score rows.
+
+| Check | Result |
+| --- | --- |
+| Policies | As the repo history leaves them, except two `session_scores` delete policies for the host (guest rows, and added players' rows) that the repo history creates and production lacks (see the last section). The new migrations replace policies by catalog lookup, so names do not matter. |
+| RLS and definer owner | RLS on, not forced, on all five tables. Definer functions are owned by `postgres` (bypasses RLS). `private` and `extensions` exist; `pgcrypto` 1.3 is in `extensions`. |
+| Duplicates | None: join codes, player seats and guest entries are all unique, so the new unique indexes build. No index name collides. |
+| Guest rows without `guest_entry_id` | 0 |
+| Foreign keys | Same as the repo history. `session_scores.owner_user_id` cascades (the bug `20261210120700` fixes), and so does **`game_sessions.created_by`**. The first version of `20261210120700` stopped on that; it now changes the key to set null. |
+| Score rows whose owner has no profile | 0 |
+| Seats the old leave flows skipped | 1 |
+| Reopened games stuck on an ownerless row | 0 |
+| Email-shaped display names | 0. `handle_new_user` writes the display name from sign-up metadata or an empty string, never the email; only the old client fallback in `lib/profile.ts` could store one. |
+| Production-only functions | `delete_my_profile` deletes the caller's profile row and nothing else. No screen calls it now or in the git history. `delete_game` and `delete_guest_profile` only delete the caller's own rows. |
+| Function signatures | All 11 functions the new migrations replace have the same arguments, argument names and return types as the repo history, so every `create or replace` applies. |
+| Columns and triggers | Same as the repo history. Production also has `profiles_set_updated_at` and eight plain indexes the history does not create; neither conflicts. |
+| Migration history | Matches the repo from the drift check's cutoff (`20260525000000`) on. Earlier versions differ by design. |
+
 ## Applying
 
 The CI `migration-drift` job fails on `main` (and on same-repo pull requests)
 while any of these files is in the repo but not in production, and local
 filenames must carry the version production records.
 
-1. Run the checks above and resolve anything they turn up.
+1. Run the checks above and resolve anything they turn up (done on
+   2026-12-10; rerun them if production changes before applying).
 2. Apply the migrations that are safe for older builds: `20261210120000`,
    `20261210120200`, `20261210120400`, `20261210120500`, `20261210120600`,
    `20261210120700`, `20261210120800`.
@@ -179,13 +199,14 @@ are still there.
 
 All nine migrations were run against a local Postgres (PGlite 0.6.3, which
 is Postgres 19) on top of a stand-in for the core tables that no repo
-migration creates, with Supabase's `anon`, `authenticated` and
+migration creates (columns, keys and unique indexes copied from what
+production reports), with Supabase's `anon`, `authenticated` and
 `service_role` roles and `auth.uid()` from JWT claims. The whole migration
 history replays except `20260422_make_duke_stats_global_from_session_scores`,
 which fails because an earlier migration created those analytics objects as
 tables (a known issue with the 8-digit versions).
 
-61 scenarios then ran as the app's roles and all passed, covering:
+63 scenarios then ran as the app's roles and all passed, covering:
 
 - joining by code
 - reading and writing seats
@@ -197,22 +218,23 @@ tables (a known issue with the 8-digit versions).
 - profile search
 - email-shaped names
 - account deletion
-- the cascade guard
+- a deleted host's finished games staying, with no creator
 
 The run found one bug, now fixed in `20261210120700`: with both profile keys
 set null, the `scored_by` default trigger refilled the editor from the owner
-being deleted, so every profile delete failed.
+being deleted, so every profile delete failed. The first stand-in schema had
+no key on `game_sessions.created_by`; the production checks showed it
+cascades, and the scenarios now run with production's keys.
 
 What it cannot show:
 
-- the stand-in tables are reconstructed from the migrations and the app,
-  not read from production
-- production runs an older Postgres version
+- the stand-in tables match production's columns and keys, but not its
+  rows
+- production runs Postgres 17.6
 - PostgREST, realtime, the edge function runtime and the app itself were
   not part of the run
 
-The production read-only checks above are still the way to confirm the
-real schema matches.
+The production check results above compare the two.
 
 ## Deferred: server-side score totals
 
@@ -243,3 +265,14 @@ since the inputs come from the client too.
   or claim.
 - The leave flows leave the guest seats a player entered where they are,
   attributed to that player, as before.
+- A profile deleted outside the app (for example from the Supabase
+  dashboard) skips `delete_account_data`, so that user's unfinished games
+  stay with no creator: nobody can finish or delete them, and the other
+  players can only leave them. Delete accounts through the app, or call
+  `delete_account_data` first.
+- Production lacks two `session_scores` delete policies that the repo
+  history creates (`20260422235500`, `20260429091500`). They let the host
+  delete any guest row in their game, and an added player's row that someone
+  other than that player entered. Without them a host can delete only rows
+  they entered themselves (`scored_by_user_id`). Both migrations predate the
+  drift check's cutoff, which is why CI never flagged it.
