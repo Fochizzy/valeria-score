@@ -15,7 +15,7 @@
 --                   DELETE  own row (leaving), unchanged
 --
 -- Apply this only after the app build that joins through
--- join_session_by_code (added in 20261210120000) is out: older builds look the
+-- join_session_by_code (added in 20261210075142) is out: older builds look the
 -- code up with a direct SELECT, which this migration stops returning.
 --
 -- Every existing policy on the two tables is dropped by catalog lookup rather
