@@ -244,6 +244,11 @@ are still there.
 
 ## Local check
 
+This check is part of the repo: `npm run test:db` replays every migration
+and runs the scenarios below in a few seconds, with no Supabase project or
+secrets (`supabase/tests/`, see its README). CI runs it on every push and
+pull request.
+
 All nine migrations were run against a local Postgres (PGlite 0.6.3, which
 is Postgres 19) on top of a stand-in for the core tables that no repo
 migration creates (columns, keys and unique indexes copied from what
@@ -253,7 +258,8 @@ history replays except `20260422_make_duke_stats_global_from_session_scores`,
 which fails because an earlier migration created those analytics objects as
 tables (a known issue with the 8-digit versions).
 
-63 scenarios then ran as the app's roles and all passed, covering:
+The scenarios in `supabase/tests/scenarios.test.mjs` run as the app's roles
+and all pass, covering:
 
 - joining by code
 - reading and writing seats
@@ -266,6 +272,7 @@ tables (a known issue with the 8-digit versions).
 - email-shaped names
 - account deletion
 - a deleted host's finished games staying, with no creator
+- host removal of guest and added-player seats (`20261210075222`)
 
 The run found one bug, now fixed in `20261210075548`: with both profile keys
 set null, the `scored_by` default trigger refilled the editor from the owner
