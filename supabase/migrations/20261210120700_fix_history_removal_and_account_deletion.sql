@@ -12,7 +12,9 @@
 --    deleting that person's profile removed those guests' seats from finished
 --    games. The key now sets owner_user_id to null instead. It is added NOT
 --    VALID, so rows that already point at a missing profile do not stop the
---    migration; the delete action applies either way.
+--    migration; the delete action applies either way. The scored_by default
+--    trigger stops refilling an editor that an update cleared, which would
+--    otherwise make the profile delete fail.
 --
 -- 3. delete_account_data(p_user_id) does every database step of account
 --    deletion in one transaction. The delete-account edge function calls it
@@ -156,6 +158,27 @@ alter table public.session_scores
   references public.profiles(id)
   on delete set null
   not valid;
+
+-- The scored_by default (20260427250000) refilled scored_by_user_id from
+-- owner_user_id on every update that left it null. With both keys now set
+-- null on profile delete, that refill put the deleted profile's id straight
+-- back into scored_by_user_id, and the delete failed on its key. Only rows
+-- that never had an editor are filled in now; an update that clears it on
+-- purpose (the key's SET NULL, the leave flows) keeps it clear.
+create or replace function public.session_scores_default_scored_by()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.scored_by_user_id is null
+    and (tg_op = 'INSERT' or old.scored_by_user_id is null)
+  then
+    new.scored_by_user_id := new.owner_user_id;
+  end if;
+  return new;
+end;
+$$;
 
 -- ---------- 3. delete_account_data ----------
 
