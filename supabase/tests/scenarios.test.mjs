@@ -1,6 +1,6 @@
 // Behavioural checks for the session, score, claim-code, account-deletion and
 // profile-search migrations (20261210120000 to 20261210120800) and the host
-// seat delete policies (20261210130000), run on PGlite as the Supabase API
+// seat delete policies (20261210075222), run on PGlite as the Supabase API
 // roles. Run with `npm run test:db`.
 //
 // Sections share one database and build on each other's state, so they run
@@ -357,7 +357,7 @@ test('7. profile dashboard (120500)', async (t) => {
   })
 })
 
-test('host seat removal (20261210130000)', async (t) => {
+test('host seat removal (20261210075222)', async (t) => {
   // An extra account: added to a game by another player, then deleted.
   const T = { id: '00000000-0000-4000-8000-000000000006', name: 'taylor' }
   await owner((tx) => tx.query(
