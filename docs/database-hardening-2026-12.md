@@ -2,26 +2,27 @@
 
 Nine migrations that tighten who can read and write sessions and scores, fix
 history removal and account deletion, and limit profile search, plus the app
-and edge-function changes they need. Nothing here has been applied to
-production yet; the read-only production checks ran on 2026-12-10 (results
-below).
+and edge-function changes they need. The seven migrations that older app
+builds tolerate (Phase A) were applied to production on 2026-12-10; the two
+that need the app update (`20261210120100`, `20261210120300`) are not
+applied yet. See "Applying" for where things stand.
 
 ## The migrations
 
 | File | What it changes | Breaks older app builds? |
 | --- | --- | --- |
-| `20261210120000_add_session_access_helper_and_join_rpc.sql` | Adds `can_access_game_session(session_id)` (creator, seated player, or score-row owner/editor) and `join_session_by_code(code)`, which looks a code up and seats the caller in one step. Additive. | No |
+| `20261210075142_add_session_access_helper_and_join_rpc.sql` | Adds `can_access_game_session(session_id)` (creator, seated player, or score-row owner/editor) and `join_session_by_code(code)`, which looks a code up and seats the caller in one step. Additive. | No |
 | `20261210120100_scope_session_rls_to_members.sql` | Replaces every policy on `game_sessions` and `session_players`. Reads are limited to people at the table; only the creator can insert their own `session_players` row (everyone else joins through the RPC); no updates. Turns RLS on for both tables and adds a unique index on `join_code`. | **Yes**: older builds look join codes up directly and can no longer join. |
-| `20261210120200_guard_session_score_writes.sql` | New `session_scores` insert policy (own seat or a guest seat you enter, in a session you belong to, unlocked). Unique indexes for one row per player seat and per guest entry. A write guard trigger: no inserts into finished games; a locked row keeps its score, draft and result (placement, winner, stats flag, confirmed revision, recap name) unless `reopen_finished_game` unlocks it; rows cannot move between games or be re-pointed at another player. `reopen_finished_game` sets the flag the guard checks, and keeps seats with no owner (the player left or deleted their account) ready for the new revision. | No. Late saves now fail with "This game is finished" instead of reopening the game. |
+| `20261210075246_guard_session_score_writes.sql` | New `session_scores` insert policy (own seat or a guest seat you enter, in a session you belong to, unlocked). Unique indexes for one row per player seat and per guest entry. A write guard trigger: no inserts into finished games; a locked row keeps its score, draft and result (placement, winner, stats flag, confirmed revision, recap name) unless `reopen_finished_game` unlocks it; rows cannot move between games or be re-pointed at another player. `reopen_finished_game` sets the flag the guard checks, and keeps seats with no owner (the player left or deleted their account) ready for the new revision. | No. Late saves now fail with "This game is finished" instead of reopening the game. |
 | `20261210120300_require_guest_claim_code.sql` | Claiming a guest now needs a one-time code from the guest's host (new `issue_guest_claim_code`, 7-day expiry, only a hash stored in `private.guest_claim_codes`). Guests already linked to the caller need no code. Drops the older `claim_guest_profile(p_display_name, p_public_player_id)` overload, which no migration had removed. | **Yes**: older builds cannot send a code, so their guest claims fail with a "ask the host for a claim code" message. |
-| `20261210120400_add_player_checks_membership_first.sql` | `add_player_to_session_verified` checks that the caller is at the table before it compares the password, and gives one message for a wrong password, a missing session or a session the caller is not in. Refuses to add players to a finished game. | No |
-| `20261210120500_profile_dashboard_guest_avg_score.sql` | `get_profile_dashboard` returns `avgScore` for each shared guest profile (null when the guest has no finished games). | No |
-| `20261210120600_finish_game_keeps_departed_seats.sql` | `finish_game` and `finish_game_with_tiebreak` leave a game that already has locked rows alone (a second finish used to re-rank it and could undo a tiebreak). A seat with no owner keeps its recap name and stays out of stats when a reopened game is finished again. Brings ownerless rows in already-reopened games up to the current revision, so those games can be finished. | No |
-| `20261210120700_fix_history_removal_and_account_deletion.sql` | `leave_game` and `leave_all_games` find the caller's seat by owner and guest ids, so added and claimed seats are included; anonymized seats also drop `scored_by_user_id`. `session_scores.owner_user_id` now sets null on profile delete instead of cascading. New `delete_account_data(p_user_id)`, service role only, does every database step of account deletion in one transaction and keeps finished games' seats (anonymous own seat; guest seats the user entered stay with no owner). The `scored_by` default trigger no longer refills an editor that an update cleared (with both keys set null, it made every profile delete fail). `game_sessions.created_by` becomes nullable and sets null on profile delete instead of cascading, so a deleted host's finished games stay; every creator-only function already refuses a game with no creator. | No. A null `created_by` only appears on finished games of deleted accounts, and the app reads it null-safely. |
-| `20261210120800_scope_addable_profile_search.sql` | `search_addable_profiles` needs a seat at the table (session player or creator), at least three characters, and treats `%`, `_` and `\` literally. Display names that are email addresses become `Player`, for stored names and on every later write (a trigger on `profiles`). | No. Older builds get no results for one- or two-character searches. |
+| `20261210075335_add_player_checks_membership_first.sql` | `add_player_to_session_verified` checks that the caller is at the table before it compares the password, and gives one message for a wrong password, a missing session or a session the caller is not in. Refuses to add players to a finished game. | No |
+| `20261210075404_profile_dashboard_guest_avg_score.sql` | `get_profile_dashboard` returns `avgScore` for each shared guest profile (null when the guest has no finished games). | No |
+| `20261210075503_finish_game_keeps_departed_seats.sql` | `finish_game` and `finish_game_with_tiebreak` leave a game that already has locked rows alone (a second finish used to re-rank it and could undo a tiebreak). A seat with no owner keeps its recap name and stays out of stats when a reopened game is finished again. Brings ownerless rows in already-reopened games up to the current revision, so those games can be finished. | No |
+| `20261210075548_fix_history_removal_and_account_deletion.sql` | `leave_game` and `leave_all_games` find the caller's seat by owner and guest ids, so added and claimed seats are included; anonymized seats also drop `scored_by_user_id`. `session_scores.owner_user_id` now sets null on profile delete instead of cascading. New `delete_account_data(p_user_id)`, service role only, does every database step of account deletion in one transaction and keeps finished games' seats (anonymous own seat; guest seats the user entered stay with no owner). The `scored_by` default trigger no longer refills an editor that an update cleared (with both keys set null, it made every profile delete fail). `game_sessions.created_by` becomes nullable and sets null on profile delete instead of cascading, so a deleted host's finished games stay; every creator-only function already refuses a game with no creator. | No. A null `created_by` only appears on finished games of deleted accounts, and the app reads it null-safely. |
+| `20261210075614_scope_addable_profile_search.sql` | `search_addable_profiles` needs a seat at the table (session player or creator), at least three characters, and treats `%`, `_` and `\` literally. Display names that are email addresses become `Player`, for stored names and on every later write (a trigger on `profiles`). | No. Older builds get no results for one- or two-character searches. |
 
-`20261210120100` needs `20261210120000` applied first, and `20261210120600`
-should follow `20261210120200` (reopen keeps departed seats ready, finish
+`20261210120100` needs `20261210075142` applied first, and `20261210075503`
+should follow `20261210075246` (reopen keeps departed seats ready, finish
 relies on it). The others are independent of each other.
 
 ## App and edge-function changes in the same branch
@@ -45,7 +46,7 @@ relies on it). The others are independent of each other.
   `delete_account_data` and then deletes the auth user, instead of making
   about twenty table calls of its own. CI deploys `supabase/functions/` to
   production on every push to `main`, so this goes live the moment the
-  branch merges. It needs `20261210120700` in production first, or account
+  branch merges. It needs `20261210075548` in production first, or account
   deletion fails with a missing-function error.
 
 ## Read-only checks to run in production first
@@ -55,7 +56,7 @@ Run these in the SQL editor before applying anything. None of them writes.
 ```sql
 -- 1. Every policy on the affected tables. 20261210120100 drops all of them
 --    on game_sessions and session_players, so look for any you want to keep.
---    20261210120200 stops if session_scores has a permissive FOR ALL policy.
+--    20261210075246 stops if session_scores has a permissive FOR ALL policy.
 select tablename, policyname, permissive, cmd, roles, qual, with_check
 from pg_policies
 where schemaname = 'public'
@@ -102,7 +103,7 @@ where guest_profile_id is not null and guest_entry_id is null;
 
 -- 6. Foreign keys that point at profiles or auth.users, with their delete
 --    rule (c = cascade, n = set null, a = no action, r = restrict).
---    20261210120700 replaces the keys on session_scores.owner_user_id and
+--    20261210075548 replaces the keys on session_scores.owner_user_id and
 --    game_sessions.created_by, whatever their names, with set-null keys.
 select con.conrelid::regclass as table_name, con.conname,
        pg_get_constraintdef(con.oid) as definition, con.confdeltype
@@ -123,7 +124,7 @@ select count(*) from public.session_scores
 where owner_user_id is not null and guest_profile_id is null
   and guest_entry_id is null and player_name is not null;
 
--- 9. Reopened games stuck on an ownerless row; 20261210120600 updates them.
+-- 9. Reopened games stuck on an ownerless row; 20261210075503 updates them.
 select ss.session_id, count(*) from public.session_scores ss
 join public.game_sessions gs on gs.id = ss.session_id
 where ss.owner_user_id is null and ss.duke_slug is not null
@@ -131,7 +132,7 @@ where ss.owner_user_id is null and ss.duke_slug is not null
   and coalesce(ss.confirmed_revision, 0) <> coalesce(gs.score_revision, 1)
 group by ss.session_id;
 
--- 10. Display names that 20261210120800 will change to 'Player'.
+-- 10. Display names that 20261210075614 will change to 'Player'.
 select count(*) from public.profiles
 where btrim(coalesce(display_name, '')) ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$';
 
@@ -156,7 +157,7 @@ score rows.
 | RLS and definer owner | RLS on, not forced, on all five tables. Definer functions are owned by `postgres` (bypasses RLS). `private` and `extensions` exist; `pgcrypto` 1.3 is in `extensions`. |
 | Duplicates | None: join codes, player seats and guest entries are all unique, so the new unique indexes build. No index name collides. |
 | Guest rows without `guest_entry_id` | 0 |
-| Foreign keys | Same as the repo history. `session_scores.owner_user_id` cascades (the bug `20261210120700` fixes), and so does **`game_sessions.created_by`**. The first version of `20261210120700` stopped on that; it now changes the key to set null. |
+| Foreign keys | Same as the repo history. `session_scores.owner_user_id` cascades (the bug `20261210075548` fixes), and so does **`game_sessions.created_by`**. The first version of `20261210075548` stopped on that; it now changes the key to set null. |
 | Score rows whose owner has no profile | 0 |
 | Seats the old leave flows skipped | 1 |
 | Reopened games stuck on an ownerless row | 0 |
@@ -168,22 +169,68 @@ score rows.
 
 ## Applying
 
-The CI `migration-drift` job fails on `main` (and on same-repo pull requests)
-while any of these files is in the repo but not in production, and local
-filenames must carry the version production records.
+The CI `migration-drift` job compares the repo with production's history in
+both directions from its cutoff: it fails on `main` (and on same-repo pull
+requests) while a file is in the repo but not in production, **and** while
+production has a version with no file in the repo. Local filenames must
+carry the version production records.
+
+### Where it stands (2026-12-10)
+
+Phase A was applied with the Supabase MCP `apply_migration` tool, in order,
+and the files were renamed to the versions production recorded:
+
+| Was | Now (production version) |
+| --- | --- |
+| `20261210120000` | `20261210075142_add_session_access_helper_and_join_rpc` |
+| `20261210120200` | `20261210075246_guard_session_score_writes` |
+| `20261210120400` | `20261210075335_add_player_checks_membership_first` |
+| `20261210120500` | `20261210075404_profile_dashboard_guest_avg_score` |
+| `20261210120600` | `20261210075503_finish_game_keeps_departed_seats` |
+| `20261210120700` | `20261210075548_fix_history_removal_and_account_deletion` |
+| `20261210120800` | `20261210075614_scope_addable_profile_search` |
+
+After applying, every function these files define had the same body in
+production as in a local replay of the repo (an md5 of each body), the new
+keys, indexes and triggers were in place, and the Supabase security advisor
+showed nothing new beyond the two new RPCs (`join_session_by_code`,
+`can_access_game_session`), which signed-in users are meant to call.
+Production's function definitions from before Phase A are kept outside the
+repo as a rollback reference.
+
+Production also recorded `20261210075222_restore_host_seat_delete_policies`
+between them. That migration came from a separate branch
+(`claude/nifty-lederberg-4210ba`), not this one; its file has to reach
+`main` together with this branch.
+
+Until this branch and that file are on `main`, the drift job fails on
+`main`, because production now has eight versions `main` has no file for.
+That is expected, and it blocks nothing but the check.
+
+What changed for users already (everyone still runs a build without this
+branch's app changes): a late save into a finished game is refused instead
+of reopening it, and shows as a save error until the app update brings the
+"Game finished" alert; a quick double first save hits the seat index and
+shows a save error until the update retries it as an update; Add Player search needs three characters, and "Delete My
+Involvement" now removes or anonymizes the player's seat, not only their
+membership. Production's `leave_game` was an older version that only
+deleted the `session_players` row.
+
+### Steps
 
 1. Run the checks above and resolve anything they turn up (done on
    2026-12-10; rerun them if production changes before applying).
-2. Apply the migrations that are safe for older builds: `20261210120000`,
-   `20261210120200`, `20261210120400`, `20261210120500`, `20261210120600`,
-   `20261210120700`, `20261210120800`.
+2. Apply the migrations that are safe for older builds: `20261210075142`,
+   `20261210075246`, `20261210075335`, `20261210075404`, `20261210075503`,
+   `20261210075548`, `20261210075614`. **Done 2026-12-10.**
 3. Ship the app changes (`eas update --channel production`; they are
    JavaScript only) and give devices time to pick the update up.
 4. Apply `20261210120100` and `20261210120300`.
 5. If a migration was applied with the Supabase MCP `apply_migration` tool,
    read the versions production recorded (`list_migrations`) and rename the
    local files to match before pushing.
-6. Merge to `main` only after all nine are in production. The merge deploys
+6. Merge to `main` only after all nine are in production, together with
+   `20261210075222_restore_host_seat_delete_policies`. The merge deploys
    the new delete-account edge function.
 
 After step 4, check in the app: join a table by code and by QR link, open
@@ -220,7 +267,7 @@ tables (a known issue with the 8-digit versions).
 - account deletion
 - a deleted host's finished games staying, with no creator
 
-The run found one bug, now fixed in `20261210120700`: with both profile keys
+The run found one bug, now fixed in `20261210075548`: with both profile keys
 set null, the `scored_by` default trigger refilled the editor from the owner
 being deleted, so every profile delete failed. The first stand-in schema had
 no key on `game_sessions.created_by`; the production checks showed it
@@ -239,7 +286,7 @@ The production check results above compare the two.
 ## Deferred: server-side score totals
 
 The lock guard part of "score_total comes from the client" is in
-`20261210120200`: a finished game's totals, placements and winner can no
+`20261210075246`: a finished game's totals, placements and winner can no
 longer be changed through the API. Recomputing `score_total` on the server
 is not in this batch. It needs a SQL copy of `calculateTotalScore`, and that
 is only safe after a parity test between `data/cards.ts` and
@@ -260,7 +307,7 @@ since the inputs come from the client too.
   with a direct update.
 - Joining does not refuse finished or full tables (same as before).
 - `guest_profiles` stays readable by every signed-in account.
-- Analytics tables copy display names. Names changed by `20261210120800`
+- Analytics tables copy display names. Names changed by `20261210075614`
   show there after the next rebuild, which runs on the next finish, reopen
   or claim.
 - The leave flows leave the guest seats a player entered where they are,

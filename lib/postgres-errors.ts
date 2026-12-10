@@ -6,7 +6,7 @@
 export const UNIQUE_VIOLATION_SQLSTATE = '23505'
 
 // Raised by the session_scores write guard and add_player_to_session_verified
-// (supabase/migrations/20261210120200, 20261210120400) when a write would
+// (supabase/migrations/20261210075246, 20261210075335) when a write would
 // change a finished game.
 export const GAME_FINISHED_SQLSTATE = 'VSFIN'
 

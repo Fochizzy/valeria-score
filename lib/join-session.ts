@@ -1,5 +1,5 @@
 // Joining a table by its code goes through the join_session_by_code RPC
-// (supabase/migrations/20261210120000). Sessions are readable only by the
+// (supabase/migrations/20261210075142). Sessions are readable only by the
 // people at the table, so the app cannot look a code up itself; the RPC does
 // the lookup and adds the caller to session_players in one step.
 
