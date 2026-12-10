@@ -1,10 +1,14 @@
-// Behavioural checks for the session, score, claim-code, account-deletion and
-// profile-search migrations (20261210120000 to 20261210120800) and the host
-// seat delete policies (20261210075222), run on PGlite as the Supabase API
-// roles. Run with `npm run test:db`.
+// Behavioural checks for the 2026-12-10 database hardening migrations
+// (session access, score write guards, claim codes, adding players, profile
+// dashboard, departed seats, account deletion, profile search) and the host
+// seat delete policies, run on PGlite as the Supabase API roles. Section
+// titles name each migration by its 20261210 version without the date, e.g.
+// 075142 = 20261210075142. Run with `npm run test:db`.
 //
 // Sections share one database and build on each other's state, so they run
-// in file order. Section numbers follow docs/database-hardening-2026-12.md.
+// in file order. The numbers in section titles are the 2026-12 security
+// review's item numbers; the brackets name the migrations each one exercises
+// (see the table in docs/database-hardening-2026-12.md).
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { actingAs, applyMigration, expectError, listMigrations, openMigratedDb } from './harness.mjs'
@@ -87,7 +91,7 @@ let g1
 let pSeat
 let hSeat
 
-test('1. session visibility and joining (120000, 120100)', async (t) => {
+test('1. session visibility and joining (075142, 120100)', async (t) => {
   g1 = await createGame(H, 'ABC123', 2)
 
   await t.test('an outsider cannot read a game or its seats', async () => {
@@ -119,7 +123,7 @@ test('1. session visibility and joining (120000, 120100)', async (t) => {
   })
 })
 
-test('2 and 5. score inserts (120200)', async (t) => {
+test('2 and 5. score inserts (075246)', async (t) => {
   await t.test('a seated player can insert their own seat', async () => {
     pSeat = await saveSeat(P, g1, 40)
   })
@@ -143,7 +147,7 @@ test('2 and 5. score inserts (120200)', async (t) => {
   })
 })
 
-test('6 and 12. finished games stay finished (120200, 120600)', async (t) => {
+test('6 and 12. finished games stay finished (075246, 075503)', async (t) => {
   hSeat = await saveSeat(H, g1, 55)
 
   await t.test('the host can finish the game', async () => {
@@ -192,7 +196,7 @@ test('6 and 12. finished games stay finished (120200, 120600)', async (t) => {
   })
 })
 
-test('9. reopen after "Delete My Involvement" (120200, 120600, 120700)', async (t) => {
+test('9. reopen after "Delete My Involvement" (075246, 075503, 075548)', async (t) => {
   const g3 = await createGame(H, 'LEAVE1', 3)
   await join(P, 'LEAVE1')
   await join(Q, 'LEAVE1')
@@ -234,10 +238,10 @@ test('9. reopen after "Delete My Involvement" (120200, 120600, 120700)', async (
     await rows(H, `update public.session_scores set confirmed_revision = $2 where id = $1`, [h3, rev])
     await expectError(rows(H, `select public.finish_game($1)`, [g3]), /Every player must save/)
   })
-  await t.test('games stuck before this change are fixed when 120600 runs', async () => {
+  await t.test('games stuck before this change are fixed when 075503 runs', async () => {
     await owner((tx) => tx.query(`update public.session_scores set confirmed_revision = 1 where id = $1`, [q3]))
     const file = listMigrations().find((n) => n.endsWith('_finish_game_keeps_departed_seats.sql'))
-    assert.ok(file, 'migration 120600 not found')
+    assert.ok(file, 'migration 075503 not found')
     await applyMigration(db, file)
     const row = (await seats(g3)).find((r) => r.id === q3)
     assert.equal(row.confirmed_revision, await revision(g3))
@@ -247,7 +251,7 @@ test('9. reopen after "Delete My Involvement" (120200, 120600, 120700)', async (
 let g4
 let addedSeat
 
-test('4. adding a registered player (120400)', async (t) => {
+test('4. adding a registered player (075335)', async (t) => {
   g4 = await createGame(H, 'ADDP01', 3)
   const notAdded = /Could not add that player\. Check their password and try again\./
 
@@ -268,7 +272,7 @@ test('4. adding a registered player (120400)', async (t) => {
   })
 })
 
-test('8. leave flows include added seats (120700)', async (t) => {
+test('8. leave flows include added seats (075548)', async (t) => {
   await t.test('Remove My History includes a seat someone else added', async () => {
     await owner((tx) => tx.query(`update public.session_scores set duke_slug = $2, inputs = $3::jsonb, score_total = 33, game_locked = true, included_in_stats = true where id = $1`, [addedSeat, DUKE, INPUTS]))
     await rows(R, `select public.leave_all_games()`)
@@ -314,7 +318,7 @@ test('3 and 10. guest claim codes and overloads (120300)', async (t) => {
   })
 })
 
-test('11. profile search and display names (120800)', async (t) => {
+test('11. profile search and display names (075614)', async (t) => {
   await t.test('an email-shaped display name became Player (sign-up trigger path)', async () => {
     const p = await rows('owner', `select display_name from public.profiles where id = $1`, [X.id])
     assert.equal(p[0].display_name, 'Player')
@@ -350,14 +354,14 @@ test('11. profile search and display names (120800)', async (t) => {
   })
 })
 
-test('7. profile dashboard (120500)', async (t) => {
+test('7. profile dashboard (075404)', async (t) => {
   await t.test('get_profile_dashboard runs and returns avgScore per shared guest', async () => {
     const d = (await rows(H, `select public.get_profile_dashboard() as d`))[0].d
     assert.ok(d && Array.isArray(d.sharedGuestProfiles), JSON.stringify(d).slice(0, 200))
   })
 })
 
-test('host seat removal (20261210075222)', async (t) => {
+test('host seat removal (075222)', async (t) => {
   // An extra account: added to a game by another player, then deleted.
   const T = { id: '00000000-0000-4000-8000-000000000006', name: 'taylor' }
   await owner((tx) => tx.query(
@@ -407,14 +411,14 @@ test('host seat removal (20261210075222)', async (t) => {
     assert.equal(await remove(H, added), 0)
   })
   await t.test('nobody gets host removal rights in a game with no creator', async () => {
-    // created_by becomes null when the host's account is deleted (120700).
+    // created_by becomes null when the host's account is deleted (075548).
     await owner((tx) => tx.query(`update public.game_sessions set created_by = null where id = $1`, [open]))
     const orphanGuest = await guestSeatBy(P, open)
     assert.equal(await remove(H, orphanGuest), 0)
   })
 })
 
-test('8. account deletion (120700)', async (t) => {
+test('8. account deletion (075548)', async (t) => {
   const g6 = await createGame(H, 'DELETE', 3)
   await join(P, 'DELETE')
   const h6 = await saveSeat(H, g6, 70)
