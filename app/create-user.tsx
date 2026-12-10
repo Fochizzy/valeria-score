@@ -81,8 +81,8 @@ export default function CreateUserScreen() {
     const safeEmail = email.trim().toLowerCase()
     const safeName = displayName.trim()
 
-    if (!safeEmail || !password) {
-      Alert.alert('Missing info', 'Enter an email and password.')
+    if (!safeName || !safeEmail || !password) {
+      Alert.alert('Missing info', 'Enter a display name, email and password.')
       return
     }
 

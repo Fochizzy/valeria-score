@@ -6,6 +6,13 @@ import { supabase } from './supabase'
 
 export type AddableProfileKind = 'guest' | 'player'
 
+// search_addable_profiles returns nothing for shorter queries.
+export const MIN_ADDABLE_PROFILE_QUERY_LENGTH = 3
+
+export function isAddableProfileQueryLongEnough(query: string) {
+  return query.trim().length >= MIN_ADDABLE_PROFILE_QUERY_LENGTH
+}
+
 export type AddableProfile = {
   kind: AddableProfileKind
   refId: string
@@ -25,7 +32,7 @@ export async function searchAddableProfiles(
   sessionId: string
 ): Promise<AddableProfile[]> {
   const trimmed = query.trim()
-  if (!trimmed) return []
+  if (!isAddableProfileQueryLongEnough(trimmed)) return []
   if (!sessionId) return []
 
   const { data, error } = await supabase.rpc('search_addable_profiles', {
