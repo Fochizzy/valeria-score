@@ -1,5 +1,5 @@
 // A guest's host makes a claim code (issue_guest_claim_code, migration
-// 20261210120250) and gives it to the person who played as that guest. They
+// 20261210081849) and gives it to the person who played as that guest. They
 // enter it with the guest's Player ID when they create their account.
 
 export type GuestClaimCode = {

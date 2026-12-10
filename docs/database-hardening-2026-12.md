@@ -3,9 +3,9 @@
 Ten migrations that tighten who can read and write sessions and scores, fix
 history removal and account deletion, and limit profile search, plus the app
 and edge-function changes they need. The seven migrations that older app
-builds tolerate (Phase A) were applied to production on 2026-12-10. Not
-applied yet: the additive claim-code file (`20261210120250`, safe for older
-builds, needed by the app update) and the two that need the app update
+builds tolerate (Phase A) were applied to production on 2026-12-10, and the
+additive claim-code file (`20261210081849`, which the app update needs)
+followed the same day. Not applied yet: the two that need the app update
 (`20261210120100`, `20261210120300`). See "Applying" for where things stand.
 
 ## The migrations
@@ -15,7 +15,7 @@ builds, needed by the app update) and the two that need the app update
 | `20261210075142_add_session_access_helper_and_join_rpc.sql` | Adds `can_access_game_session(session_id)` (creator, seated player, or score-row owner/editor) and `join_session_by_code(code)`, which looks a code up and seats the caller in one step. Additive. | No |
 | `20261210120100_scope_session_rls_to_members.sql` | Replaces every policy on `game_sessions` and `session_players`. Reads are limited to people at the table; only the creator can insert their own `session_players` row (everyone else joins through the RPC); no updates. Turns RLS on for both tables and adds a unique index on `join_code`. | **Yes**: older builds look join codes up directly and can no longer join. |
 | `20261210075246_guard_session_score_writes.sql` | New `session_scores` insert policy (own seat or a guest seat you enter, in a session you belong to, unlocked). Unique indexes for one row per player seat and per guest entry. A write guard trigger: no inserts into finished games; a locked row keeps its score, draft and result (placement, winner, stats flag, confirmed revision, recap name) unless `reopen_finished_game` unlocks it; rows cannot move between games or be re-pointed at another player. `reopen_finished_game` sets the flag the guard checks, and keeps seats with no owner (the player left or deleted their account) ready for the new revision. | No. Late saves now fail with "This game is finished" instead of reopening the game. |
-| `20261210120250_add_guest_claim_codes.sql` | Claiming a guest with a one-time code from the guest's host: new `issue_guest_claim_code` (7-day expiry, only a hash stored in `private.guest_claim_codes`) and `claim_guest_profile(p_public_player_id, p_claim_code)`. Guests already linked to the caller need no code. Drops the older `claim_guest_profile(p_display_name, p_public_player_id)` overload, which no migration had removed and no released build calls. Leaves the one-argument form alone. | No. Released builds only call the one-argument form. The app update needs this file. |
+| `20261210081849_add_guest_claim_codes.sql` | Claiming a guest with a one-time code from the guest's host: new `issue_guest_claim_code` (7-day expiry, only a hash stored in `private.guest_claim_codes`) and `claim_guest_profile(p_public_player_id, p_claim_code)`. Guests already linked to the caller need no code. Drops the older `claim_guest_profile(p_display_name, p_public_player_id)` overload, which no migration had removed and no released build calls. Leaves the one-argument form alone. | No. Released builds only call the one-argument form. The app update needs this file. |
 | `20261210120300_require_guest_claim_code.sql` | The one-argument `claim_guest_profile(p_public_player_id)` runs the two-argument checks with no code, so only guests already linked to the caller can be claimed through it. | **Yes**: older builds cannot send a code, so their claims of unlinked guests fail with an "ask the host for a claim code" message. |
 | `20261210075335_add_player_checks_membership_first.sql` | `add_player_to_session_verified` checks that the caller is at the table before it compares the password, and gives one message for a wrong password, a missing session or a session the caller is not in. Refuses to add players to a finished game. | No |
 | `20261210075404_profile_dashboard_guest_avg_score.sql` | `get_profile_dashboard` returns `avgScore` for each shared guest profile (null when the guest has no finished games). | No |
@@ -24,7 +24,7 @@ builds, needed by the app update) and the two that need the app update
 | `20261210075614_scope_addable_profile_search.sql` | `search_addable_profiles` needs a seat at the table (session player or creator), at least three characters, and treats `%`, `_` and `\` literally. Display names that are email addresses become `Player`, for stored names and on every later write (a trigger on `profiles`). | No. Older builds get no results for one- or two-character searches. |
 
 `20261210120100` needs `20261210075142` applied first, `20261210120300`
-needs `20261210120250`, and `20261210075503` should follow `20261210075246` (reopen keeps departed seats ready, finish
+needs `20261210081849`, and `20261210075503` should follow `20261210075246` (reopen keeps departed seats ready, finish
 relies on it). The others are independent of each other.
 
 ## App and edge-function changes in the same branch
@@ -204,12 +204,13 @@ repo as a rollback reference.
 
 Production also recorded `20261210075222_restore_host_seat_delete_policies`
 between them. That migration came from a separate branch
-(`claude/nifty-lederberg-4210ba`), not this one; its file has to reach
-`main` together with this branch.
+(`claude/nifty-lederberg-4210ba`, merged to `main` on 2026-12-10 as pull
+request #1), not this one.
 
-Until this branch and that file are on `main`, the drift job fails on
-`main`, because production now has eight versions `main` has no file for.
-That is expected, and it blocks nothing but the check.
+Until this branch is on `main`, the drift job fails on `main`, because
+production has eight versions from this branch (Phase A and the claim-code
+file) that `main` has no file for. That is expected, and it blocks nothing
+but the check.
 
 What changed for users already (everyone still runs a build without this
 branch's app changes): a late save into a finished game is refused instead
@@ -227,11 +228,21 @@ updated app calls `issue_guest_claim_code` and the two-argument
 `claim_guest_profile`, which only the claim-code migration created, and that
 migration also narrowed the one-argument form older builds rely on. Either
 order broke guest claims for someone. The migration is now two files: the
-additive `20261210120250` goes in before the app update, and
+additive `20261210081849` goes in before the app update, and
 `20261210120300` (the one-argument change alone) stays in Phase B. A local
 check of production as it will be between the two confirmed that the
 updated app's claim and join calls work, and that the one-argument claim
 behaves as it does today.
+
+`20261210081849_add_guest_claim_codes` was applied on 2026-12-10 (it was
+`20261210120250` before production recorded it). Afterwards both new
+functions had the same body in production as in the local replay, the
+one-argument claim was unchanged, the claim-code table had owner-only
+access and no rows, and the advisor's only change was the two new RPCs,
+which signed-in users are meant to call, in place of the dropped overload.
+Production's dropped display-name overload had a different body from the
+repo's copy and was not saved before the drop. No released build and no
+other function calls it, so a rollback does not need it.
 
 ### Steps
 
@@ -240,17 +251,17 @@ behaves as it does today.
 2. Apply the migrations that are safe for older builds: `20261210075142`,
    `20261210075246`, `20261210075335`, `20261210075404`, `20261210075503`,
    `20261210075548`, `20261210075614`. **Done 2026-12-10.**
-3. Apply `20261210120250_add_guest_claim_codes` (safe for older builds).
-   The app update must not ship before it.
+3. Apply `20261210081849_add_guest_claim_codes` (safe for older builds).
+   The app update must not ship before it. **Done 2026-12-10.**
 4. Ship the app changes (`eas update --channel production`; they are
    JavaScript only) and give devices time to pick the update up.
 5. Apply `20261210120100` and `20261210120300`.
 6. If a migration was applied with the Supabase MCP `apply_migration` tool,
    read the versions production recorded (`list_migrations`) and rename the
    local files to match before pushing.
-7. Merge to `main` only after all ten are in production, together with
-   `20261210075222_restore_host_seat_delete_policies`. The merge deploys
-   the new delete-account edge function.
+7. Merge to `main` only after all ten are in production
+   (`20261210075222_restore_host_seat_delete_policies` is already on
+   `main`). The merge deploys the new delete-account edge function.
 
 After step 5, check in the app: join a table by code and by QR link, open
 the Game Hub and Compare, save a score twice quickly on a first save, have
