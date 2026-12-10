@@ -9,7 +9,7 @@
 //
 // A claim needs the guest's Player ID and a claim code from the guest's host
 // (Manage Data > Guest Profiles > Claim Code). The server checks the code
-// (supabase/migrations/20261210120300_require_guest_claim_code.sql).
+// (supabase/migrations/20261210120250_add_guest_claim_codes.sql).
 
 import { normalizePlayerId } from './player-id.ts'
 
