@@ -5,10 +5,10 @@ fix history removal and account deletion, keep finished games whole, and
 limit profile search, plus the app and edge-function changes they need. The seven migrations that older app
 builds tolerate (Phase A) were applied to production on 2026-12-10, and the
 additive claim-code file (`20261210081849`, which the app update needs)
-followed the same day. Not applied yet: the two that need the app update
-(`20261210120100`, `20261210120300`), and the four finished-seat fixes
-(`20261210130100` to `20261210130400`), which older builds tolerate. See
-"Applying" for where things stand.
+followed the same day, as did the four finished-seat fixes
+(`20261210094612` to `20261210094802`), which older builds also tolerate.
+Not applied yet: the two that need the app update (`20261210120100`,
+`20261210120300`). See "Applying" for where things stand.
 
 ## The migrations
 
@@ -24,18 +24,20 @@ followed the same day. Not applied yet: the two that need the app update
 | `20261210075503_finish_game_keeps_departed_seats.sql` | `finish_game` and `finish_game_with_tiebreak` leave a game that already has locked rows alone (a second finish used to re-rank it and could undo a tiebreak). A seat with no owner keeps its recap name and stays out of stats when a reopened game is finished again. Brings ownerless rows in already-reopened games up to the current revision, so those games can be finished. | No |
 | `20261210075548_fix_history_removal_and_account_deletion.sql` | `leave_game` and `leave_all_games` find the caller's seat by owner and guest ids, so added and claimed seats are included; anonymized seats also drop `scored_by_user_id`. `session_scores.owner_user_id` now sets null on profile delete instead of cascading. New `delete_account_data(p_user_id)`, service role only, does every database step of account deletion in one transaction and keeps finished games' seats (anonymous own seat; guest seats the user entered stay with no owner). The `scored_by` default trigger no longer refills an editor that an update cleared (with both keys set null, it made every profile delete fail). `game_sessions.created_by` becomes nullable and sets null on profile delete instead of cascading, so a deleted host's finished games stay; every creator-only function already refuses a game with no creator. | No. A null `created_by` only appears on finished games of deleted accounts, and the app reads it null-safely. |
 | `20261210075614_scope_addable_profile_search.sql` | `search_addable_profiles` needs a seat at the table (session player or creator), at least three characters, and treats `%`, `_` and `\` literally. Display names that are email addresses become `Player`, for stored names and on every later write (a trigger on `profiles`). | No. Older builds get no results for one- or two-character searches. |
-| `20261210130100_detached_guest_seats_have_no_owner.sql` | A guest seat detached from a deleted guest has no owner or editor, and finish never counts a seat with a guest entry id but no guest profile; reopen keeps such seats ready. Repairs finished seats already in that shape. Redefines `delete_account_data`, `reopen_finished_game`, `finish_game` and `finish_game_with_tiebreak` with those changes only. | No. |
-| `20261210130200_profile_dashboard_counts_every_seat.sql` | `get_profile_dashboard` takes each game's table size from every finished seat (at least the highest placement), so a departed seat no longer gives "Finished #3 of 2". | No. |
-| `20261210130300_keep_finished_seats_when_a_guest_is_deleted.sql` | `session_scores_delete_scored_by` only covers unfinished games. A trigger on `guest_profiles` detaches a deleted guest's finished seats (kept under the guest's name, out of stats) and removes its unfinished ones, before any key on `guest_profile_id` acts. Finished seats that already point at a deleted guest are detached the same way. | No. Manage Data's "Delete guest" now leaves finished seats in place. |
-| `20261210130400_seat_owners_read_their_games.sql` | `session_scores`' read policy uses `can_access_game_session`, so anyone who owns or entered a seat in a game reads the whole table (a guest claimed after their games finished). | No. |
+| `20261210094612_detached_guest_seats_have_no_owner.sql` | A guest seat detached from a deleted guest has no owner or editor, and finish never counts a seat with a guest entry id but no guest profile; reopen keeps such seats ready. Repairs finished seats already in that shape. Redefines `delete_account_data`, `reopen_finished_game`, `finish_game` and `finish_game_with_tiebreak` with those changes only. | No. |
+| `20261210094658_profile_dashboard_counts_every_seat.sql` | `get_profile_dashboard` takes each game's table size from every finished seat (at least the highest placement), so a departed seat no longer gives "Finished #3 of 2". | No. |
+| `20261210094716_keep_finished_seats_when_a_guest_is_deleted.sql` | `session_scores_delete_scored_by` only covers unfinished games. A trigger on `guest_profiles` detaches a deleted guest's finished seats (kept under the guest's name, out of stats) and removes its unfinished ones, before any key on `guest_profile_id` acts. Finished seats that already point at a deleted guest are detached the same way. | No. Manage Data's "Delete guest" now leaves finished seats in place. |
+| `20261210094802_seat_owners_read_their_games.sql` | `session_scores`' read policy uses `can_access_game_session`, so anyone who owns or entered a seat in a game reads the whole table (a guest claimed after their games finished). | No. |
 
 `20261210120100` needs `20261210075142` applied first, `20261210120300`
 needs `20261210081849`, and `20261210075503` should follow `20261210075246` (reopen keeps departed seats ready, finish
-relies on it). `20261210130100` redefines functions from `20261210075246`,
+relies on it). `20261210094612` redefines functions from `20261210075246`,
 `20261210075503` and `20261210075548`, so it goes after them;
-`20261210130300` relies on `20261210075222` (on `main`) for the finished-game
-condition on the host delete policies. The others are independent of each
-other. None of `20261210130100` to `20261210130400` touches
+`20261210094716` relies on `20261210075222` (on `main`) for the finished-game
+condition on the host delete policies. The four finished-seat fixes sort
+before `20261210120100` and `20261210120300`, which touch none of the same
+functions or policies. The others are independent of each other. None of
+`20261210094612` to `20261210094802` touches
 `private.rebuild_public_analytics_base`, `private.refresh_duke_input_analytics`
 or `private.refresh_global_input_analytics`, which another branch's
 `20261210140000_analytics_use_stored_placement` redefines (a static test
@@ -279,15 +281,25 @@ other function calls it, so a rollback does not need it.
    needs two launches. Check adoption on the update's EAS dashboard page
    before step 5.
 5. Apply `20261210120100` and `20261210120300`.
-6. Run the read-only check under "Finished-seat fixes", then apply
-   `20261210130100` to `20261210130400` in order. They are safe for older
-   builds, so this step does not wait for step 5.
+6. Run the read-only check under "Finished-seat fixes", then apply the four
+   finished-seat fixes in order. They are safe for older builds, so this
+   step does not wait for step 5. **Done 2026-12-10**, recorded as
+   `20261210094612`, `20261210094658`, `20261210094716` and
+   `20261210094802`.
 7. If a migration was applied with the Supabase MCP `apply_migration` tool,
    read the versions production recorded (`list_migrations`) and rename the
-   local files to match before pushing.
+   local files to match before pushing. Done for every migration applied so
+   far; the renamed files are unchanged, so each still matches what
+   production ran (`20261210094716`'s header names `20261210130100`, the
+   version `20261210094612` had before the rename).
 8. Merge to `main` only after all fourteen are in production
    (`20261210075222_restore_host_seat_delete_policies` is already on
    `main`). The merge deploys the new delete-account edge function.
+
+After step 6, check in the app: delete a test guest who played in a
+finished game and confirm the game still shows that seat and its winner;
+claim a guest whose games finished on another account and confirm Compare
+shows the whole table; Profile shows no "Finished #N of M" with N above M.
 
 After step 5, check in the app: join a table by code and by QR link, open
 the Game Hub and Compare, save a score twice quickly on a first save, have
@@ -298,7 +310,7 @@ game, then reopen and finish it again as the host; delete a test account
 that hosted a finished game with a guest and confirm the other players' seats
 are still there.
 
-## Finished-seat fixes (`20261210130100` to `20261210130400`)
+## Finished-seat fixes (`20261210094612` to `20261210094802`)
 
 Four gaps found while reviewing a stats change, all in how finished games
 hold together when someone leaves them:
@@ -335,27 +347,50 @@ from pg_constraint
 where conrelid = 'public.session_scores'::regclass and contype = 'f';
 ```
 
-Finished rows with an owner or `counted = true` are what `20261210130100`
+Finished rows with an owner or `counted = true` are what `20261210094612`
 repairs.
 
 Results, 2026-12-10 (69 seats, all finished; 7 guests; 26 games):
 
 | Check | Result |
 | --- | --- |
-| Seats with a guest entry id but no guest profile | None. `20261210130100`'s repair has nothing to change; nobody's stats are off from finding 1 yet. |
+| Seats with a guest entry id but no guest profile | None. `20261210094612`'s repair has nothing to change; nobody's stats are off from finding 1 yet. |
 | Keys on `session_scores` | `owner_user_id` and `scored_by_user_id` set null on profile delete, `session_id` cascades. **No key on `guest_profile_id`**: a deleted guest's other seats kept pointing at it. |
-| Seats pointing at a deleted guest | One finished seat, still counted. `20261210130300` now detaches finished seats like that, the way its trigger handles future deletes. 19 seats point at a live guest. |
+| Seats pointing at a deleted guest | One finished seat, still counted. `20261210094716` now detaches finished seats like that, the way its trigger handles future deletes. 19 seats point at a live guest. |
 | Policies | `session_scores_delete_scored_by` and the read policy as the repo history leaves them; the host delete policies already carry the finished-game condition (`20261210075222`). |
-| `guest_profiles` triggers | Only the two analytics refresh triggers; no name `20261210130300` uses exists. | Its repair update fires the analytics refresh triggers; production
-does not have `20261210081048_global_input_shares_default_to_zero` yet, so
-if the refresh meets a zero share the migration rolls back whole and can be
-retried after that one.
+| `guest_profiles` triggers | Only the two analytics refresh triggers; no name `20261210094716` uses exists. |
+
+The repair updates fire the analytics refresh triggers, and production did
+not have `20261210081048_global_input_shares_default_to_zero`, so a zero
+share would have rolled a migration back whole. None did.
+
+Applied 2026-12-10, in order, with the Supabase MCP `apply_migration` tool:
+
+- Just before, every function and policy these replace matched the repo
+  (function body checksums against a local replay), so the repo's earlier
+  files restore them: `delete_account_data` from `20261210075548`,
+  `reopen_finished_game` from `20261210075246`, the finish functions from
+  `20261210075503`, `get_profile_dashboard` from `20261210075404`, and the
+  two policies from their earlier definitions.
+- Afterwards the six function bodies and both policies match the local
+  replay's checksums. The trigger function runs as its owner and only the
+  service role can call it directly; the security advisors list nothing
+  new.
+- The seat that pointed at a deleted guest is detached: it keeps its
+  placement (first of two, still the recap's winner) and its names, has no
+  owner or editor, and is out of stats. No seat points at a missing guest.
+  `20261210094612`'s repair matched no rows.
+- `can_access_game_session` belongs to `postgres`, which bypasses row
+  security, so the new read policy cannot recurse into itself. A read as one
+  signed-in player, in a transaction rolled back afterwards, returned 54
+  seats across 19 games, and that player's Profile history had no rank
+  above its table size.
 
 Local check: twelve scenarios on this branch's migrations plus
 `20261210075222`, all passing. Ten of them fail without the four files; the
 two that pass either way check that own, added-player and claimed seats
-still count. Separate checks apply `20261210130100` over seats already in
-the bad shape, and `20261210130300` over a finished seat whose guest is gone,
+still count. Separate checks apply `20261210094612` over seats already in
+the bad shape, and `20261210094716` over a finished seat whose guest is gone,
 and confirm only those seats change. The 63
 earlier scenarios still pass. The probe suite another session wrote for
 these findings changes in three places, each a probe that pinned the old
