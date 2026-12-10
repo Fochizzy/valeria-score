@@ -27,6 +27,12 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # Replays supabase/migrations on PGlite (Postgres in WebAssembly,
+      # in-process) and runs the role-based scenarios in supabase/tests.
+      # No Supabase project or secrets involved; takes a few seconds.
+      - name: Database tests
+        run: npm run test:db
+
       - name: TypeScript
         run: npx tsc --noEmit
 
