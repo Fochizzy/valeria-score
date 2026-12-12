@@ -287,6 +287,109 @@ export function shouldAutoSaveScoreProgress({
   )
 }
 
+export type ScoreLoadFailureAction = 'keep-current' | 'resume-device-draft' | 'show-error'
+
+type ResolveScoreLoadFailureInput = {
+  isNetworkError: boolean
+  hasHydratedThisEntry: boolean
+  hasDeviceDraft: boolean
+}
+
+/**
+ * What the score screen does when loading the saved score fails. Offline,
+ * the device is the best source available: keep what is already on screen,
+ * or restore the device draft, so scoring continues and syncs on reconnect.
+ * With neither, or for a real server rejection, show the retry card.
+ */
+export function resolveScoreLoadFailure({
+  isNetworkError,
+  hasHydratedThisEntry,
+  hasDeviceDraft,
+}: ResolveScoreLoadFailureInput): ScoreLoadFailureAction {
+  if (!isNetworkError) return 'show-error'
+  if (hasHydratedThisEntry) return 'keep-current'
+  if (hasDeviceDraft) return 'resume-device-draft'
+  return 'show-error'
+}
+
+const OFFLINE_RECHECK_DELAYS_MS = [5_000, 10_000, 20_000, 40_000]
+const OFFLINE_RECHECK_MAX_DELAY_MS = 60_000
+
+/**
+ * How long the score screen waits before its next check for the server,
+ * while a failed load has left it on its own copy with autosave off. Quick
+ * at first, for a brief drop, then once a minute.
+ */
+export function offlineRecheckDelayMs(attempt: number): number {
+  const index = Number.isFinite(attempt) ? Math.max(0, Math.floor(attempt)) : 0
+  return OFFLINE_RECHECK_DELAYS_MS[index] ?? OFFLINE_RECHECK_MAX_DELAY_MS
+}
+
+type ShouldPersistScoreDraftInput = {
+  draftStorageKey: string
+  hydratedDraftStorageKey: string | null
+  resolvingSession: boolean
+  loadingExisting: boolean
+  hasLoadError: boolean
+}
+
+/**
+ * The device draft may only be written or cleared once this score entry's
+ * state is actually on screen. Before that, the screen still holds its
+ * empty initial values, and treating those as "nothing unsaved" deletes the
+ * draft it has not restored yet.
+ */
+export function shouldPersistScoreDraft({
+  draftStorageKey,
+  hydratedDraftStorageKey,
+  resolvingSession,
+  loadingExisting,
+  hasLoadError,
+}: ShouldPersistScoreDraftInput) {
+  return (
+    Boolean(draftStorageKey) &&
+    hydratedDraftStorageKey === draftStorageKey &&
+    !resolvingSession &&
+    !loadingExisting &&
+    !hasLoadError
+  )
+}
+
+export type StoredDeviceDraft = {
+  storageKey: string
+  selectedSlug: string | null
+  inputs: ScoreInputs
+  updatedAt: string
+}
+
+type DeviceDraftContent = {
+  storageKey: string
+  selectedSlug: string | null
+  inputs: ScoreInputs
+}
+
+/**
+ * Whether the on-screen draft differs from the copy already on the device.
+ * Only a real change may be rewritten (with a new timestamp): a draft's
+ * updatedAt must stay the time of its last edit. Re-stamping unchanged
+ * content after a restore, refocus or reload would make a stale draft look
+ * newer than a score saved on another device meanwhile, and it would win the
+ * next load (resolveLoadedScoreState keeps whichever is newer).
+ */
+export function hasDeviceDraftChanged(
+  stored: StoredDeviceDraft | null,
+  next: DeviceDraftContent
+) {
+  if (!stored || stored.storageKey !== next.storageKey) {
+    return true
+  }
+
+  return (
+    normalizeSlug(stored.selectedSlug) !== normalizeSlug(next.selectedSlug) ||
+    !areScoreInputsEqual(stored.inputs, next.inputs)
+  )
+}
+
 export function resolveLoadedScoreState({
   initialSlug,
   existingScore,
@@ -332,16 +435,35 @@ export function resolveLoadedScoreState({
 
   if (shouldResumeDraft && preferredDraft) {
     const nextDraftSlug = normalizeSlug(preferredDraft.selectedSlug)
+    // A device draft only survives while it has not reached the server
+    // (a successful sync deletes it), so its sync baseline is whatever the
+    // server already holds: the remote draft, else the committed score, else
+    // nothing. Using the device draft as its own baseline would mark it as
+    // synced, and the screen would then delete the only copy of it.
+    const resumedDeviceDraft = preferredDraft !== remoteDraft
+    const draftBaselineSlug = resumedDeviceDraft
+      ? remoteDraft
+        ? normalizeSlug(remoteDraft.selectedSlug)
+        : committedBaselineSlug
+      : nextDraftSlug
+    const draftBaselineInputs = resumedDeviceDraft
+      ? remoteDraft
+        ? remoteDraft.inputs
+        : committedBaselineInputs
+      : preferredDraft.inputs
+    const lastDraftSavedAt = normalizeDraftUpdatedAt(
+      resumedDeviceDraft ? remoteDraft?.updatedAt : preferredDraft.updatedAt
+    )
 
     return {
       selectedSlug: nextDraftSlug,
       inputs: preferredDraft.inputs,
       committedBaselineSlug,
       committedBaselineInputs,
-      draftBaselineSlug: nextDraftSlug,
-      draftBaselineInputs: preferredDraft.inputs,
+      draftBaselineSlug,
+      draftBaselineInputs,
       lastCommittedAt,
-      lastDraftSavedAt: normalizeDraftUpdatedAt(preferredDraft.updatedAt),
+      lastDraftSavedAt,
       isLocked: Boolean(existingScore?.isLocked),
       baselineSlug: nextDraftSlug,
       baselineInputs: preferredDraft.inputs,

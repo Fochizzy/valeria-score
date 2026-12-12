@@ -11,6 +11,7 @@ import {
 } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 
+import ScreenBackLink from '../components/ScreenBackLink'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { theme } from '../constants/theme'
 import { cardImages } from '../data/cardImages'
@@ -181,6 +182,7 @@ export default function GameRecapScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
+          <ScreenBackLink fallbackHref="/profile" />
           <ValeriaHeader compact showBack title="Game Recap" subtitle="Final scoring breakdown" />
 
           {loading ? (

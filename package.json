@@ -16,7 +16,7 @@
     "publish:android": "npm run check:build-env && npm run check:play-creds && eas build -p android --profile production --auto-submit-with-profile=internal",
     "publish:android:production": "npm run check:build-env && npm run check:play-creds && eas build -p android --profile production --auto-submit",
     "submit:android": "npm run check:play-creds && eas submit -p android --profile internal --latest",
-    "test": "node --test --test-reporter=spec lib/**/*.test.js supabase/**/*.test.js",
+    "test": "node --test --test-reporter=spec \"lib/**/*.test.js\" \"supabase/**/*.test.js\"",
     "test:icons": "node --test --test-reporter=spec lib/icons.test.js",
     "start:clear": "expo start --clear",
     "android:clear": "expo start --clear"
@@ -65,9 +65,11 @@
     "react-native-worklets": "0.5.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@types/react": "~19.1.0",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~10.0.0",
+    "pg": "8.23.1",
     "supabase": "^2.93.0",
     "typescript": "~5.9.2"
   },

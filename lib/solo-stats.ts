@@ -834,6 +834,8 @@ export async function loadSoloStatsBundle(ownerUserId?: string | null): Promise<
 
 export async function saveSoloGameResult(input: {
   id?: string | null
+  newGameId?: string
+  expectedOwnerUserId?: string
   playerDukeSlug: string | null | undefined
   darkLordDukeSlug: string | null | undefined
   victoryCondition: SoloVictoryCondition
@@ -846,6 +848,9 @@ export async function saveSoloGameResult(input: {
 }) {
   const { supabase } = await import('./supabase.ts')
   const ownerUserId = await getAuthedUserId()
+  if (input.expectedOwnerUserId && ownerUserId !== input.expectedOwnerUserId) {
+    throw new Error('Sign in to the account that opened this game before saving it.')
+  }
   const payload = {
     owner_user_id: ownerUserId,
     player_duke_slug: normalizeText(input.playerDukeSlug),
@@ -876,12 +881,29 @@ export async function saveSoloGameResult(input: {
 
   const { data, error } = await supabase
     .from('solo_game_results')
-    .insert(payload)
+    .insert(input.newGameId ? { ...payload, id: input.newGameId } : payload)
     .select(
       'id, owner_user_id, player_duke_slug, dark_lord_duke_slug, victory_condition, winner, resolution, player_total, dark_lord_total, player_inputs, dark_lord_inputs, created_at, updated_at'
     )
     .single()
 
+  if (error?.code === '23505' && input.newGameId) {
+    // An earlier attempt reached the server, but its answer was lost, so the
+    // player saw "Save failed" and may have changed the game since. Write
+    // what they are saving now over that row, rather than keeping the old one.
+    const { data: retried, error: retryError } = await supabase
+      .from('solo_game_results')
+      .update(payload)
+      .eq('id', input.newGameId)
+      .eq('owner_user_id', ownerUserId)
+      .select(
+        'id, owner_user_id, player_duke_slug, dark_lord_duke_slug, victory_condition, winner, resolution, player_total, dark_lord_total, player_inputs, dark_lord_inputs, created_at, updated_at'
+      )
+      .maybeSingle()
+
+    if (retryError) throw retryError
+    if (retried) return normalizeSoloResultRows([retried as RawSoloRow])[0]
+  }
   if (error) throw error
   return normalizeSoloResultRows([data as RawSoloRow])[0]
 }

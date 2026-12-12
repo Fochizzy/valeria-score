@@ -16,6 +16,7 @@ import {
   Text,
   View,
 } from 'react-native'
+import ScreenBackLink from '../components/ScreenBackLink'
 import ActionDialogModal, {
   type ActionDialogModalAction,
 } from '../components/ActionDialogModal'
@@ -49,11 +50,8 @@ import {
   setActiveJoinCode,
   setActiveSessionId,
 } from '../lib/sessions'
-import {
-  getSoloVictoryConditionCopy,
-  normalizeSoloDraft,
-  SOLO_DRAFT_STORAGE_KEY,
-} from '../lib/solo-mode'
+import { removeSoloDraftsForDeletedGame } from '../lib/solo-drafts'
+import { getSoloVictoryConditionCopy } from '../lib/solo-mode'
 import {
   deleteSoloGameResult,
   loadSoloResults,
@@ -502,16 +500,13 @@ export default function ManageDataScreen() {
             onPress: async () => {
               try {
                 setWorking(true)
-                await deleteSoloGameResult(soloGame.id)
+                const { data: { session } } = await supabase.auth.getSession()
+                if (!session) throw new Error('Sign in to delete a solo game.')
+                const ownerUserId = session.user.id
+                await deleteSoloGameResult(soloGame.id, ownerUserId)
 
                 try {
-                  const storedDraft = await AsyncStorage.getItem(SOLO_DRAFT_STORAGE_KEY)
-                  if (storedDraft) {
-                    const parsedDraft = normalizeSoloDraft(JSON.parse(storedDraft))
-                    if (parsedDraft.savedGameId === soloGame.id) {
-                      await AsyncStorage.removeItem(SOLO_DRAFT_STORAGE_KEY)
-                    }
-                  }
+                  await removeSoloDraftsForDeletedGame(AsyncStorage, ownerUserId, soloGame.id)
                 } catch {}
 
                 await load()
@@ -719,6 +714,9 @@ export default function ManageDataScreen() {
             }
             showsVerticalScrollIndicator={false}
           >
+            {/* No bottom nav on this screen, so give it an on-screen exit. */}
+            <ScreenBackLink />
+
             <View style={styles.heroSection}>
               <View style={styles.logoCrop}>
                 <Image source={logo} style={styles.logo} resizeMode="contain" />

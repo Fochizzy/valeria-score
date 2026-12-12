@@ -14,9 +14,10 @@ import {
   View,
 } from 'react-native'
 import * as Haptics from 'expo-haptics'
-import { router, useLocalSearchParams } from 'expo-router'
+import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import VictoryFireworks from '../components/VictoryFireworks'
+import ScreenBackLink from '../components/ScreenBackLink'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { theme } from '../constants/theme'
 import { Alert } from '../lib/themed-alert'
@@ -29,6 +30,9 @@ import {
   type CompareScoreRow,
 } from '../lib/compare-entries'
 import { clearActiveSessionState } from '../lib/sessions'
+import { leaveGameToHub } from '../lib/leave-game'
+import { resolveVictoryBackIntent } from '../lib/back-navigation'
+import { markTrackedBackNavigation } from '../lib/route-history'
 import { supabase } from '../lib/supabase'
 import {
   buildResultsShareMessage,
@@ -160,8 +164,13 @@ async function loadSessionScoreRows(sessionId: string) {
 
 export default function VictoryScreen() {
   const insets = useSafeAreaInsets()
-  const params = useLocalSearchParams<{ sessionId?: string }>()
+  const params = useLocalSearchParams<{ sessionId?: string; openedFrom?: string }>()
   const sessionId = typeof params.sessionId === 'string' ? params.sessionId : ''
+  const openedFrom = typeof params.openedFrom === 'string' ? params.openedFrom : null
+  const screenOptions = useMemo(
+    () => ({ gestureEnabled: openedFrom === 'notification' }),
+    [openedFrom]
+  )
 
   const [scores, setScores] = useState<CompareEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -320,6 +329,16 @@ export default function VictoryScreen() {
     Animated.parallel([winnerAnim, ...rowAnims, btnAnim]).start()
   }, [loading, loadError, finalScores, winner, winnerCardAnim, leaderboardRowAnims, buttonsAnim])
 
+  function handleBack() {
+    const intent = resolveVictoryBackIntent({ openedFrom, canGoBack: router.canGoBack() })
+    if (intent.type === 'back') {
+      markTrackedBackNavigation()
+      router.back()
+      return
+    }
+    leaveGameToHub()
+  }
+
   async function handleShareResults() {
     try {
       setSharing(true)
@@ -341,6 +360,9 @@ export default function VictoryScreen() {
       imageStyle={styles.pageBackgroundImage}
       resizeMode="cover"
     >
+      {/* A notification opens Victory on top of another screen, which the
+          swipe can return to like Back does. */}
+      <Stack.Screen options={screenOptions} />
       <View style={styles.pageScrim}>
         <VictoryFireworks />
 
@@ -352,6 +374,12 @@ export default function VictoryScreen() {
           ]}
           showsVerticalScrollIndicator={false}
         >
+          {/* Back leaves the game for the Game Hub, like the buttons below,
+              when the previous screen is the finished game's own (it would
+              route straight back here). Opened from a notification, it
+              returns to the screen underneath. Android's back button does
+              the same (resolveVictoryBackIntent). */}
+          <ScreenBackLink onPress={handleBack} />
           <ValeriaHeader
             compact
             showBack
@@ -392,7 +420,7 @@ export default function VictoryScreen() {
                     styles.primaryButton,
                     pressed && styles.buttonPressed,
                   ]}
-                  onPress={() => router.replace('/create-session')}
+                  onPress={leaveGameToHub}
                 >
                   <Text style={styles.primaryButtonText}>Game Hub</Text>
                 </Pressable>
@@ -568,7 +596,7 @@ export default function VictoryScreen() {
                   styles.primaryButton,
                   pressed && styles.buttonPressed,
                 ]}
-                onPress={() => router.replace('/create-session')}
+                onPress={leaveGameToHub}
               >
                 <Text style={styles.primaryButtonText}>Game Hub</Text>
               </Pressable>

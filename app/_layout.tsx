@@ -20,6 +20,8 @@ import {
 } from '../lib/notifications'
 import { supabase } from '../lib/supabase'
 import { buildVictoryRoute } from '../lib/victory-route'
+import { resolveHardwareBackIntent } from '../lib/back-navigation'
+import { leaveGameToHub } from '../lib/leave-game'
 import {
   buildTrackedRouteHref,
   getTrackedPreviousRoute,
@@ -102,7 +104,7 @@ function Layout() {
       const target = extractVictoryRouteFromNotification(data)
 
       if (target) {
-        router.push(buildVictoryRoute(target.sessionId, target.joinCode) as never)
+        router.push(buildVictoryRoute(target.sessionId, target.joinCode, 'notification') as never)
       }
     }
 
@@ -138,30 +140,34 @@ function Layout() {
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
-        const previousHref = getTrackedPreviousRoute()
+        const intent = resolveHardwareBackIntent({
+          pathname,
+          canGoBack: router.canGoBack(),
+          previousHref: getTrackedPreviousRoute(),
+          victoryOpenedFrom:
+            typeof searchParams.openedFrom === 'string' ? searchParams.openedFrom : null,
+        })
 
-        if (router.canGoBack()) {
-          markTrackedBackNavigation()
-          router.back()
-          return true
+        switch (intent.type) {
+          case 'leave-game':
+            leaveGameToHub()
+            return true
+          case 'back':
+            markTrackedBackNavigation()
+            router.back()
+            return true
+          case 'replace':
+            markTrackedBackNavigation()
+            router.replace(intent.href)
+            return true
+          case 'exit-app':
+            return false
         }
-
-        if (pathname === '/') {
-          return false
-        }
-
-        if (!previousHref) {
-          return false
-        }
-
-        markTrackedBackNavigation()
-        router.replace(previousHref)
-        return true
       }
     )
 
     return () => subscription.remove()
-  }, [pathname, router])
+  }, [pathname, router, searchParams.openedFrom])
 
   return (
     <SafeAreaProvider>
@@ -193,7 +199,12 @@ function Layout() {
             <Stack.Screen name="duke-select" />
             <Stack.Screen name="score" />
             <Stack.Screen name="compare" />
-            <Stack.Screen name="victory" />
+            {/* No swipe back: behind Victory is the finished game's score
+                sheet or Compare, which bounce straight back. Its Back link and
+                Game Hub buttons leave the game properly (leaveGameToHub).
+                Victory turns the swipe on when a notification opened it on
+                top of another screen (resolveVictoryBackIntent). */}
+            <Stack.Screen name="victory" options={{ gestureEnabled: false }} />
             <Stack.Screen name="profile" options={manageAccountSwipeBackScreenOptions} />
             <Stack.Screen name="guest-player" />
             <Stack.Screen name="player-stats" />

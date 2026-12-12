@@ -1,8 +1,6 @@
 import type { StatKey } from '../data/cards.ts'
 import { createEmptyInputs, normalizeScoreInputs, type ScoreInputs } from './scoring.ts'
 
-export const SOLO_DRAFT_STORAGE_KEY = 'solo-score-draft/v1'
-
 export const SOLO_VICTORY_CONDITION_OPTIONS = [
   {
     id: 'slay_all_monsters',

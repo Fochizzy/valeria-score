@@ -219,7 +219,7 @@ export default function GlobalTrendsScreen() {
                     // stat tile grid summarising lifetime activity.
                     const tiles = buildGlobalTrendsStatTiles({
                       tierList: bundle.tierList,
-                      shapeOverTime: bundle.shapeOverTime,
+                      shapeOverTime: bundle.shapeOverTime ?? [],
                     })
                     if (tiles.length === 0) return null
                     return (
@@ -241,9 +241,9 @@ export default function GlobalTrendsScreen() {
                       </View>
                     )
                   })()}
-                  <MetaSnapshotCard snapshot={bundle.meta} />
+                  {bundle.meta ? <MetaSnapshotCard snapshot={bundle.meta} /> : null}
                   <TierListCard entries={bundle.tierList} />
-                  <AverageGameShapeCard months={bundle.shapeOverTime} />
+                  {bundle.shapeOverTime ? <AverageGameShapeCard months={bundle.shapeOverTime} /> : null}
                 </>
               ) : !loadError && !loading ? (
                 <Text style={styles.helperText}>No data yet — start tracking sessions to populate trends.</Text>

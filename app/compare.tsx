@@ -65,6 +65,7 @@ import {
 import { supabase } from '../lib/supabase'
 import { Alert } from '../lib/themed-alert'
 import { buildVictoryRoute } from '../lib/victory-route'
+import { leaveGameToHub } from '../lib/leave-game'
 import { buildResultsShareMessage } from '../lib/victory-results'
 import { didAppBecomeActive } from '../lib/app-state-refresh'
 
@@ -214,7 +215,7 @@ export default function CompareScreen() {
             [
               {
                 text: 'OK',
-                onPress: () => router.replace('/create-session'),
+                onPress: leaveGameToHub,
               },
             ]
           )
@@ -446,7 +447,7 @@ export default function CompareScreen() {
           try {
             setDeleting(true)
             await deleteOwnedGame(effectiveSessionId)
-            router.replace('/create-session')
+            leaveGameToHub()
           } catch (err: any) {
             Alert.alert('Delete failed', err?.message ?? 'Unknown error')
           } finally {

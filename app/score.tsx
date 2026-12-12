@@ -12,7 +12,7 @@ import {
 } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useFocusEffect } from '@react-navigation/native'
+import { useFocusEffect, useIsFocused } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Haptics from 'expo-haptics'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
@@ -28,6 +28,7 @@ import { cardImages } from '../data/cardImages'
 import { Alert } from '../lib/themed-alert'
 import { subscribeToConnectivity } from '../lib/connectivity'
 import { isLikelyNetworkError, runWithNetworkRetry } from '../lib/network-retry'
+import { GameFinishedError, isGameFinishedWriteError } from '../lib/postgres-errors'
 import { getStatsForCard, type StatMetaItem } from '../data/statMeta'
 import {
   calculateTotalScore,
@@ -49,14 +50,19 @@ import {
 import {
   areScoreInputsEqual,
   buildScoreDraftStorageKey,
+  hasDeviceDraftChanged,
   hasUnsavedScoreChanges,
   isSessionFinished,
+  offlineRecheckDelayMs,
   parseStoredScoreDraft,
+  type StoredDeviceDraft,
   resolveScoreActionVisibility,
   resolveLoadedScoreState,
+  resolveScoreLoadFailure,
   resolveScoreSessionId,
   resolveScoreScrollResetTarget,
   shouldAutoSaveScoreProgress,
+  shouldPersistScoreDraft,
   shouldRefreshScoreLockOnForeground,
   shouldAutoRouteScoreToVictory,
   shouldResetScoreScrollOnDukeSelection,
@@ -81,6 +87,7 @@ import {
 } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
 import { buildVictoryRoute } from '../lib/victory-route'
+import { leaveGameToHub } from '../lib/leave-game'
 import { didAppBecomeActive } from '../lib/app-state-refresh'
 import {
   getTrackedPreviousRoute,
@@ -206,6 +213,12 @@ export default function ScoreScreen() {
   const [resolvingSession, setResolvingSession] = useState(true)
   const [loadingExisting, setLoadingExisting] = useState(true)
   const [loadError, setLoadError] = useState<string>('')
+  // True when the last load failed for network reasons and the screen is
+  // showing the device's copy instead of the server's.
+  const [isOfflineFallback, setIsOfflineFallback] = useState(false)
+  // Counts entries into the offline fallback, so a load that fails again
+  // while the flag is already set still restarts the server checks.
+  const [offlineFallbackEpoch, setOfflineFallbackEpoch] = useState(0)
   const [isLocked, setIsLocked] = useState(false)
   const [lastSavedAt, setLastSavedAt] = useState<string>('')
   const [lastDraftSavedAt, setLastDraftSavedAt] = useState<string>('')
@@ -230,6 +243,14 @@ export default function ScoreScreen() {
   const autoSavePromiseRef = useRef<Promise<void> | null>(null)
   const pendingAutoSaveRef = useRef(false)
   const latestAutoSaveSnapshotRef = useRef<ScoreAutosaveSnapshot | null>(null)
+  // The draft key whose state is currently on screen. The device draft is
+  // only written or cleared for this key, never before it has been loaded.
+  const hydratedDraftStorageKeyRef = useRef<string | null>(null)
+  // What this screen last read from or wrote to the device draft, so
+  // unchanged content is not rewritten with a fresh timestamp.
+  const storedDeviceDraftRef = useRef<StoredDeviceDraft | null>(null)
+  const isOfflineFallbackRef = useRef(false)
+  const saveInFlightRef = useRef(false)
 
   const selectedDuke = useMemo(() => {
     if (!selectedSlug) return null
@@ -306,6 +327,14 @@ export default function ScoreScreen() {
     Boolean(loadError) ||
     !effectiveSessionId
 
+  const markOfflineFallback = useCallback((value: boolean) => {
+    isOfflineFallbackRef.current = value
+    setIsOfflineFallback(value)
+    if (value) {
+      setOfflineFallbackEpoch((current) => current + 1)
+    }
+  }, [])
+
   const loadExistingScore = useCallback(async () => {
     const requestId = loadRequestIdRef.current + 1
     loadRequestIdRef.current = requestId
@@ -314,6 +343,25 @@ export default function ScoreScreen() {
     setLoadingExisting(true)
     setLoadError('')
     setSaveFeedback(null)
+
+    // Known before the first network call, so the catch block can fall back
+    // to this entry's device draft when the load fails offline.
+    let nextDraftStorageKey = ''
+
+    const applyResolvedState = (
+      resolvedState: ReturnType<typeof resolveLoadedScoreState>
+    ) => {
+      setSelectedSlug(resolvedState.selectedSlug)
+      setInputs(resolvedState.inputs)
+      setBaselineSlug(resolvedState.committedBaselineSlug)
+      setBaselineInputs(resolvedState.committedBaselineInputs)
+      setDraftBaselineSlug(resolvedState.draftBaselineSlug)
+      setDraftBaselineInputs(resolvedState.draftBaselineInputs)
+      setLastSavedAt(resolvedState.lastCommittedAt)
+      setLastDraftSavedAt(resolvedState.lastDraftSavedAt)
+      setIsLocked(resolvedState.isLocked)
+      setIsSubmittedLock(Boolean(resolvedState.lastCommittedAt) && !resolvedState.isLocked)
+    }
 
     try {
       const storedSessionId = await getActiveSessionId()
@@ -339,114 +387,176 @@ export default function ScoreScreen() {
         setLastDraftSavedAt('')
         setCanSyncDraftToSupabase(isGuestMode || isAddedPlayerMode)
         setIsLocked(false)
+        hydratedDraftStorageKeyRef.current = null
+        storedDeviceDraftRef.current = null
+        markOfflineFallback(false)
         return
-        }
+      }
 
-        // Defensive: if the locally-saved session id no longer points at a
-        // row in game_sessions, wipe the local active state and send the
-        // user back to /create-session instead of trying to score against
-        // a dead session.
-        const sessionStillLive = await doesSessionExist(nextSessionId)
-        if (!sessionStillLive) {
-          await clearActiveSessionState()
-          if (loadRequestIdRef.current !== requestId) return
-          Alert.alert(
-            'Session has ended',
-            'That session is no longer available. Start or join a new one to keep scoring.',
-            [
-              {
-                text: 'OK',
-                onPress: () => router.replace('/create-session'),
-              },
-            ]
-          )
-          return
-        }
+      nextDraftStorageKey = buildScoreDraftStorageKey({
+        sessionId: nextSessionId,
+        guestMode: isGuestMode,
+        guestProfileId: guestProfileId || null,
+        guestEntryId: guestEntryId || null,
+        addedUserId: isAddedPlayerMode ? addedUserId : null,
+      })
 
-        const nextDraftStorageKey = buildScoreDraftStorageKey({
-          sessionId: nextSessionId,
+      // Defensive: if the locally-saved session id no longer points at a
+      // row in game_sessions, wipe the local active state and send the
+      // user back to /create-session instead of trying to score against
+      // a dead session. (doesSessionExist answers true when offline, so a
+      // network failure never lands here.)
+      const sessionStillLive = await doesSessionExist(nextSessionId)
+      if (!sessionStillLive) {
+        await clearActiveSessionState()
+        if (loadRequestIdRef.current !== requestId) return
+        hydratedDraftStorageKeyRef.current = null
+        storedDeviceDraftRef.current = null
+        const deadSessionDraftKey = nextDraftStorageKey
+        void AsyncStorage.removeItem(deadSessionDraftKey).catch((error) => {
+          console.error('Failed to clear score draft for an ended session.', error)
+        })
+        Alert.alert(
+          'Session has ended',
+          'That session is no longer available. Start or join a new one to keep scoring.',
+          [
+            {
+              text: 'OK',
+              onPress: leaveGameToHub,
+            },
+          ]
+        )
+        return
+      }
+
+      const [existing, sessionLockState, sessionScoreRevision, storedDraft] = await Promise.all([
+        loadMyExistingScore(nextSessionId, {
           guestMode: isGuestMode,
           guestProfileId: guestProfileId || null,
           guestEntryId: guestEntryId || null,
           addedUserId: isAddedPlayerMode ? addedUserId : null,
-        })
+        }),
+        loadSessionLockState(nextSessionId),
+        loadSessionScoreRevision(nextSessionId),
+        AsyncStorage.getItem(nextDraftStorageKey),
+      ])
 
-        const [existing, sessionLockState, sessionScoreRevision, storedDraft] = await Promise.all([
-          loadMyExistingScore(nextSessionId, {
-            guestMode: isGuestMode,
-            guestProfileId: guestProfileId || null,
-            guestEntryId: guestEntryId || null,
-            addedUserId: isAddedPlayerMode ? addedUserId : null,
-          }),
-          loadSessionLockState(nextSessionId),
-          loadSessionScoreRevision(nextSessionId),
-          nextDraftStorageKey
-            ? AsyncStorage.getItem(nextDraftStorageKey)
-            : Promise.resolve(null),
-        ])
+      if (loadRequestIdRef.current !== requestId) {
+        return
+      }
+
+      const parsedLocalDraft = parseStoredScoreDraft(storedDraft)
+      const normalizedExisting = existing
+        ? {
+            selectedSlug:
+              existing.duke_slug && dukeCards.some((d) => d.slug === existing.duke_slug)
+                ? existing.duke_slug
+                : initialSlug,
+            inputs: normalizeScoreInputs(existing.inputs),
+            updatedAt: existing.updated_at || '',
+            isLocked: Boolean(existing.game_locked),
+            confirmedForCurrentRevision:
+              Boolean(existing.game_locked) ||
+              Number(existing.confirmed_revision ?? 0) === sessionScoreRevision,
+          }
+        : null
+      const remoteDraft =
+        existing?.draft_updated_at || existing?.draft_duke_slug
+          ? {
+              selectedSlug: existing?.draft_duke_slug ?? null,
+              inputs: normalizeScoreInputs(existing?.draft_inputs ?? {}),
+              updatedAt: existing?.draft_updated_at ?? '',
+            }
+          : null
+      const resolvedState = resolveLoadedScoreState({
+        initialSlug,
+        existingScore: normalizedExisting,
+        remoteDraft,
+        localDraft: parsedLocalDraft,
+        sessionFinished: isSessionFinished(
+          sessionLockState.totalEntries,
+          sessionLockState.lockedEntries
+        ),
+      })
+
+      applyResolvedState(resolvedState)
+      setCanSyncDraftToSupabase(Boolean(existing) || isGuestMode || isAddedPlayerMode)
+      hydratedDraftStorageKeyRef.current = nextDraftStorageKey
+      storedDeviceDraftRef.current =
+        parsedLocalDraft && !resolvedState.isLocked
+          ? { storageKey: nextDraftStorageKey, ...parsedLocalDraft }
+          : null
+      markOfflineFallback(false)
+
+      if (resolvedState.isLocked) {
+        void AsyncStorage.removeItem(nextDraftStorageKey).catch((error) => {
+          console.error('Failed to clear score draft after load.', error)
+        })
+      }
+    } catch (err: any) {
+      if (loadRequestIdRef.current !== requestId) {
+        return
+      }
+
+      const isNetworkError = isLikelyNetworkError(err)
+      const hasHydratedThisEntry =
+        Boolean(nextDraftStorageKey) &&
+        hydratedDraftStorageKeyRef.current === nextDraftStorageKey
+
+      let deviceDraft: ReturnType<typeof parseStoredScoreDraft> = null
+
+      if (isNetworkError && nextDraftStorageKey && !hasHydratedThisEntry) {
+        try {
+          deviceDraft = parseStoredScoreDraft(await AsyncStorage.getItem(nextDraftStorageKey))
+        } catch (storageError) {
+          console.error('Failed to read the score draft saved on this device.', storageError)
+        }
 
         if (loadRequestIdRef.current !== requestId) {
           return
         }
+      }
 
-        const parsedLocalDraft = parseStoredScoreDraft(storedDraft)
-        const normalizedExisting = existing
-          ? {
-              selectedSlug:
-                existing.duke_slug && dukeCards.some((d) => d.slug === existing.duke_slug)
-                  ? existing.duke_slug
-                  : initialSlug,
-              inputs: normalizeScoreInputs(existing.inputs),
-              updatedAt: existing.updated_at || '',
-              isLocked: Boolean(existing.game_locked),
-              confirmedForCurrentRevision:
-                Boolean(existing.game_locked) ||
-                Number(existing.confirmed_revision ?? 0) === sessionScoreRevision,
-            }
-          : null
-        const remoteDraft =
-          existing?.draft_updated_at || existing?.draft_duke_slug
-            ? {
-                selectedSlug: existing?.draft_duke_slug ?? null,
-                inputs: normalizeScoreInputs(existing?.draft_inputs ?? {}),
-                updatedAt: existing?.draft_updated_at ?? '',
-              }
-            : null
-        const resolvedState = resolveLoadedScoreState({
-          initialSlug,
-          existingScore: normalizedExisting,
-          remoteDraft,
-          localDraft: parsedLocalDraft,
-          sessionFinished: isSessionFinished(
-            sessionLockState.totalEntries,
-            sessionLockState.lockedEntries
-          ),
-        })
+      const failureAction = resolveScoreLoadFailure({
+        isNetworkError,
+        hasHydratedThisEntry,
+        hasDeviceDraft: Boolean(deviceDraft),
+      })
 
-        setSelectedSlug(resolvedState.selectedSlug)
-        setInputs(resolvedState.inputs)
-        setBaselineSlug(resolvedState.committedBaselineSlug)
-        setBaselineInputs(resolvedState.committedBaselineInputs)
-        setDraftBaselineSlug(resolvedState.draftBaselineSlug)
-        setDraftBaselineInputs(resolvedState.draftBaselineInputs)
-        setLastSavedAt(resolvedState.lastCommittedAt)
-        setLastDraftSavedAt(resolvedState.lastDraftSavedAt)
-        setCanSyncDraftToSupabase(Boolean(existing) || isGuestMode || isAddedPlayerMode)
-        setIsLocked(resolvedState.isLocked)
-        setIsSubmittedLock(Boolean(resolvedState.lastCommittedAt) && !resolvedState.isLocked)
+      if (failureAction === 'keep-current') {
+        // Offline refresh of a score that is already on screen: keep it, so
+        // edits continue and sync when the connection returns.
+        console.warn('Score refresh failed offline; keeping the score on screen.', err)
+        markOfflineFallback(true)
+        return
+      }
 
-        if (nextDraftStorageKey && resolvedState.isLocked) {
-          void AsyncStorage.removeItem(nextDraftStorageKey).catch((error) => {
-            console.error('Failed to clear score draft after load.', error)
+      if (failureAction === 'resume-device-draft' && deviceDraft) {
+        // Offline first load: the server copy is out of reach, so restore
+        // what this device saved. Its sync baseline is empty, which keeps it
+        // marked unsynced (and kept on the device) until a reload succeeds.
+        console.warn('Score load failed offline; restoring the draft saved on this device.', err)
+        applyResolvedState(
+          resolveLoadedScoreState({
+            initialSlug,
+            existingScore: null,
+            remoteDraft: null,
+            localDraft: deviceDraft,
+            sessionFinished: false,
           })
-        }
-      } catch (err: any) {
-        if (loadRequestIdRef.current !== requestId) {
+        )
+        hydratedDraftStorageKeyRef.current = nextDraftStorageKey
+        storedDeviceDraftRef.current = { storageKey: nextDraftStorageKey, ...deviceDraft }
+        markOfflineFallback(true)
         return
       }
 
       console.error(err)
-      setLoadError(err?.message ?? 'Failed to load the saved score.')
+      setLoadError(
+        isNetworkError
+          ? "You're offline. Reconnect, then tap Retry to load your saved score."
+          : err?.message ?? 'Failed to load the saved score.'
+      )
     } finally {
       if (loadRequestIdRef.current === requestId) {
         setResolvingSession(false)
@@ -461,6 +571,7 @@ export default function ScoreScreen() {
     initialSlug,
     isAddedPlayerMode,
     isGuestMode,
+    markOfflineFallback,
     routeSessionId,
   ])
 
@@ -517,7 +628,14 @@ export default function ScoreScreen() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (didAppBecomeActive(appStateRef.current, nextState)) {
-        void refreshScoreLockIfFinished('app foreground')
+        if (isOfflineFallbackRef.current) {
+          // Working from the device copy: retry the full load. NetInfo can
+          // report "connected" the whole time (Wi-Fi up, no internet), so
+          // the reconnect listener alone may never fire.
+          void loadExistingScore()
+        } else {
+          void refreshScoreLockIfFinished('app foreground')
+        }
       }
 
       appStateRef.current = nextState
@@ -526,7 +644,55 @@ export default function ScoreScreen() {
     return () => {
       subscription.remove()
     }
-  }, [refreshScoreLockIfFinished])
+  }, [loadExistingScore, refreshScoreLockIfFinished])
+
+  // Working from the device copy turns server autosave off. The reconnect
+  // listener and the foreground reload end that, but NetInfo can stay
+  // "connected" through a drop (Wi-Fi up, no internet), and a player may
+  // score for a long time without leaving the app. So keep checking for the
+  // server: a quiet read that changes nothing on screen, quick at first, then
+  // once a minute. Once one succeeds, reload, which ends the fallback and
+  // turns autosave back on (a reload that fails again starts a new round).
+  const isFocused = useIsFocused()
+  useEffect(() => {
+    if (!isOfflineFallback || !effectiveSessionId || !isFocused) {
+      return
+    }
+
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+
+    const scheduleCheck = (attempt: number) => {
+      timer = setTimeout(async () => {
+        timer = null
+        if (cancelled) return
+
+        if (AppState.currentState === 'active') {
+          try {
+            await loadSessionLockState(effectiveSessionId)
+          } catch {
+            if (!cancelled) scheduleCheck(attempt + 1)
+            return
+          }
+
+          if (!cancelled && isOfflineFallbackRef.current) {
+            void loadExistingScore()
+          }
+          return
+        }
+
+        // In the background: the foreground reload takes over on return.
+        scheduleCheck(attempt + 1)
+      }, offlineRecheckDelayMs(attempt))
+    }
+
+    scheduleCheck(0)
+
+    return () => {
+      cancelled = true
+      if (timer !== null) clearTimeout(timer)
+    }
+  }, [effectiveSessionId, isFocused, isOfflineFallback, loadExistingScore, offlineFallbackEpoch])
 
   useEffect(() => {
     if (!effectiveSessionId) {
@@ -562,7 +728,15 @@ export default function ScoreScreen() {
   }, [effectiveSessionId, joinCode])
 
   useEffect(() => {
-    if (!draftStorageKey || resolvingSession || loadingExisting) {
+    if (
+      !shouldPersistScoreDraft({
+        draftStorageKey,
+        hydratedDraftStorageKey: hydratedDraftStorageKeyRef.current,
+        resolvingSession,
+        loadingExisting,
+        hasLoadError: Boolean(loadError),
+      })
+    ) {
       return
     }
 
@@ -571,18 +745,37 @@ export default function ScoreScreen() {
     void (async () => {
       try {
         if (isLocked || !selectedSlug || !hasUnsavedDraftChanges) {
+          storedDeviceDraftRef.current = null
           await AsyncStorage.removeItem(draftStorageKey)
           return
         }
 
-        await AsyncStorage.setItem(
-          draftStorageKey,
-          JSON.stringify({
-            selectedSlug,
-            inputs,
-            updatedAt: new Date().toISOString(),
-          })
-        )
+        const draftContent = { storageKey: draftStorageKey, selectedSlug, inputs }
+
+        // Already on the device with its real edit time (e.g. just restored
+        // from it): rewriting would re-stamp a stale draft as new.
+        if (!hasDeviceDraftChanged(storedDeviceDraftRef.current, draftContent)) {
+          return
+        }
+
+        const updatedAt = new Date().toISOString()
+        // Recorded before the write so a run that starts meanwhile sees it.
+        const record = { ...draftContent, updatedAt }
+        storedDeviceDraftRef.current = record
+
+        try {
+          await AsyncStorage.setItem(
+            draftStorageKey,
+            JSON.stringify({ selectedSlug, inputs, updatedAt })
+          )
+        } catch (error) {
+          // Not stored after all: forget it, so the next run retries the
+          // write instead of believing the device already has it.
+          if (storedDeviceDraftRef.current === record) {
+            storedDeviceDraftRef.current = null
+          }
+          throw error
+        }
       } catch (error) {
         if (!cancelled) {
           console.error('Failed to persist score draft.', error)
@@ -598,6 +791,7 @@ export default function ScoreScreen() {
     hasUnsavedDraftChanges,
     inputs,
     isLocked,
+    loadError,
     loadingExisting,
     resolvingSession,
     selectedSlug,
@@ -638,6 +832,8 @@ export default function ScoreScreen() {
       return
     }
 
+    storedDeviceDraftRef.current = null
+
     try {
       await AsyncStorage.removeItem(draftStorageKey)
     } catch (error) {
@@ -657,6 +853,10 @@ export default function ScoreScreen() {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser()
+
+    if (userError && isLikelyNetworkError(userError)) {
+      throw userError
+    }
 
     if (userError || !user) {
       throw new Error('User not authenticated')
@@ -761,7 +961,7 @@ export default function ScoreScreen() {
   const runAutoSave = useCallback(async () => {
     const snapshot = latestAutoSaveSnapshotRef.current
 
-    if (!snapshot?.shouldAutoSave || !snapshot.selectedSlug) {
+    if (saveInFlightRef.current || !snapshot?.shouldAutoSave || !snapshot.selectedSlug) {
       return
     }
 
@@ -774,6 +974,7 @@ export default function ScoreScreen() {
 
     const autoSavePromise = (async () => {
       setIsAutoSaving(true)
+      let gameFinished = false
 
       try {
         const savedRow = await persistDraftSnapshot({
@@ -792,18 +993,28 @@ export default function ScoreScreen() {
         setDraftBaselineSlug(safeSelectedSlug)
         setDraftBaselineInputs(snapshot.inputs)
       } catch (error) {
-        console.error('Failed to auto-save score progress.', error)
+        gameFinished = isGameFinishedWriteError(error)
+        if (gameFinished) {
+          clearPendingAutoSaveTimer()
+          if (!saveInFlightRef.current) {
+            void loadExistingScore()
+          }
+        } else {
+          console.error('Failed to auto-save score progress.', error)
+        }
       } finally {
         setIsAutoSaving(false)
         autoSavePromiseRef.current = null
 
         const latestSnapshot = latestAutoSaveSnapshotRef.current
         const needsAnotherPass =
-          pendingAutoSaveRef.current ||
-          (latestSnapshot?.shouldAutoSave === true &&
-            latestSnapshot.selectedSlug !== null &&
-            (latestSnapshot.selectedSlug !== snapshot.selectedSlug ||
-              !areScoreInputsEqual(latestSnapshot.inputs, snapshot.inputs)))
+          !gameFinished &&
+          !saveInFlightRef.current &&
+          (pendingAutoSaveRef.current ||
+            (latestSnapshot?.shouldAutoSave === true &&
+              latestSnapshot.selectedSlug !== null &&
+              (latestSnapshot.selectedSlug !== snapshot.selectedSlug ||
+                !areScoreInputsEqual(latestSnapshot.inputs, snapshot.inputs))))
 
         pendingAutoSaveRef.current = false
 
@@ -815,20 +1026,27 @@ export default function ScoreScreen() {
 
     autoSavePromiseRef.current = autoSavePromise
     return autoSavePromise
-  }, [persistDraftSnapshot])
+  }, [clearPendingAutoSaveTimer, loadExistingScore, persistDraftSnapshot])
 
   // When connectivity returns, push the latest local inputs up as a server
-  // draft. runAutoSave no-ops unless there are unsynced changes.
+  // draft. runAutoSave no-ops unless there are unsynced changes. A screen
+  // that loaded from the device while offline reloads instead, so it learns
+  // the server's state (a finished game, a newer save) before syncing; the
+  // reload restores the newer device draft and autosave then pushes it.
   useEffect(() => {
     let wasOnline = true
 
     return subscribeToConnectivity((online) => {
       if (online && !wasOnline) {
-        void runAutoSave()
+        if (isOfflineFallbackRef.current) {
+          void loadExistingScore()
+        } else {
+          void runAutoSave()
+        }
       }
       wasOnline = online
     })
-  }, [runAutoSave])
+  }, [loadExistingScore, runAutoSave])
 
   function updateInput(key: StatKey, value: number) {
     if (isInteractionBlocked) return
@@ -854,13 +1072,16 @@ export default function ScoreScreen() {
         resolvingSession,
         loadingExisting,
         isSavingManually: saving,
-        hasLoadError: Boolean(loadError),
+        // While showing the device copy, server autosaves would only fail;
+        // the reconnect reload re-enables them.
+        hasLoadError: Boolean(loadError) || isOfflineFallback,
       }),
     [
       canSyncDraftToSupabase,
       effectiveSessionId,
       hasUnsavedDraftChanges,
       isLocked,
+      isOfflineFallback,
       loadError,
       loadingExisting,
       resolvingSession,
@@ -974,10 +1195,12 @@ export default function ScoreScreen() {
             ? 'Needs retry'
             : resolvingSession || loadingExisting
             ? 'Loading'
+            : isOfflineFallback
+            ? 'Offline'
             : 'Open',
           tone: isLocked
             ? ('success' as const)
-            : loadError
+            : loadError || isOfflineFallback
             ? ('warning' as const)
             : ('default' as const),
         },
@@ -999,6 +1222,7 @@ export default function ScoreScreen() {
       copyJoinCode,
       isGuestMode,
       isLocked,
+      isOfflineFallback,
       joinCode,
       loadError,
       loadingExisting,
@@ -1012,7 +1236,9 @@ export default function ScoreScreen() {
       ? `Saved ${new Date(lastSavedAt).toLocaleDateString()}`
       : lastDraftSavedAt && !hasUnsavedDraftChanges
         ? 'Draft saved'
-        : 'Unsaved'
+        : isOfflineFallback && selectedSlug && hasUnsavedDraftChanges
+          ? 'On this device'
+          : 'Unsaved'
 
   const handleBackNavigation = useCallback(() => {
     performSafeBackNavigation({
@@ -1115,29 +1341,47 @@ export default function ScoreScreen() {
     })
   }, [])
 
-  async function handleSaveScore() {
+  /**
+   * Commits the score. Resolves true only when the score reached the server,
+   * so callers can decide whether to move on (e.g. to Compare).
+   */
+  async function handleSaveScore(): Promise<boolean> {
+    // `saving` disables the button only after the next render, so a fast
+    // second tap can land first. Without this guard it starts a parallel
+    // save, and on a player's first save both find no row and insert one each.
+    if (saveInFlightRef.current) {
+      return false
+    }
+
+    if (!effectiveSessionId) {
+      Alert.alert('Missing session', 'Start or join a session before scoring.')
+      router.replace('/')
+      return false
+    }
+
+    if (!selectedDuke) {
+      Alert.alert('Select a duke', 'Choose a duke before saving your score.')
+      return false
+    }
+
+    if (isLocked) {
+      Alert.alert('Game finished', 'This score is already locked because the game was finished.')
+      return false
+    }
+
+    saveInFlightRef.current = true
+    // Show progress and block edits before the first network wait: offline,
+    // the checks below can take many seconds of retries. Clearing `saving`
+    // in finally also re-arms the autosave cancelled just below.
+    setSaving(true)
+
     try {
       clearPendingAutoSaveTimer()
       pendingAutoSaveRef.current = false
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
 
       if (autoSavePromiseRef.current) {
         await autoSavePromiseRef.current
-      }
-
-      if (!effectiveSessionId) {
-        Alert.alert('Missing session', 'Start or join a session before scoring.')
-        router.replace('/')
-        return
-      }
-
-      if (!selectedDuke) {
-        Alert.alert('Select a duke', 'Choose a duke before saving your score.')
-        return
-      }
-
-      if (isLocked) {
-        Alert.alert('Game finished', 'This score is already locked because the game was finished.')
-        return
       }
 
       // Defensive: the session_scores -> game_sessions FK will fail with a
@@ -1153,15 +1397,22 @@ export default function ScoreScreen() {
           [
             {
               text: 'OK',
-              onPress: () => router.replace('/create-session'),
+              onPress: leaveGameToHub,
             },
           ]
         )
-        return
+        return false
       }
 
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-      setSaving(true)
+      // Refresh stale game state before saving. The database guard handles
+      // the case where the host finishes after this check.
+      const sessionLockState = await runWithNetworkRetry(() =>
+        loadSessionLockState(effectiveSessionId)
+      )
+      if (isSessionFinished(sessionLockState.totalEntries, sessionLockState.lockedEntries)) {
+        throw new GameFinishedError()
+      }
+
       const normalizedCurrentInputs = normalizeScoreInputs(inputs)
       // Ride out table Wi-Fi blips: transient network failures retry with
       // backoff before we surface an error. Real rejections rethrow at once.
@@ -1187,6 +1438,9 @@ export default function ScoreScreen() {
       setDraftBaselineSlug(selectedDuke.slug)
       setDraftBaselineInputs(normalizedCurrentInputs)
       setCanSyncDraftToSupabase(true)
+      // The server answered, so the screen is no longer working from the
+      // device copy.
+      markOfflineFallback(false)
       void clearScoreDraft()
       setSaveFeedback(
         buildScoreSaveFeedback({
@@ -1195,8 +1449,15 @@ export default function ScoreScreen() {
           dukeName: selectedDuke.name,
         })
       )
+      return true
     } catch (err: any) {
-      if (isLikelyNetworkError(err)) {
+      if (isGameFinishedWriteError(err)) {
+        Alert.alert(
+          'Game finished',
+          'This game was finished while you were scoring, so the result is already locked.'
+        )
+        void loadExistingScore()
+      } else if (isLikelyNetworkError(err)) {
         Alert.alert(
           "You're offline",
           'Your score is saved on this device. Tap Save again once you reconnect to sync it with the table.'
@@ -1204,7 +1465,9 @@ export default function ScoreScreen() {
       } else {
         Alert.alert('Save failed', err?.message ?? 'Unknown error')
       }
+      return false
     } finally {
+      saveInFlightRef.current = false
       setSaving(false)
     }
   }
@@ -1579,8 +1842,10 @@ export default function ScoreScreen() {
                 styles.buttonDisabled,
             ]}
             onPress={async () => {
-              await handleSaveScore()
-              if (effectiveSessionId) {
+              // Leave for Compare only after a successful save: on failure
+              // the alert asks the player to tap Save again, here.
+              const saved = await handleSaveScore()
+              if (saved) {
                 openCompare(false)
               }
             }}

@@ -56,7 +56,7 @@ import {
   buildProtectedAnalyticsAccessState,
   resolveProtectedAnalyticsViewerUserId,
 } from '../lib/protected-analytics-access'
-import { buildDukeStatsScreenState } from '../lib/duke-stats-screen-state'
+import { buildDukeStatsScreenState, isDukeTrendStatsUnavailable } from '../lib/duke-stats-screen-state'
 import { loadDukeExtras, type DukeExtras } from '../lib/duke-extras-fetch'
 import { buildDukeBreakdownInsights } from '../lib/duke-breakdown-insights'
 import { loadDukeCategoryStats } from '../lib/duke-category-stats-fetch'
@@ -111,9 +111,11 @@ export default function DukeStatsScreen() {
   const [viewerUserId, setViewerUserId] = useState<string | null | undefined>(undefined)
   const [dukeExtras, setDukeExtras] = useState<DukeExtras | null>(null)
   const [dukeExtrasLoading, setDukeExtrasLoading] = useState(false)
+  const [dukeExtrasUnavailable, setDukeExtrasUnavailable] = useState(false)
   const [playerCountFilter, setPlayerCountFilter] = useState<PlayerCountFilter>('all')
   const [dukeCategoryStats, setDukeCategoryStats] = useState<PlayerCategoryStats | null>(null)
   const [dukeCategoryLoading, setDukeCategoryLoading] = useState(false)
+  const [dukeCategoryUnavailable, setDukeCategoryUnavailable] = useState(false)
   const didLoadOnceRef = useRef(false)
   const detailRequestRef = useRef(0)
 
@@ -205,17 +207,23 @@ export default function DukeStatsScreen() {
   useEffect(() => {
     if (!viewerUserId || !selectedDukeSlug) {
       setDukeCategoryStats(null)
+      setDukeCategoryUnavailable(false)
       return
     }
     let cancelled = false
     setDukeCategoryLoading(true)
     void loadDukeCategoryStats(selectedDukeSlug, playerCountFilter)
       .then((stats) => {
-        if (!cancelled) setDukeCategoryStats(stats)
+        if (cancelled) return
+        setDukeCategoryStats(stats)
+        setDukeCategoryUnavailable(false)
       })
       .catch((err) => {
-        console.error('Failed to load duke category stats', err)
-        if (!cancelled) setDukeCategoryStats(null)
+        const unavailable = isDukeTrendStatsUnavailable(err)
+        if (!unavailable) console.error('Failed to load duke category stats', err)
+        if (cancelled) return
+        setDukeCategoryStats(null)
+        setDukeCategoryUnavailable(unavailable)
       })
       .finally(() => {
         if (!cancelled) setDukeCategoryLoading(false)
@@ -228,6 +236,7 @@ export default function DukeStatsScreen() {
   useEffect(() => {
     if (!viewerUserId) {
       setDukeExtras(null)
+      setDukeExtrasUnavailable(false)
       return
     }
     let cancelled = false
@@ -236,10 +245,14 @@ export default function DukeStatsScreen() {
       .then((extras) => {
         if (cancelled) return
         setDukeExtras(extras)
+        setDukeExtrasUnavailable(false)
       })
       .catch((err) => {
-        console.error('Failed to load duke extras', err)
-        if (!cancelled) setDukeExtras(null)
+        const unavailable = isDukeTrendStatsUnavailable(err)
+        if (!unavailable) console.error('Failed to load duke extras', err)
+        if (cancelled) return
+        setDukeExtras(null)
+        setDukeExtrasUnavailable(unavailable)
       })
       .finally(() => {
         if (!cancelled) setDukeExtrasLoading(false)
@@ -449,14 +462,18 @@ export default function DukeStatsScreen() {
   )
 
   const activePanel = useMemo(() => {
+    const playerCountChips = (
+      <PlayerCountFilterChips
+        value={playerCountFilter}
+        onChange={setPlayerCountFilter}
+        label="Filter by player count"
+      />
+    )
+
     if (activeTab === 'leaderboard') {
       return (
         <>
-          <PlayerCountFilterChips
-            value={playerCountFilter}
-            onChange={setPlayerCountFilter}
-            label="Filter by player count"
-          />
+          {playerCountChips}
           <DukeLeaderboardSection
             rows={screenState.filteredRows}
             totalRows={rows.length}
@@ -470,18 +487,29 @@ export default function DukeStatsScreen() {
       )
     }
 
+    const trendsUnavailableNotice = (
+      <View style={styles.noticeCard}>
+        <Text style={styles.noticeTitle}>Duke scoring trends are unavailable right now</Text>
+      </View>
+    )
+
     if (activeTab === 'breakdown') {
+      if (dukeExtrasUnavailable) {
+        return (
+          <>
+            {playerCountChips}
+            {trendsUnavailableNotice}
+          </>
+        )
+      }
+
       const breakdownInsights = buildDukeBreakdownInsights({
         inputMix: dukeExtras?.inputMix ?? [],
         volatility: dukeExtras?.volatility ?? [],
       })
       return (
         <>
-          <PlayerCountFilterChips
-            value={playerCountFilter}
-            onChange={setPlayerCountFilter}
-            label="Filter by player count"
-          />
+          {playerCountChips}
           {breakdownInsights.length > 0 ? (
             <View style={styles.breakdownInsightsCard}>
               <Text style={styles.breakdownInsightsKicker}>Across All Dukes</Text>
@@ -540,13 +568,15 @@ export default function DukeStatsScreen() {
               }
             }}
           />
-          <PlayerCategoryBreakdownCard
-            stats={dukeCategoryStats}
-            loading={dukeCategoryLoading}
-            kicker="Point Distribution"
-            title={`Where ${screenState.selectedRow.duke_name}'s Points Come From`}
-            emptyHint="No locked games for this duke yet — distribution will appear once games are tracked."
-          />
+          {dukeCategoryUnavailable ? trendsUnavailableNotice : (
+            <PlayerCategoryBreakdownCard
+              stats={dukeCategoryStats}
+              loading={dukeCategoryLoading}
+              kicker="Point Distribution"
+              title={`Where ${screenState.selectedRow.duke_name}'s Points Come From`}
+              emptyHint="No locked games for this duke yet — distribution will appear once games are tracked."
+            />
+          )}
         </>
       )
     }
@@ -585,9 +615,11 @@ export default function DukeStatsScreen() {
     didLoadOnceRef,
     dukeCategoryLoading,
     dukeCategoryStats,
+    dukeCategoryUnavailable,
     dukeExtras?.inputMix,
     dukeExtras?.volatility,
     dukeExtrasLoading,
+    dukeExtrasUnavailable,
     globalAnalyticsError,
     globalMarginRows,
     globalRows,

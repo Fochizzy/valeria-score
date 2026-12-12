@@ -12,11 +12,19 @@ import {
 } from 'react-native'
 import { router } from 'expo-router'
 import { useFocusEffect } from '@react-navigation/native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import JoinQrModal from '../components/JoinQrModal'
 import { copyJoinCodeWithFeedback } from '../lib/copy-join-code-client'
 import { logoutAndClearActiveSessionState } from '../lib/logout'
 import { supabase } from '../lib/supabase'
+import {
+  hasSoloDraftProgress,
+  loadLegacySoloDraft,
+  loadSoloDraft,
+  recoverLegacySoloDraft,
+  startSoloDraft,
+} from '../lib/solo-drafts'
 import { Alert } from '../lib/themed-alert'
 import ValeriaHeader from '../components/ValeriaHeader'
 import {
@@ -93,6 +101,9 @@ export default function CreateSessionScreen() {
   const [deletingId, setDeletingId] = useState('')
   const [savingExpectedFor, setSavingExpectedFor] = useState('')
   const [selectedGameMode, setSelectedGameMode] = useState<'multiplayer' | 'solo'>('multiplayer')
+  const [soloDraftKind, setSoloDraftKind] = useState<'active' | 'legacy' | null>(null)
+  const [openingSolo, setOpeningSolo] = useState(false)
+  const openingSoloRef = useRef(false)
   const [pendingExpectedPlayers, setPendingExpectedPlayers] =
     useState<ExpectedPlayerOption | null>(null)
   const [loggingOut, setLoggingOut] = useState(false)
@@ -124,6 +135,30 @@ export default function CreateSessionScreen() {
 
       void loadSessions()
     }, [loadSessions])
+  )
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true
+      async function loadSoloDraftStatus() {
+        try {
+          const { data: { session } } = await supabase.auth.getSession()
+          if (!session) {
+            if (active) setSoloDraftKind(null)
+            return
+          }
+          const stored = await loadSoloDraft(AsyncStorage, { ownerUserId: session.user.id })
+          const kind = stored && hasSoloDraftProgress(stored.draft)
+            ? 'active'
+            : (await loadLegacySoloDraft(AsyncStorage)) ? 'legacy' : null
+          if (active) setSoloDraftKind(kind)
+        } catch {
+          if (active) setSoloDraftKind(null)
+        }
+      }
+      void loadSoloDraftStatus()
+      return () => { active = false }
+    }, [])
   )
 
   async function handleLogout() {
@@ -169,9 +204,51 @@ export default function CreateSessionScreen() {
     setSelectedGameMode('solo')
   }
 
+  async function handleSoloGame(action: 'start' | 'resume' | 'recover', replaceDraft = false) {
+    if (openingSoloRef.current) return
+    openingSoloRef.current = true
+    setOpeningSolo(true)
+    try {
+      const { data: { session }, error } = await supabase.auth.getSession()
+      if (error) throw error
+      if (!session) throw new Error('Sign in to open a solo game.')
+      const context = { ownerUserId: session.user.id }
+      const stored = await loadSoloDraft(AsyncStorage, context)
+      const hasActiveDraft = Boolean(stored && hasSoloDraftProgress(stored.draft))
+
+      if (action === 'start' && hasActiveDraft && !replaceDraft) {
+        Alert.alert('Replace Solo Draft?', 'Starting a new solo game will discard your current draft.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Start New', style: 'destructive', onPress: () => void handleSoloGame('start', true) },
+        ])
+        return
+      }
+      if (action === 'start') await startSoloDraft(AsyncStorage, context)
+      if (action === 'recover' && !hasActiveDraft) {
+        const recovered = await recoverLegacySoloDraft(AsyncStorage, context.ownerUserId)
+        if (!recovered) {
+          setSoloDraftKind(null)
+          Alert.alert('Draft unavailable', 'There is no unfinished solo draft to recover on this device.')
+          return
+        }
+      }
+      if (action === 'resume' && !hasActiveDraft) {
+        setSoloDraftKind(null)
+        Alert.alert('Draft unavailable', 'Start a new solo game to continue.')
+        return
+      }
+      router.push('/solo-score')
+    } catch (err: any) {
+      Alert.alert('Could not open solo game', err?.message ?? 'Please try again.')
+    } finally {
+      openingSoloRef.current = false
+      setOpeningSolo(false)
+    }
+  }
+
   async function handleCreateSession() {
     if (selectedGameMode === 'solo') {
-      router.push('/solo-score')
+      await handleSoloGame('start')
       return
     }
 
@@ -315,7 +392,9 @@ export default function CreateSessionScreen() {
 
   const featuredSession = sessions[0] ?? null
   const additionalSessions = sessions.slice(1)
-  const canCreateGame = selectedGameMode === 'solo' ? !creating : isExpectedPlayerOption(pendingExpectedPlayers) && !creating
+  const canCreateGame = selectedGameMode === 'solo'
+    ? !openingSolo
+    : isExpectedPlayerOption(pendingExpectedPlayers) && !creating
 
   const featuredMeta = featuredSession
     ? buildSessionCardMeta({
@@ -382,11 +461,14 @@ export default function CreateSessionScreen() {
               ]}
               onPress={handleCreateSession}
               disabled={!canCreateGame}
+              accessibilityRole="button"
             >
-              <Text style={styles.quickActionTitle}>{creating ? 'Creating...' : 'Create Game'}</Text>
+              <Text style={styles.quickActionTitle}>
+                {selectedGameMode === 'solo' ? 'Start New Solo Game' : creating ? 'Creating...' : 'Create Game'}
+              </Text>
               <Text style={styles.quickActionBody}>
                 {selectedGameMode === 'solo'
-                  ? 'Solo mode selected. Tap to begin your solo game.'
+                  ? 'Set up a fresh game against the Dark Lord.'
                   : isExpectedPlayerOption(pendingExpectedPlayers)
                   ? `New ${pendingExpectedPlayers}-player table as host.`
                   : 'Select players below first.'}
@@ -409,7 +491,7 @@ export default function CreateSessionScreen() {
             <Text style={styles.preStartTitle}>Expected Players</Text>
             <Text style={styles.preStartBody}>
               {selectedGameMode === 'solo'
-                ? 'Solo mode is selected. Tap Create Game when you are ready to begin.'
+                ? 'Choose a player count to switch to multiplayer.'
                 : isExpectedPlayerOption(pendingExpectedPlayers)
                 ? `${pendingExpectedPlayers} players expected, including guests.`
                 : 'How many players, including guests?'}
@@ -451,6 +533,35 @@ export default function CreateSessionScreen() {
             >
               <Text style={styles.soloModeButtonText}>Solo Mode</Text>
             </Pressable>
+            {selectedGameMode === 'solo' && soloDraftKind ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.soloModeButton,
+                  pressed && styles.pressed,
+                  openingSolo && styles.disabled,
+                ]}
+                disabled={openingSolo}
+                accessibilityRole="button"
+                onPress={() => {
+                  if (soloDraftKind === 'active') {
+                    void handleSoloGame('resume')
+                  } else {
+                    Alert.alert(
+                      'Recover Solo Draft?',
+                      'This unfinished draft was saved on this device before drafts were linked to accounts.',
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Recover', onPress: () => void handleSoloGame('recover') },
+                      ]
+                    )
+                  }
+                }}
+              >
+                <Text style={styles.soloModeButtonText}>
+                  {soloDraftKind === 'active' ? 'Resume Solo Draft' : 'Recover Solo Draft'}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
 
           <Pressable

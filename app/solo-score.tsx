@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -12,6 +13,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { ScoreRow } from '../components/ScoreRow'
+import ScreenBackLink from '../components/ScreenBackLink'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { theme } from '../constants/theme'
 import { cards, type DukeCard } from '../data/cards'
@@ -20,24 +22,29 @@ import { getStatsForCard } from '../data/statMeta'
 import { Alert } from '../lib/themed-alert'
 import { groupScoreScreenStats } from '../lib/score-stat-layout'
 import {
+  loadOrStartSoloDraft,
+  removeSoloDraft,
+  updateSoloDraft,
+  type SoloDraftContext,
+} from '../lib/solo-drafts'
+import {
   applySoloDukeSelection,
   buildSoloDraftFromResult,
   buildSoloWinnerBanner,
   createEmptySoloDraft,
   getSoloVictoryConditionCopy,
   isSoloStatVisibleForRole,
-  normalizeSoloDraft,
   parseSoloSideRole,
   parseSoloVictoryCondition,
   resolveSoloOutcome,
   sanitizeSoloInputsForRole,
-  SOLO_DRAFT_STORAGE_KEY,
   validateSoloGameSetup,
   type SoloDraft,
   type SoloSideRole,
 } from '../lib/solo-mode'
 import { getRuleText, calculateTotalScore } from '../lib/scoring'
 import { loadSoloResultById, saveSoloGameResult } from '../lib/solo-stats'
+import { supabase } from '../lib/supabase'
 
 const portraitDukeSlugs = new Set([
   'cornelius_the_dreamer',
@@ -278,7 +285,6 @@ export default function SoloScoreScreen() {
     soloRole?: string
     selectedCondition?: string
     returnToken?: string
-    fresh?: string
     soloGameId?: string
   }>()
 
@@ -286,57 +292,46 @@ export default function SoloScoreScreen() {
   const returnedRole = parseSoloSideRole(params.soloRole)
   const returnedCondition = parseSoloVictoryCondition(params.selectedCondition)
   const returnToken = typeof params.returnToken === 'string' ? params.returnToken : ''
-  const fresh = params.fresh === '1'
-  const soloGameId = typeof params.soloGameId === 'string' ? params.soloGameId : ''
+  const soloGameId = typeof params.soloGameId === 'string' ? params.soloGameId || undefined : undefined
 
   const [draft, setDraft] = useState<SoloDraft>(createEmptySoloDraft())
-  const [ready, setReady] = useState(false)
+  const [openedDraft, setOpenedDraft] = useState<{ context: SoloDraftContext; id: string } | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [confirmedSaved, setConfirmedSaved] = useState(false)
+  const workingRef = useRef(false)
+  const destination = soloGameId ? '/manage-data' : '/create-session'
+  const ready = openedDraft !== null && openedDraft.context.soloGameId === soloGameId && !loadError
   const handledReturnKeysRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     let cancelled = false
 
     async function hydrateDraft() {
+      setOpenedDraft(null)
+      setLoadError('')
       try {
-        if (fresh) {
-          await AsyncStorage.removeItem(SOLO_DRAFT_STORAGE_KEY)
-          if (!cancelled) {
-            setDraft(createEmptySoloDraft())
-          }
-          return
-        }
-
-        const storedDraft = await AsyncStorage.getItem(SOLO_DRAFT_STORAGE_KEY)
-        const parsed = storedDraft
-          ? normalizeSoloDraft(JSON.parse(storedDraft))
-          : createEmptySoloDraft()
-
+        const { data: { session }, error } = await supabase.auth.getSession()
+        if (error) throw error
+        if (!session) throw new Error('Sign in to open a solo game.')
+        const context = { ownerUserId: session.user.id, soloGameId }
+        let initialDraft: SoloDraft | undefined
         if (soloGameId) {
-          const savedRow = await loadSoloResultById(soloGameId)
-          if (cancelled) return
-
-          if (!savedRow) {
-            Alert.alert('Load failed', 'That saved solo game is no longer available.')
-            router.replace('/manage-data' as never)
-            setDraft(parsed)
-            return
-          }
-
-          setDraft(buildSoloDraftFromResult(savedRow))
-          return
+          const savedRow = await loadSoloResultById(soloGameId, context.ownerUserId)
+          if (!savedRow) throw new Error('That saved solo game is no longer available.')
+          initialDraft = buildSoloDraftFromResult(savedRow)
         }
 
         if (cancelled) return
-        setDraft(parsed)
-      } catch {
+        const stored = await loadOrStartSoloDraft(AsyncStorage, context, initialDraft)
+        if (cancelled) return
+        setDraft(stored.draft)
+        setOpenedDraft({ context, id: stored.id })
+      } catch (error) {
         if (!cancelled) {
-          setDraft(createEmptySoloDraft())
-        }
-      } finally {
-        if (!cancelled) {
-          setReady(true)
+          setLoadError(error instanceof Error ? error.message : 'Please try again.')
         }
       }
     }
@@ -346,12 +341,12 @@ export default function SoloScoreScreen() {
     return () => {
       cancelled = true
     }
-  }, [fresh, soloGameId])
+  }, [loadAttempt, soloGameId])
 
   useEffect(() => {
-    if (!ready) return
-    void AsyncStorage.setItem(SOLO_DRAFT_STORAGE_KEY, JSON.stringify(draft))
-  }, [draft, ready])
+    if (!ready || !openedDraft || workingRef.current || confirmedSaved) return
+    void updateSoloDraft(AsyncStorage, openedDraft.context, { id: openedDraft.id, draft }).catch(() => {})
+  }, [confirmedSaved, draft, openedDraft, ready])
 
   useEffect(() => {
     if (!ready || !returnToken) return
@@ -439,32 +434,48 @@ export default function SoloScoreScreen() {
     }))
   }
 
-  async function persistDraftAndOpen(pathname: '/duke-select' | '/solo-victory-condition', role?: SoloSideRole) {
-    const nextReturnToken = String(Date.now())
-    await AsyncStorage.setItem(SOLO_DRAFT_STORAGE_KEY, JSON.stringify(draft))
+  async function persistDraft() {
+    if (!openedDraft || !ready) throw new Error('Open the game again before saving.')
+    const updated = await updateSoloDraft(AsyncStorage, openedDraft.context, { id: openedDraft.id, draft })
+    if (!updated) throw new Error('This draft has changed. Return to the previous screen to reopen it.')
+  }
 
-    if (pathname === '/duke-select') {
+  async function persistDraftAndOpen(pathname: '/duke-select' | '/solo-victory-condition', role?: SoloSideRole) {
+    if (workingRef.current) return
+    workingRef.current = true
+    const nextReturnToken = String(Date.now())
+    try {
+      await persistDraft()
+      if (pathname === '/duke-select') {
+        router.push({
+          pathname,
+          params: {
+            returnTo: '/solo-score',
+            soloRole: role,
+            soloGameId,
+            returnToken: nextReturnToken,
+          },
+        })
+        return
+      }
+
       router.push({
-        pathname: pathname as never,
+        pathname,
         params: {
-          returnTo: '/solo-score',
-          soloRole: role,
+          selectedCondition: draft.victoryCondition ?? '',
+          soloGameId,
           returnToken: nextReturnToken,
         },
       })
-      return
+    } catch (err: any) {
+      Alert.alert('Could not save draft', err?.message ?? 'Please try again.')
+    } finally {
+      workingRef.current = false
     }
-
-    router.push({
-      pathname: pathname as never,
-      params: {
-        selectedCondition: draft.victoryCondition ?? '',
-        returnToken: nextReturnToken,
-      },
-    })
   }
 
   async function handleEndGameAndSave() {
+    if (!ready || !openedDraft || workingRef.current || confirmedSaved) return
     const validation = {
       victoryCondition: draft.victoryCondition,
       playerDukeSlug: draft.player.dukeSlug,
@@ -482,10 +493,14 @@ export default function SoloScoreScreen() {
       return
     }
 
+    workingRef.current = true
     try {
       setSaving(true)
-      const savedRow = await saveSoloGameResult({
-        id: draft.savedGameId,
+      await persistDraft()
+      await saveSoloGameResult({
+        id: soloGameId,
+        newGameId: soloGameId ? undefined : openedDraft.id,
+        expectedOwnerUserId: openedDraft.context.ownerUserId,
         playerDukeSlug: draft.player.dukeSlug ?? '',
         darkLordDukeSlug: draft.darkLord.dukeSlug ?? '',
         victoryCondition: draft.victoryCondition as NonNullable<SoloDraft['victoryCondition']>,
@@ -497,36 +512,85 @@ export default function SoloScoreScreen() {
         darkLordInputs,
       })
 
-      const nextDraft = {
-        ...draft,
-        savedGameId: savedRow.id,
-        savedWinner: currentOutcome.winner,
-        savedAt: savedRow.updatedAt ?? new Date().toISOString(),
-      }
-
-      setDraft(nextDraft)
-      await AsyncStorage.setItem(SOLO_DRAFT_STORAGE_KEY, JSON.stringify(nextDraft))
-      router.replace('/solo-stats' as never)
+      setConfirmedSaved(true)
     } catch (err: any) {
       Alert.alert('Save failed', err?.message ?? 'Unable to save this solo result right now.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  async function handleSaveAndClose() {
-    if (saving || closing || !ready) {
       return
+    } finally {
+      workingRef.current = false
+      setSaving(false)
     }
 
     try {
-      setClosing(true)
-      await AsyncStorage.setItem(SOLO_DRAFT_STORAGE_KEY, JSON.stringify(draft))
-      router.replace('/create-session')
-    } catch (err: any) {
-      setClosing(false)
-      Alert.alert('Save failed', err?.message ?? 'Unable to save your solo draft right now.')
+      await removeSoloDraft(AsyncStorage, openedDraft.context, openedDraft.id)
+      openSavedDestination()
+    } catch {
+      // The database already confirmed this result. Keep the saved screen visible.
     }
+  }
+
+  function openSavedDestination() {
+    if (soloGameId) {
+      router.dismissTo('/manage-data')
+      return
+    }
+    router.replace('/solo-stats')
+  }
+
+  async function handleSavedContinue() {
+    if (!openedDraft || workingRef.current) return
+    workingRef.current = true
+    try {
+      await removeSoloDraft(AsyncStorage, openedDraft.context, openedDraft.id)
+    } catch {
+      // The persisted game ID lets the server recognize a later retry.
+    } finally {
+      workingRef.current = false
+    }
+    openSavedDestination()
+  }
+
+  async function handleSaveAndClose() {
+    if (workingRef.current || confirmedSaved || !ready) {
+      return
+    }
+
+    workingRef.current = true
+    try {
+      setClosing(true)
+      await persistDraft()
+      router.dismissTo(destination)
+    } catch (err: any) {
+      Alert.alert('Save failed', err?.message ?? 'Unable to save your solo draft right now.')
+    } finally {
+      workingRef.current = false
+      setClosing(false)
+    }
+  }
+
+  if (confirmedSaved || !ready) {
+    return (
+      <View style={[styles.screen, styles.content, { paddingTop: insets.top + 12 }]}>
+        <ScreenBackLink fallbackHref={destination} />
+        <ValeriaHeader compact title={confirmedSaved ? 'Solo Game Saved' : 'Solo Score'} />
+        {confirmedSaved || loadError ? (
+          <View style={styles.heroCard}>
+            <Text style={styles.heroBody}>
+              {confirmedSaved ? 'Your result is saved to your account.' : loadError}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.saveButton}
+              onPress={confirmedSaved ? () => void handleSavedContinue() : () => setLoadAttempt((attempt) => attempt + 1)}
+            >
+              <Text style={styles.saveButtonText}>
+                {confirmedSaved ? (soloGameId ? 'Return to History' : 'View Solo Statistics') : 'Retry'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : <ActivityIndicator color={theme.colors.accent} />}
+      </View>
+    )
   }
 
   return (
@@ -542,9 +606,10 @@ export default function SoloScoreScreen() {
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
+      <ScreenBackLink fallbackHref={destination} />
       <ValeriaHeader
         compact
-        title="Solo Score"
+        title={soloGameId ? 'Edit Solo Game' : 'Solo Score'}
         subtitle="Track the Player and Dark Lord on one split board."
       />
 
@@ -651,6 +716,7 @@ export default function SoloScoreScreen() {
             void handleSaveAndClose()
           }}
           disabled={saving || closing || !ready}
+          accessibilityRole="button"
         >
           <Text style={styles.secondaryButtonText}>{closing ? 'Saving Draft...' : 'Save and Close'}</Text>
         </Pressable>
@@ -665,8 +731,11 @@ export default function SoloScoreScreen() {
             void handleEndGameAndSave()
           }}
           disabled={saving || closing || !ready}
+          accessibilityRole="button"
         >
-          <Text style={styles.saveButtonText}>{saving ? 'Saving Solo Game...' : 'End Game and Save'}</Text>
+          <Text style={styles.saveButtonText}>
+            {saving ? 'Saving Solo Game...' : soloGameId ? 'Save Changes' : 'End Game and Save'}
+          </Text>
         </Pressable>
       </View>
     </ScrollView>

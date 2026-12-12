@@ -62,7 +62,8 @@ type GuestProfile = ProfileDashboard['sharedGuestProfiles'][number]
 type ProfileSummary = {
   games: number
   wins: number
-  avgScore: number
+  // null = not reported (rendered as "—"); see getGuestSummary.
+  avgScore: number | null
 }
 
 function toDukeSlug(value: string | null | undefined): string {
@@ -83,20 +84,10 @@ function toNumber(value: unknown, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
-function getGuestAverageScore(guest: GuestProfile | null) {
-  if (!guest) return 0
-
-  const stats = guest.stats as any
-
-  return toNumber(
-    stats.avgScore ??
-      stats.averageScore ??
-      stats.avg_score ??
-      stats.average_score ??
-      stats.meanScore ??
-      stats.mean_score,
-    0
-  )
+// get_profile_dashboard does not report a guest average yet. Until it does,
+// this is null and the screen shows "—" rather than a false 0.0.
+function getGuestAverageScore(guest: GuestProfile | null): number | null {
+  return guest?.stats.avgScore ?? null
 }
 
 function getGuestSummary(guest: GuestProfile | null): ProfileSummary {
@@ -104,15 +95,13 @@ function getGuestSummary(guest: GuestProfile | null): ProfileSummary {
     return {
       games: 0,
       wins: 0,
-      avgScore: 0,
+      avgScore: null,
     }
   }
 
-  const stats = guest.stats as any
-
   return {
-    games: toNumber(stats.totalGames ?? stats.games, 0),
-    wins: toNumber(stats.wins, 0),
+    games: toNumber(guest.stats.totalGames, 0),
+    wins: toNumber(guest.stats.wins, 0),
     avgScore: getGuestAverageScore(guest),
   }
 }
@@ -121,8 +110,8 @@ function buildGuestInsights(guest: GuestProfile | null): CategoryInsight[] {
   if (!guest) return []
 
   const labels = getGuestProfileLabels(guest.display_name, guest.public_player_id)
-  const stats = guest.stats as any
-  const games = toNumber(stats.totalGames ?? stats.games, 0)
+  const { stats } = guest
+  const games = toNumber(stats.totalGames, 0)
   const wins = toNumber(stats.wins, 0)
   const losses = toNumber(stats.losses, 0)
   const topDuke = formatDukeName(toDukeSlug(stats.topDuke), {
@@ -158,9 +147,11 @@ function buildGuestInsights(guest: GuestProfile | null): CategoryInsight[] {
     {
       title: 'Average Score',
       body:
-        avgScore > 0
+        avgScore !== null && avgScore > 0
           ? `${labels.title} averages ${avgScore.toFixed(1)} PTS.`
-          : 'Average score will appear once score history is available.',
+          : games > 0
+            ? 'Average score is not tracked for guest profiles yet.'
+            : 'Average score will appear once score history is available.',
     },
   ]
 }
@@ -313,10 +304,10 @@ export default function ProfileScreen() {
       viewingGuestProfile
         ? buildGuestInsights(selectedGuest)
         : buildProfilePlainLanguageInsights({
-            summary,
+            summary: dashboard.summary,
             history,
           }),
-    [history, selectedGuest, summary, viewingGuestProfile]
+    [dashboard.summary, history, selectedGuest, viewingGuestProfile]
   )
 
   const combinedInsights = useMemo(
@@ -575,7 +566,9 @@ export default function ProfileScreen() {
                   </View>
 
                   <View style={styles.summaryBox}>
-                    <Text style={styles.summaryValue}>{summary.avgScore.toFixed(1)}</Text>
+                    <Text style={styles.summaryValue}>
+                      {summary.avgScore === null ? '—' : summary.avgScore.toFixed(1)}
+                    </Text>
                     <Text style={styles.summaryLabel}>Avg</Text>
                   </View>
                 </View>
@@ -764,7 +757,7 @@ export default function ProfileScreen() {
                     Isolated solo wins, losses, and duke scoring trends.
                   </Text>
                   <View style={styles.analyticsLinkCta}>
-                    <Text style={styles.analyticsLinkCtaText}>Open â†’</Text>
+                    <Text style={styles.analyticsLinkCtaText}>Open →</Text>
                   </View>
                 </Pressable>
               ) : null}

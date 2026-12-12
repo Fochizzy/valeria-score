@@ -39,6 +39,25 @@ yarn-error.*
 # (and never uploaded to) the build worker.
 play-service-account.json
 
+# Local signing credentials (credentialsSource: "local"). The EAS CLI reads
+# this file here and sends the keystore to the worker itself; the archive
+# must not carry the keystore passwords. (*.jks is excluded above.)
+credentials.json
+
+# This file replaces .gitignore for EAS uploads, so anything .gitignore or
+# the global git excludes keep out of the repo has to be repeated here:
+# agent worktrees and tooling (.claude alone holds full copies of the app),
+# local Supabase CLI state, and stray local files.
+.claude/
+.codex/
+.agents/
+.superpowers/
+skills-lock.json
+/eas
+supabase/supabase/
+expo-log.txt
+expo-devclient.log
+
 # typescript
 *.tsbuildinfo
 

@@ -1,5 +1,7 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { normalizeScoreInputs, type ScoreInputs } from './scoring'
+import { commitScoreRow, updateUnlockedScoreRowOrThrow } from './score-commit'
 import {
   buildScoreCommitPayload,
   buildScoreDraftPayload,
@@ -117,12 +119,17 @@ function mapExistingScoreRecord(data: SessionScoreRow): ExistingScoreRecord {
   }
 }
 
+/**
+ * Keep transient auth errors visible to draft recovery and save retries.
+ * A null user during a load means "no score yet" and shows a new sheet.
+ */
 async function getAuthedUserId(): Promise<string | null> {
   const {
     data: { user },
     error,
   } = await supabase.auth.getUser()
 
+  if (error && isAuthRetryableFetchError(error)) throw error
   if (error || !user) return null
   return user.id
 }
@@ -232,18 +239,6 @@ async function resolveSaveLookup(
   }
 }
 
-async function updateSessionScoreRow(rowId: string, payload: Record<string, unknown>) {
-  const { data, error } = await supabase
-    .from('session_scores')
-    .update(payload)
-    .eq('id', rowId)
-    .select()
-    .single()
-
-  if (error) throw error
-  return data
-}
-
 async function insertSessionScoreRow(payload: Record<string, unknown>) {
   const { data, error } = await supabase
     .from('session_scores')
@@ -253,6 +248,32 @@ async function insertSessionScoreRow(payload: Record<string, unknown>) {
 
   if (error) throw error
   return data
+}
+
+// Filter out rows locked by game completion, including when it happened
+// after loading the score. `not.is.true` still accepts legacy null rows.
+async function updateUnlockedSessionScoreRow(rowId: string, payload: Record<string, unknown>) {
+  const { data, error } = await supabase
+    .from('session_scores')
+    .update(payload)
+    .eq('id', rowId)
+    .not('game_locked', 'is', true)
+    .select()
+    .maybeSingle()
+
+  if (error) throw error
+  return data ?? null
+}
+
+async function isSessionScoreRowLocked(rowId: string) {
+  const { data, error } = await supabase
+    .from('session_scores')
+    .select('game_locked')
+    .eq('id', rowId)
+    .maybeSingle()
+
+  if (error) throw error
+  return Boolean(data?.game_locked)
 }
 
 export async function loadMyExistingScore(
@@ -349,7 +370,10 @@ export async function saveMyScoreDraft(
     totalScore,
   })
 
-  return updateSessionScoreRow(existingId, payload)
+  return updateUnlockedScoreRowOrThrow(existingId, {
+    updateUnlockedRow: (rowId) => updateUnlockedSessionScoreRow(rowId, payload),
+    isRowLocked: isSessionScoreRowLocked,
+  })
 }
 
 export async function saveMyScoreCommit(
@@ -390,13 +414,12 @@ export async function saveMyScoreCommit(
     includedInStats: options.includedInStats,
     confirmedRevision,
   })
-  const existingId = await findExistingScoreId(sessionId, lookup)
-
-  if (existingId) {
-    return updateSessionScoreRow(existingId, payload)
-  }
-
-  return insertSessionScoreRow(payload)
+  return commitScoreRow({
+    findExistingId: () => findExistingScoreId(sessionId, lookup),
+    insertRow: () => insertSessionScoreRow(payload),
+    updateUnlockedRow: (rowId) => updateUnlockedSessionScoreRow(rowId, payload),
+    isRowLocked: isSessionScoreRowLocked,
+  })
 }
 
 export const saveMyScore = saveMyScoreCommit

@@ -11,6 +11,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import DukePicker from '../components/DukePicker'
+import ScreenBackLink from '../components/ScreenBackLink'
 import { cards } from '../data/cards'
 import { cardImages } from '../data/cardImages'
 import { theme } from '../constants/theme'
@@ -35,11 +36,13 @@ export default function DukeSelectScreen() {
     joinCode?: string
     returnTo?: string
     soloRole?: string
+    soloGameId?: string
     returnToken?: string
   }>()
   const currentJoinCode = typeof params.joinCode === 'string' ? params.joinCode : ''
   const returnTo = typeof params.returnTo === 'string' ? params.returnTo : ''
   const soloRole = parseSoloSideRole(params.soloRole)
+  const soloGameId = typeof params.soloGameId === 'string' ? params.soloGameId : undefined
   const returnToken = typeof params.returnToken === 'string' ? params.returnToken : ''
 
   const [query, setQuery] = useState('')
@@ -74,11 +77,12 @@ export default function DukeSelectScreen() {
     if (!selectedCard) return
 
     if (returnTo === '/solo-score' && soloRole) {
-      router.replace({
-        pathname: '/solo-score' as never,
+      router.dismissTo({
+        pathname: '/solo-score',
         params: {
           selectedSlug: selectedCard.slug,
           soloRole,
+          soloGameId,
           returnToken: returnToken || String(Date.now()),
         },
       })
@@ -193,6 +197,14 @@ export default function DukeSelectScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
+      {/* No bottom nav here, and a new game opens this screen with replace,
+          so without this link the web build has no way back to the hub. */}
+      <View style={styles.backRow}>
+        <ScreenBackLink
+          fallbackHref={isSoloSelection ? { pathname: '/solo-score', params: { soloGameId } } : '/create-session'}
+        />
+      </View>
+
       {heroCard}
 
       <View style={styles.searchCard}>
@@ -247,6 +259,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingTop: 6,
     paddingBottom: 8,
+  },
+
+  backRow: {
+    paddingHorizontal: 12,
   },
 
   heroCard: {
