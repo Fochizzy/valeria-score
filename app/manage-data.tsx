@@ -21,7 +21,9 @@ import ActionDialogModal, {
   type ActionDialogModalAction,
 } from '../components/ActionDialogModal'
 import { theme } from '../constants/theme'
+import { buildGuestClaimCodeCopy } from '../lib/guest-claim-code'
 import { getGuestProfileLabels } from '../lib/guest-profile-identity'
+import { issueGuestClaimCode } from '../lib/guestProfiles'
 import {
   buildHistoryExportCsv,
   buildHistoryExportFileName,
@@ -347,6 +349,22 @@ export default function ManageDataScreen() {
       ])
     },
     [load]
+  )
+
+  const handleCreateGuestClaimCode = useCallback(
+    async (guestId: string, guestLabel: string) => {
+      try {
+        setWorking(true)
+        const claimCode = await issueGuestClaimCode(guestId)
+        const copy = buildGuestClaimCodeCopy({ ...claimCode, guestLabel })
+        Alert.alert(copy.title, copy.body)
+      } catch (err: any) {
+        Alert.alert('Claim code failed', err?.message ?? 'Unknown error')
+      } finally {
+        setWorking(false)
+      }
+    },
+    []
   )
 
   const handleDeleteOwnedSession = useCallback(
@@ -763,7 +781,7 @@ export default function ManageDataScreen() {
                   <View style={styles.sectionHeaderCopy}>
                     <Text style={styles.sectionTitle}>Guest Profiles</Text>
                     <Text style={styles.sectionSubtitle}>
-                      Guest profiles you created. Shared viewers can open them on Profile, but only you can delete them here.
+                      Guest profiles you created. Shared viewers can open them on Profile, but only you can delete them here, or make the claim code a guest needs to move their games to a new account.
                     </Text>
                   </View>
                 </View>
@@ -789,18 +807,34 @@ export default function ManageDataScreen() {
                           ) : null}
                         </View>
 
-                        <Pressable
-                          style={({ pressed }) => [
-                            styles.utilityButton,
-                            styles.utilityButtonDanger,
-                            pressed && styles.buttonPressed,
-                            working && styles.buttonDisabled,
-                          ]}
-                          onPress={() => handleDeleteGuestProfile(guest.id, labels.title)}
-                          disabled={working}
-                        >
-                          <Text style={styles.utilityButtonText}>Delete</Text>
-                        </Pressable>
+                        <View style={styles.entryActions}>
+                          <Pressable
+                            style={({ pressed }) => [
+                              styles.utilityHint,
+                              pressed && styles.buttonPressed,
+                              working && styles.buttonDisabled,
+                            ]}
+                            onPress={() => handleCreateGuestClaimCode(guest.id, labels.title)}
+                            disabled={working}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Make a claim code for ${labels.title}`}
+                          >
+                            <Text style={styles.utilityHintText}>Claim Code</Text>
+                          </Pressable>
+
+                          <Pressable
+                            style={({ pressed }) => [
+                              styles.utilityButton,
+                              styles.utilityButtonDanger,
+                              pressed && styles.buttonPressed,
+                              working && styles.buttonDisabled,
+                            ]}
+                            onPress={() => handleDeleteGuestProfile(guest.id, labels.title)}
+                            disabled={working}
+                          >
+                            <Text style={styles.utilityButtonText}>Delete</Text>
+                          </Pressable>
+                        </View>
                       </View>
                     )
                   })
@@ -1292,6 +1326,10 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '700',
     marginTop: 4,
+  },
+
+  entryActions: {
+    gap: 8,
   },
 
   utilityButton: {

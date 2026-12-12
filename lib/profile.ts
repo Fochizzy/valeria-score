@@ -56,7 +56,7 @@ export async function ensureProfileRow() {
 
   const { error: insertError } = await supabase.from('profiles').insert({
     id: user.id,
-    display_name: displayName || user.email || 'Player',
+    display_name: displayName || 'Player',
   })
 
   if (insertError) throw insertError
@@ -85,7 +85,6 @@ export async function isPlayerIdAvailable(
   rawValue: string,
   options?: {
     excludeMyUserId?: boolean
-    allowMatchingGuestForClaim?: boolean
   }
 ) {
   const value = normalizePlayerId(rawValue)
@@ -129,15 +128,12 @@ export async function isPlayerIdAvailable(
 
   const profileTaken = safeProfileRows.some((row: any) => row.id !== myUserId)
 
-  const guestTaken = safeGuestRows.some((row) => {
-    if (options?.allowMatchingGuestForClaim && !row.linked_user_id) {
-      return false
-    }
-    if (myUserId && row.linked_user_id === myUserId) {
-      return false
-    }
-    return true
-  })
+  // A guest's Player ID stays taken unless that guest is already linked to
+  // this account: claiming any other guest needs a claim code from its host
+  // (see lib/claim-guest-flow.ts), so picking its ID here cannot claim it.
+  const guestTaken = safeGuestRows.some(
+    (row) => !(myUserId && row.linked_user_id === myUserId)
+  )
 
   return !profileTaken && !guestTaken
 }
@@ -172,8 +168,15 @@ export async function claimGuestProfileForCurrentUser(rawValue: string) {
     throw new Error('That guest profile is already linked to another account.')
   }
 
+  // Without a claim code the server only converts a guest that is already
+  // linked to this account; leave every other guest alone.
+  if (safeGuest.linked_user_id !== user.id) {
+    return null
+  }
+
   const { data, error } = await supabase.rpc('claim_guest_profile', {
     p_public_player_id: value,
+    p_claim_code: null,
   })
 
   if (error) throw error
@@ -200,7 +203,6 @@ export async function setMyPlayerId(rawValue: string) {
 
   const available = await isPlayerIdAvailable(value, {
     excludeMyUserId: true,
-    allowMatchingGuestForClaim: true,
   })
 
   if (!available) {

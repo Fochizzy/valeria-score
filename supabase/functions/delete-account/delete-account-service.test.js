@@ -1,67 +1,20 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import process from 'node:process'
 import test from 'node:test'
 
-import { deleteAccountAndData } from './delete-account-service.ts'
+import { DELETE_ACCOUNT_DATA_RPC, deleteAccountAndData } from './delete-account-service.ts'
 
-test('deleteAccountAndData removes owned sessions, guest data, user data, profile, and auth user in order', async () => {
+const functionDir = path.join(process.cwd(), 'supabase', 'functions', 'delete-account')
+const migrationsDir = path.join(process.cwd(), 'supabase', 'migrations')
+
+test('deleteAccountAndData removes the database data in one call, then the auth user', async () => {
   const calls = []
 
-  await deleteAccountAndData('user-1', {
-    getOwnedInProgressSessionIds: async (userId) => {
-      calls.push(['getOwnedInProgressSessionIds', userId])
-      return ['session-1', 'session-2']
-    },
-    getOwnedGuestProfileIds: async (userId) => {
-      calls.push(['getOwnedGuestProfileIds', userId])
-      return ['guest-1']
-    },
-    deletePlayerScoresBySessionIds: async (sessionIds) => {
-      calls.push(['deletePlayerScoresBySessionIds', sessionIds])
-    },
-    deleteSessionScoresBySessionIds: async (sessionIds) => {
-      calls.push(['deleteSessionScoresBySessionIds', sessionIds])
-    },
-    deleteSessionPlayersBySessionIds: async (sessionIds) => {
-      calls.push(['deleteSessionPlayersBySessionIds', sessionIds])
-    },
-    deleteGameSessionsByIds: async (sessionIds) => {
-      calls.push(['deleteGameSessionsByIds', sessionIds])
-    },
-    deletePlayerScoresByGuestIds: async (guestIds) => {
-      calls.push(['deletePlayerScoresByGuestIds', guestIds])
-    },
-    detachLockedSessionScoresByGuestIds: async (guestIds) => {
-      calls.push(['detachLockedSessionScoresByGuestIds', guestIds])
-    },
-    deleteUnlockedSessionScoresByGuestIds: async (guestIds) => {
-      calls.push(['deleteUnlockedSessionScoresByGuestIds', guestIds])
-    },
-    deletePlayerScoresByUserId: async (userId) => {
-      calls.push(['deletePlayerScoresByUserId', userId])
-    },
-    deletePlayerScoresByOwnerUserId: async (userId) => {
-      calls.push(['deletePlayerScoresByOwnerUserId', userId])
-    },
-    anonymizeLockedSessionScoresByOwnerUserId: async (userId) => {
-      calls.push(['anonymizeLockedSessionScoresByOwnerUserId', userId])
-    },
-    deleteUnlockedSessionScoresByOwnerUserId: async (userId) => {
-      calls.push(['deleteUnlockedSessionScoresByOwnerUserId', userId])
-    },
-    deleteSessionPlayersByUserId: async (userId) => {
-      calls.push(['deleteSessionPlayersByUserId', userId])
-    },
-    unlinkGuestProfilesByLinkedUserId: async (userId) => {
-      calls.push(['unlinkGuestProfilesByLinkedUserId', userId])
-    },
-    deleteGuestProfilesByOwnerUserId: async (userId) => {
-      calls.push(['deleteGuestProfilesByOwnerUserId', userId])
-    },
-    deleteSoloGameResultsByOwnerUserId: async (userId) => {
-      calls.push(['deleteSoloGameResultsByOwnerUserId', userId])
-    },
-    deleteProfileById: async (userId) => {
-      calls.push(['deleteProfileById', userId])
+  await deleteAccountAndData(' user-1 ', {
+    deleteAccountData: async (userId) => {
+      calls.push(['deleteAccountData', userId])
     },
     deleteAuthUserById: async (userId) => {
       calls.push(['deleteAuthUserById', userId])
@@ -69,141 +22,68 @@ test('deleteAccountAndData removes owned sessions, guest data, user data, profil
   })
 
   assert.deepEqual(calls, [
-    ['getOwnedInProgressSessionIds', 'user-1'],
-    ['getOwnedGuestProfileIds', 'user-1'],
-    ['deletePlayerScoresBySessionIds', ['session-1', 'session-2']],
-    ['deleteSessionScoresBySessionIds', ['session-1', 'session-2']],
-    ['deleteSessionPlayersBySessionIds', ['session-1', 'session-2']],
-    ['deleteGameSessionsByIds', ['session-1', 'session-2']],
-    ['deletePlayerScoresByGuestIds', ['guest-1']],
-    ['detachLockedSessionScoresByGuestIds', ['guest-1']],
-    ['deleteUnlockedSessionScoresByGuestIds', ['guest-1']],
-    ['deletePlayerScoresByUserId', 'user-1'],
-    ['deletePlayerScoresByOwnerUserId', 'user-1'],
-    ['anonymizeLockedSessionScoresByOwnerUserId', 'user-1'],
-    ['deleteUnlockedSessionScoresByOwnerUserId', 'user-1'],
-    ['deleteSessionPlayersByUserId', 'user-1'],
-    ['unlinkGuestProfilesByLinkedUserId', 'user-1'],
-    ['deleteGuestProfilesByOwnerUserId', 'user-1'],
-    ['deleteSoloGameResultsByOwnerUserId', 'user-1'],
-    ['deleteProfileById', 'user-1'],
+    ['deleteAccountData', 'user-1'],
     ['deleteAuthUserById', 'user-1'],
   ])
 })
 
-test('deleteAccountAndData skips owned-session and owned-guest cleanup when nothing is owned', async () => {
-  const calls = []
-
-  await deleteAccountAndData('user-1', {
-    getOwnedInProgressSessionIds: async () => [],
-    getOwnedGuestProfileIds: async () => [],
-    deletePlayerScoresBySessionIds: async () => {
-      calls.push('deletePlayerScoresBySessionIds')
-    },
-    deleteSessionScoresBySessionIds: async () => {
-      calls.push('deleteSessionScoresBySessionIds')
-    },
-    deleteSessionPlayersBySessionIds: async () => {
-      calls.push('deleteSessionPlayersBySessionIds')
-    },
-    deleteGameSessionsByIds: async () => {
-      calls.push('deleteGameSessionsByIds')
-    },
-    deletePlayerScoresByGuestIds: async () => {
-      calls.push('deletePlayerScoresByGuestIds')
-    },
-    detachLockedSessionScoresByGuestIds: async () => {
-      calls.push('detachLockedSessionScoresByGuestIds')
-    },
-    deleteUnlockedSessionScoresByGuestIds: async () => {
-      calls.push('deleteUnlockedSessionScoresByGuestIds')
-    },
-    deletePlayerScoresByUserId: async (userId) => {
-      calls.push(['deletePlayerScoresByUserId', userId])
-    },
-    deletePlayerScoresByOwnerUserId: async (userId) => {
-      calls.push(['deletePlayerScoresByOwnerUserId', userId])
-    },
-    anonymizeLockedSessionScoresByOwnerUserId: async (userId) => {
-      calls.push(['anonymizeLockedSessionScoresByOwnerUserId', userId])
-    },
-    deleteUnlockedSessionScoresByOwnerUserId: async (userId) => {
-      calls.push(['deleteUnlockedSessionScoresByOwnerUserId', userId])
-    },
-    deleteSessionPlayersByUserId: async (userId) => {
-      calls.push(['deleteSessionPlayersByUserId', userId])
-    },
-    unlinkGuestProfilesByLinkedUserId: async (userId) => {
-      calls.push(['unlinkGuestProfilesByLinkedUserId', userId])
-    },
-    deleteGuestProfilesByOwnerUserId: async (userId) => {
-      calls.push(['deleteGuestProfilesByOwnerUserId', userId])
-    },
-    deleteSoloGameResultsByOwnerUserId: async (userId) => {
-      calls.push(['deleteSoloGameResultsByOwnerUserId', userId])
-    },
-    deleteProfileById: async (userId) => {
-      calls.push(['deleteProfileById', userId])
-    },
-    deleteAuthUserById: async (userId) => {
-      calls.push(['deleteAuthUserById', userId])
-    },
-  })
-
-  assert.deepEqual(calls, [
-    ['deletePlayerScoresByUserId', 'user-1'],
-    ['deletePlayerScoresByOwnerUserId', 'user-1'],
-    ['anonymizeLockedSessionScoresByOwnerUserId', 'user-1'],
-    ['deleteUnlockedSessionScoresByOwnerUserId', 'user-1'],
-    ['deleteSessionPlayersByUserId', 'user-1'],
-    ['unlinkGuestProfilesByLinkedUserId', 'user-1'],
-    ['deleteGuestProfilesByOwnerUserId', 'user-1'],
-    ['deleteSoloGameResultsByOwnerUserId', 'user-1'],
-    ['deleteProfileById', 'user-1'],
-    ['deleteAuthUserById', 'user-1'],
-  ])
-})
-
-test('deleteAccountAndData stops when a delete step fails', async () => {
+test('deleteAccountAndData keeps the auth user when the database step fails', async () => {
   const calls = []
 
   await assert.rejects(
     () =>
       deleteAccountAndData('user-1', {
-        getOwnedInProgressSessionIds: async () => ['session-1'],
-        getOwnedGuestProfileIds: async () => [],
-        deletePlayerScoresBySessionIds: async () => {
-          calls.push('deletePlayerScoresBySessionIds')
+        deleteAccountData: async () => {
+          calls.push('deleteAccountData')
+          throw new Error('delete_account_data failed')
         },
-        deleteSessionScoresBySessionIds: async () => {
-          calls.push('deleteSessionScoresBySessionIds')
-          throw new Error('session score cleanup failed')
+        deleteAuthUserById: async () => {
+          calls.push('deleteAuthUserById')
         },
-        deleteSessionPlayersBySessionIds: async () => {
-          calls.push('deleteSessionPlayersBySessionIds')
-        },
-        deleteGameSessionsByIds: async () => {
-          calls.push('deleteGameSessionsByIds')
-        },
-        deletePlayerScoresByGuestIds: async () => undefined,
-        detachLockedSessionScoresByGuestIds: async () => undefined,
-        deleteUnlockedSessionScoresByGuestIds: async () => undefined,
-        deletePlayerScoresByUserId: async () => undefined,
-        deletePlayerScoresByOwnerUserId: async () => undefined,
-        anonymizeLockedSessionScoresByOwnerUserId: async () => undefined,
-        deleteUnlockedSessionScoresByOwnerUserId: async () => undefined,
-        deleteSessionPlayersByUserId: async () => undefined,
-        unlinkGuestProfilesByLinkedUserId: async () => undefined,
-        deleteGuestProfilesByOwnerUserId: async () => undefined,
-        deleteSoloGameResultsByOwnerUserId: async () => undefined,
-        deleteProfileById: async () => undefined,
-        deleteAuthUserById: async () => undefined,
       }),
-    /session score cleanup failed/
+    /delete_account_data failed/
   )
 
-  assert.deepEqual(calls, [
-    'deletePlayerScoresBySessionIds',
-    'deleteSessionScoresBySessionIds',
-  ])
+  assert.deepEqual(calls, ['deleteAccountData'])
+})
+
+test('deleteAccountAndData refuses a blank user id', async () => {
+  await assert.rejects(
+    () =>
+      deleteAccountAndData('  ', {
+        deleteAccountData: async () => undefined,
+        deleteAuthUserById: async () => undefined,
+      }),
+    /Missing user id/
+  )
+})
+
+test('the edge function calls delete_account_data and makes no table calls of its own', () => {
+  const source = fs.readFileSync(path.join(functionDir, 'index.ts'), 'utf8')
+
+  assert.equal(DELETE_ACCOUNT_DATA_RPC, 'delete_account_data')
+  assert.match(source, /admin\.rpc\(DELETE_ACCOUNT_DATA_RPC, \{ p_user_id: safeUserId \}\)/)
+  assert.match(source, /admin\.auth\.admin\.deleteUser\(safeUserId\)/)
+  assert.doesNotMatch(source, /admin\s*\.from\(/)
+})
+
+test('a migration defines delete_account_data for the service role only', () => {
+  const defining = fs
+    .readdirSync(migrationsDir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .filter((name) =>
+      /create or replace function public\.delete_account_data\(p_user_id uuid\)/i.test(
+        fs.readFileSync(path.join(migrationsDir, name), 'utf8')
+      )
+    )
+
+  assert.ok(defining.length > 0, 'Expected a migration that defines public.delete_account_data')
+  const sql = fs.readFileSync(path.join(migrationsDir, defining.at(-1)), 'utf8')
+
+  assert.match(
+    sql,
+    /revoke all on function public\.delete_account_data\(uuid\) from public, anon, authenticated;/i
+  )
+  assert.match(sql, /grant execute on function public\.delete_account_data\(uuid\) to service_role;/i)
 })

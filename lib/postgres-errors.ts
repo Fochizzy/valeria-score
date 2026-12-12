@@ -5,8 +5,9 @@
 // table already uses.
 export const UNIQUE_VIOLATION_SQLSTATE = '23505'
 
-// Raised by the session_scores write guard when a write would change a
-// finished game.
+// Raised by the session_scores write guard and add_player_to_session_verified
+// (supabase/migrations/20261210075246, 20261210075335, 20261212062752) when a
+// write would change a finished game.
 export const GAME_FINISHED_SQLSTATE = 'VSFIN'
 
 const GAME_FINISHED_MESSAGE = /this game is finished/i

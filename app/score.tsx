@@ -1452,6 +1452,8 @@ export default function ScoreScreen() {
       return true
     } catch (err: any) {
       if (isGameFinishedWriteError(err)) {
+        // The host finished the game before this save reached the server.
+        // The server keeps the locked result; reload to show it.
         Alert.alert(
           'Game finished',
           'This game was finished while you were scoring, so the result is already locked.'

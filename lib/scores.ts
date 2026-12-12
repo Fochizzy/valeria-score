@@ -250,8 +250,10 @@ async function insertSessionScoreRow(payload: Record<string, unknown>) {
   return data
 }
 
-// Filter out rows locked by game completion, including when it happened
-// after loading the score. `not.is.true` still accepts legacy null rows.
+// A commit always writes game_locked = false, so it must never land on a row
+// the host has already locked. `not.is.true` also matches legacy null rows.
+// The database refuses that write too (session_scores_guard_writes); this
+// filter keeps the app from relying on it.
 async function updateUnlockedSessionScoreRow(rowId: string, payload: Record<string, unknown>) {
   const { data, error } = await supabase
     .from('session_scores')
@@ -273,7 +275,7 @@ async function isSessionScoreRowLocked(rowId: string) {
     .maybeSingle()
 
   if (error) throw error
-  return Boolean(data?.game_locked)
+  return Boolean((data as { game_locked?: boolean | null } | null)?.game_locked)
 }
 
 export async function loadMyExistingScore(
@@ -414,6 +416,7 @@ export async function saveMyScoreCommit(
     includedInStats: options.includedInStats,
     confirmedRevision,
   })
+
   return commitScoreRow({
     findExistingId: () => findExistingScoreId(sessionId, lookup),
     insertRow: () => insertSessionScoreRow(payload),

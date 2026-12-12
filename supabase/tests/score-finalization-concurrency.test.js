@@ -131,7 +131,9 @@ describe('first-time seat inserts and game finalization', {
       [gameId, ADDED_PLAYER_ID, ADDED_PLAYER_PASSWORD])
   }
 
-  async function assertPlacements(sessionId, seatIds) {
+  // uncountedSeatIds: seats the finish keeps out of stats, such as a guest
+  // entry with no guest profile (20261210094612).
+  async function assertPlacements(sessionId, seatIds, uncountedSeatIds = []) {
     const { rows } = await observer.query(`
       select id, game_locked, included_in_stats, placement, is_winner
       from public.session_scores
@@ -141,7 +143,7 @@ describe('first-time seat inserts and game finalization', {
     assert.deepEqual(rows, seatIds.map((id, index) => ({
       id,
       game_locked: true,
-      included_in_stats: true,
+      included_in_stats: !uncountedSeatIds.includes(id),
       placement: index + 1,
       is_winner: index === 0,
     })))
@@ -196,7 +198,8 @@ describe('first-time seat inserts and game finalization', {
       await beginAs(finalizer, HOST_ID)
       await finishGame(finalizer, game.id, newOrder)
       await finalizer.query('commit')
-      await assertPlacements(game.id, newOrder)
+      // The guest has an entry id but no guest profile: placed, not counted.
+      await assertPlacements(game.id, newOrder, [guestSeat])
     })
   })
 
