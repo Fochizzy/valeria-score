@@ -27,7 +27,7 @@ const META_WINDOW_DAYS = 7
 // analytics rebuild fills from all players' finished games. session_scores
 // itself only shows the viewer's own games, so it is not read here.
 //
-// The trend tables come from 20261210150000_global_trend_rollups. If this
+// The trend tables come from 20261212065854_global_trend_rollups. If this
 // build reaches a database without them, their cards are left out (null)
 // and the Tier List, which needs only duke_global_stats, still loads.
 //

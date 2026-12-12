@@ -14,6 +14,7 @@
     "build:android:production": "npm run check:build-env && eas build -p android --profile production",
     "build:android:dev": "npm run check:build-env && eas build -p android --profile development",
     "publish:android": "npm run check:build-env && npm run check:play-creds && eas build -p android --profile production --auto-submit-with-profile=internal",
+    "publish:android:closed": "npm run check:build-env && npm run check:play-creds && eas build -p android --profile production --auto-submit-with-profile=closed",
     "publish:android:production": "npm run check:build-env && npm run check:play-creds && eas build -p android --profile production --auto-submit",
     "submit:android": "npm run check:play-creds && eas submit -p android --profile internal --latest",
     "test": "node --test --test-reporter=spec \"lib/**/*.test.js\" \"supabase/**/*.test.js\"",

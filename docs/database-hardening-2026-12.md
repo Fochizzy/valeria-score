@@ -10,6 +10,16 @@ followed the same day, as did the four finished-seat fixes
 Not applied yet: the two that need the app update (`20261210120100`,
 `20261210120300`). See "Applying" for where things stand.
 
+On 2026-12-12 the release branch's own migrations followed:
+`20261212062752_serialize_seat_insert_and_finish` first, then
+`20261212065700_analytics_use_stored_placement`,
+`20261212065854_global_trend_rollups`, `20261212065919_validate_score_inputs`
+and `20261212065925_rollup_tables_read_only` (written as 20261210140000,
+150000, 160000 and 160100; renamed to the versions production recorded).
+`20261210081048_global_input_shares_default_to_zero` was not applied and
+must not be: 065700 already carries its zero-share guard, and applying it
+afterwards would bring back the score-rank winner.
+
 ## The migrations
 
 | File | What it changes | Breaks older app builds? |
@@ -40,7 +50,7 @@ functions or policies. The others are independent of each other. None of
 `20261210094612` to `20261210094802` touches
 `private.rebuild_public_analytics_base`, `private.refresh_duke_input_analytics`
 or `private.refresh_global_input_analytics`, which another branch's
-`20261210140000_analytics_use_stored_placement` redefines (a static test
+`20261212065700_analytics_use_stored_placement` redefines (a static test
 holds this).
 
 ## App and edge-function changes in the same branch

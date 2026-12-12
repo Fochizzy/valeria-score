@@ -3,7 +3,7 @@
     "name": "Valeria Score",
     "slug": "valeria-score",
     "scheme": "valeriascore",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0F1E",
