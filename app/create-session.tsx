@@ -16,7 +16,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import JoinQrModal from '../components/JoinQrModal'
 import { copyJoinCodeWithFeedback } from '../lib/copy-join-code-client'
-import { logoutAndClearActiveSessionState } from '../lib/logout'
 import { supabase } from '../lib/supabase'
 import { Alert } from '../lib/themed-alert'
 import ValeriaHeader from '../components/ValeriaHeader'
@@ -30,7 +29,6 @@ import {
 import { leaveOwnedOrJoinedGame } from '../lib/manage'
 import { buildSessionCardMeta } from '../lib/p3-insights'
 import {
-  clearActiveSessionState,
   setActiveJoinCode,
   setActiveSessionId,
 } from '../lib/sessions'
@@ -88,7 +86,6 @@ export default function CreateSessionScreen() {
   const [selectedGameMode, setSelectedGameMode] = useState<'multiplayer' | 'solo'>('multiplayer')
   const [pendingExpectedPlayers, setPendingExpectedPlayers] =
     useState<ExpectedPlayerOption | null>(null)
-  const [loggingOut, setLoggingOut] = useState(false)
   const [qrJoinCode, setQrJoinCode] = useState<string | null>(null)
   const didFocusRefreshRef = useRef(false)
 
@@ -118,21 +115,6 @@ export default function CreateSessionScreen() {
       void loadSessions()
     }, [loadSessions])
   )
-
-  async function handleLogout() {
-    try {
-      setLoggingOut(true)
-      await logoutAndClearActiveSessionState({
-        signOut: () => supabase.auth.signOut(),
-        clearActiveSessionState,
-      })
-      router.replace('/')
-    } catch (err: any) {
-      Alert.alert('Logout failed', err?.message ?? 'Unknown error')
-    } finally {
-      setLoggingOut(false)
-    }
-  }
 
   async function handleRefresh() {
     try {
@@ -341,28 +323,11 @@ export default function CreateSessionScreen() {
           }
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.headerRow}>
-            <View style={styles.headerRowCopy}>
-              <ValeriaHeader
-                compact
-                title="Game Hub"
-                subtitle="Create, join, resume, or leave an active table"
-              />
-            </View>
-            <Pressable
-              style={({ pressed }) => [
-                styles.logoutButton,
-                pressed && styles.pressed,
-                loggingOut && styles.disabled,
-              ]}
-              onPress={handleLogout}
-              disabled={loggingOut}
-            >
-              <Text style={styles.logoutButtonText}>
-                {loggingOut ? 'Logging Out...' : 'Logout'}
-              </Text>
-            </Pressable>
-          </View>
+          <ValeriaHeader
+            compact
+            title="Game Hub"
+            subtitle="Create, join, resume, or leave an active table"
+          />
 
           <View style={styles.quickActionGrid}>
             <Pressable
@@ -1029,36 +994,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '900',
     textAlign: 'center',
-  },
-
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-
-  headerRowCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-
-  logoutButton: {
-    backgroundColor: pageSurface.panelRaised,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-
-  logoutButtonText: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '900',
   },
 
   quickActionGrid: {
