@@ -1,10 +1,25 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { MaterialCommunityIcons } from '@expo/vector-icons'
 
 import { theme } from '../constants/theme'
 import {
   manageAccountModalPalette,
+  type ManageAccountMenuActionId,
   type ManageAccountModalAction,
 } from '../lib/manage-account-menu'
+
+type IconName = keyof typeof MaterialCommunityIcons.glyphMap
+
+const ACTION_ICONS: Partial<Record<ManageAccountMenuActionId, IconName>> = {
+  newSession: 'castle',
+  manageData: 'history',
+  dukeStatistics: 'crown-outline',
+  playerStatistics: 'account-group-outline',
+  globalTrends: 'chart-line',
+  soloStatistics: 'sword-cross',
+  deleteSession: 'delete-outline',
+  logout: 'logout',
+}
 
 type Props = {
   visible: boolean
@@ -14,10 +29,8 @@ type Props = {
   onRequestClose: () => void
 }
 
-// Custom navigation modal — replaces the generic ActionDialogModal layout so
-// it can render an X close button in the top-right and apply the destructive
-// (red outline) treatment to the Logout action without affecting the rest of
-// the alert system.
+// Navigation menu: a dark list of destinations, each with an icon and a
+// chevron, with destructive actions (Logout, Delete) set apart at the bottom.
 export default function ManageAccountModal({
   visible,
   title,
@@ -28,6 +41,46 @@ export default function ManageAccountModal({
   const handleAction = (action: ManageAccountModalAction) => {
     onRequestClose()
     action.onPress?.()
+  }
+
+  const navActions = actions.filter((action) => action.style !== 'destructive')
+  const destructiveActions = actions.filter((action) => action.style === 'destructive')
+
+  function renderRow(action: ManageAccountModalAction, withDivider: boolean) {
+    const isDestructive = action.style === 'destructive'
+    const iconColor = isDestructive ? theme.colors.error : theme.colors.silver
+
+    return (
+      <Pressable
+        key={action.id}
+        style={({ pressed }) => [
+          styles.row,
+          withDivider && styles.rowDivider,
+          pressed && !action.disabled && styles.rowPressed,
+          action.disabled && styles.disabled,
+        ]}
+        onPress={() => handleAction(action)}
+        disabled={action.disabled}
+        accessibilityRole="button"
+      >
+        <MaterialCommunityIcons
+          name={ACTION_ICONS[action.id] ?? 'chevron-right'}
+          size={22}
+          color={iconColor}
+          style={styles.rowIcon}
+        />
+        <Text style={[styles.rowText, isDestructive && styles.destructiveText]}>
+          {action.text}
+        </Text>
+        {!isDestructive ? (
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={22}
+            color={theme.colors.textMuted}
+          />
+        ) : null}
+      </Pressable>
+    )
   }
 
   return (
@@ -55,33 +108,15 @@ export default function ManageAccountModal({
             <Text style={styles.title}>{title}</Text>
             {message ? <Text style={styles.message}>{message}</Text> : null}
 
-            <View style={styles.actions}>
-              {actions.map((action) => {
-                const isDestructive = action.style === 'destructive'
-                return (
-                  <Pressable
-                    key={action.id}
-                    style={({ pressed }) => [
-                      styles.actionButton,
-                      isDestructive && styles.destructiveButton,
-                      pressed && !action.disabled && styles.pressed,
-                      action.disabled && styles.disabled,
-                    ]}
-                    onPress={() => handleAction(action)}
-                    disabled={action.disabled}
-                  >
-                    <Text
-                      style={[
-                        styles.actionText,
-                        isDestructive && styles.destructiveText,
-                      ]}
-                    >
-                      {action.text}
-                    </Text>
-                  </Pressable>
-                )
-              })}
+            <View style={styles.list}>
+              {navActions.map((action, index) => renderRow(action, index > 0))}
             </View>
+
+            {destructiveActions.length ? (
+              <View style={styles.destructiveGroup}>
+                {destructiveActions.map((action) => renderRow(action, false))}
+              </View>
+            ) : null}
           </View>
         </View>
       </View>
@@ -131,7 +166,7 @@ const styles = StyleSheet.create({
   },
 
   closeIcon: {
-    color: '#FFFFFF',
+    color: theme.colors.silver,
     fontSize: 22,
     lineHeight: 24,
     fontWeight: '900',
@@ -146,47 +181,59 @@ const styles = StyleSheet.create({
   },
 
   message: {
-    color: '#FFFFFF',
+    color: theme.colors.textSecondary,
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '700',
-    opacity: 0.92,
     marginBottom: 16,
     paddingRight: 36,
   },
 
-  actions: {
-    gap: 10,
-  },
-
-  actionButton: {
-    minHeight: 52,
+  list: {
     backgroundColor: manageAccountModalPalette.surfaceRaised,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: manageAccountModalPalette.border,
+    overflow: 'hidden',
+  },
+
+  destructiveGroup: {
+    marginTop: 12,
+    backgroundColor: manageAccountModalPalette.surfaceRaised,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 126, 138, 0.35)',
+    overflow: 'hidden',
+  },
+
+  row: {
+    minHeight: 52,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 12,
   },
 
-  destructiveButton: {
-    // Subtle red outline keeps Logout visually distinct without making it
-    // shout — the fill stays the same dark purple as the other actions.
-    borderColor: 'rgba(255, 110, 120, 0.65)',
-    backgroundColor: 'rgba(70, 36, 110, 0.95)',
+  rowDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: manageAccountModalPalette.border,
   },
 
-  actionText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '900',
-    textAlign: 'center',
+  rowPressed: {
+    backgroundColor: 'rgba(201, 205, 216, 0.08)',
+  },
+
+  rowIcon: {
+    marginRight: 12,
+  },
+
+  rowText: {
+    flex: 1,
+    color: manageAccountModalPalette.text,
+    fontSize: 16,
+    fontWeight: '700',
   },
 
   destructiveText: {
-    color: '#FFB8BF',
+    color: theme.colors.error,
   },
 
   pressed: {

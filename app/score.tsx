@@ -1803,9 +1803,6 @@ export default function ScoreScreen() {
                     <Text style={styles.selectedLiveTotalValue}>{totalScore}</Text>
                   </View>
                 </View>
-                <Text style={styles.selectedRuleHint}>
-                  Only relevant scoring rows are shown for this duke.
-                </Text>
               </View>
             </View>
 
@@ -2436,14 +2433,6 @@ const styles = StyleSheet.create({
 
   // Italic, muted caption — used to be primary-weight body text that was
   // competing with the duke name. Now it reads as a tiny aside.
-  selectedRuleHint: {
-    color: theme.colors.textMuted ?? theme.colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '600',
-    fontStyle: 'italic',
-    lineHeight: 15,
-    opacity: 0.85,
-  },
 
   changeDukeButton: {
     backgroundColor: theme.colors.surfaceRaised,

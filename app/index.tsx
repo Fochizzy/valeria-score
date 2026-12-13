@@ -24,17 +24,17 @@ const FEATURES: readonly {
   {
     icon: 'sync',
     title: 'Live Tables',
-    body: 'Everyone scores their own seat, synced in real time.',
+    body: 'Each player scores live.',
   },
   {
     icon: 'crown-outline',
     title: 'Duke Stats',
-    body: 'Win rates and trends for every duke you play.',
+    body: 'Win rates by duke.',
   },
   {
     icon: 'sword-cross',
     title: 'Solo Mode',
-    body: 'Track battles against the Dark Lord too.',
+    body: 'Battle the Dark Lord.',
   },
 ] as const
 
@@ -141,8 +141,12 @@ export default function IndexScreen() {
                 size={20}
                 color={theme.colors.primaryLight}
               />
-              <Text style={styles.featureTitle}>{feature.title}</Text>
-              <Text style={styles.featureBody}>{feature.body}</Text>
+              <Text style={styles.featureTitle} numberOfLines={1}>
+                {feature.title}
+              </Text>
+              <Text style={styles.featureBody} numberOfLines={2}>
+                {feature.body}
+              </Text>
             </View>
           ))}
         </View>
@@ -272,6 +276,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     padding: 12,
     gap: 4,
+    alignItems: 'center',
   },
   featureTitle: {
     color: theme.colors.text,
@@ -282,6 +287,7 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
     fontSize: 11,
     lineHeight: 15,
+    textAlign: 'center',
   },
   footerText: {
     color: theme.colors.textMuted,

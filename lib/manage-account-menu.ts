@@ -36,12 +36,14 @@ export const manageAccountAlertCopy = Object.freeze({
   message: 'Jump to another part of the app.',
 })
 
+// Matches the app's dark surfaces so the menu reads as part of the app,
+// with silver accents to match the nav icons.
 export const manageAccountModalPalette = Object.freeze({
-  backdrop: 'rgba(7, 10, 24, 0.76)',
-  surface: 'rgba(62, 39, 126, 0.98)',
-  surfaceRaised: 'rgba(75, 48, 146, 0.98)',
-  border: 'rgba(100, 168, 255, 0.42)',
-  text: '#64A8FF',
+  backdrop: 'rgba(7, 10, 24, 0.8)',
+  surface: 'rgba(25, 18, 43, 0.98)',
+  surfaceRaised: 'rgba(38, 27, 63, 0.96)',
+  border: 'rgba(201, 205, 216, 0.22)',
+  text: '#F8F7FF',
 })
 
 export const manageAccountHeaderProps = Object.freeze({

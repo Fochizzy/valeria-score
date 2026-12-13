@@ -156,6 +156,14 @@ function buildGuestInsights(guest: GuestProfile | null): CategoryInsight[] {
   ]
 }
 
+// Two even columns so every title fits on one line.
+const PROFILE_ANALYTICS_LINKS = [
+  { route: '/player-stats', title: 'Player Stats', description: 'Leaderboard and breakdown.' },
+  { route: '/duke-stats', title: 'Duke Stats', description: 'Win rates by duke.' },
+  { route: '/global-trends', title: 'Global Trends', description: 'Tier list and game shape.' },
+  { route: '/solo-stats', title: 'Solo Stats', description: 'Solo wins, losses and trends.' },
+] as const
+
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets()
   const params = useLocalSearchParams<{
@@ -674,92 +682,30 @@ export default function ProfileScreen() {
               ) : null}
 
               {!viewingGuestProfile ? (
-                <View style={styles.analyticsLinksRow}>
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.analyticsLinkCard,
-                      pressed && styles.analyticsLinkCardPressed,
-                    ]}
-                    onPress={() => router.push('/player-stats')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Open Player Statistics"
-                  >
-                    <Text style={styles.analyticsLinkKicker}>Deep Dive</Text>
-                    <Text style={styles.analyticsLinkTitle} numberOfLines={2}>
-                      Player Statistics
-                    </Text>
-                    <Text style={styles.analyticsLinkSub} numberOfLines={2}>
-                      Leaderboard & breakdown.
-                    </Text>
-                    <View style={styles.analyticsLinkCta}>
-                      <Text style={styles.analyticsLinkCtaText}>Open →</Text>
-                    </View>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.analyticsLinkCard,
-                      pressed && styles.analyticsLinkCardPressed,
-                    ]}
-                    onPress={() => router.push('/duke-stats')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Open Duke Statistics"
-                  >
-                    <Text style={styles.analyticsLinkKicker}>Roster</Text>
-                    <Text style={styles.analyticsLinkTitle} numberOfLines={2}>
-                      Duke Statistics
-                    </Text>
-                    <Text style={styles.analyticsLinkSub} numberOfLines={2}>
-                      Win rates by duke.
-                    </Text>
-                    <View style={styles.analyticsLinkCta}>
-                      <Text style={styles.analyticsLinkCtaText}>Open →</Text>
-                    </View>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.analyticsLinkCard,
-                      pressed && styles.analyticsLinkCardPressed,
-                    ]}
-                    onPress={() => router.push('/global-trends')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Open Global Trends"
-                  >
-                    <Text style={styles.analyticsLinkKicker}>Meta</Text>
-                    <Text style={styles.analyticsLinkTitle} numberOfLines={2}>
-                      Global Trends
-                    </Text>
-                    <Text style={styles.analyticsLinkSub} numberOfLines={2}>
-                      Tier list & shape.
-                    </Text>
-                    <View style={styles.analyticsLinkCta}>
-                      <Text style={styles.analyticsLinkCtaText}>Open →</Text>
-                    </View>
-                  </Pressable>
+                <View style={styles.analyticsLinksGrid}>
+                  {PROFILE_ANALYTICS_LINKS.map((link) => (
+                    <Pressable
+                      key={link.route}
+                      style={({ pressed }) => [
+                        styles.analyticsLinkCard,
+                        pressed && styles.analyticsLinkCardPressed,
+                      ]}
+                      onPress={() => router.push(link.route as never)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${link.title}`}
+                    >
+                      <Text style={styles.analyticsLinkTitle} numberOfLines={1}>
+                        {link.title}
+                      </Text>
+                      <Text style={styles.analyticsLinkSub} numberOfLines={2}>
+                        {link.description}
+                      </Text>
+                      <View style={styles.analyticsLinkCta}>
+                        <Text style={styles.analyticsLinkCtaText}>Open →</Text>
+                      </View>
+                    </Pressable>
+                  ))}
                 </View>
-              ) : null}
-
-              {!viewingGuestProfile ? (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.analyticsLinkCard,
-                    styles.analyticsSoloLinkCard,
-                    pressed && styles.analyticsLinkCardPressed,
-                  ]}
-                  onPress={() => router.push('/solo-stats' as never)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Open Solo Statistics"
-                >
-                  <Text style={styles.analyticsLinkKicker}>Campaign</Text>
-                  <Text style={styles.analyticsLinkTitle}>Solo Statistics</Text>
-                  <Text style={styles.analyticsLinkSub}>
-                    Isolated solo wins, losses, and duke scoring trends.
-                  </Text>
-                  <View style={styles.analyticsLinkCta}>
-                    <Text style={styles.analyticsLinkCtaText}>Open →</Text>
-                  </View>
-                </Pressable>
               ) : null}
 
               {!viewingGuestProfile ? (
@@ -1362,14 +1308,16 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
 
-  analyticsLinksRow: {
+  analyticsLinksGrid: {
     flexDirection: 'row',
-    gap: 10,
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 10,
     marginBottom: 12,
   },
 
   analyticsLinkCard: {
-    flex: 1,
+    width: '48.5%',
     backgroundColor: pageSurface.panelAlt,
     borderRadius: 18,
     borderWidth: 1.5,
@@ -1379,9 +1327,6 @@ const styles = StyleSheet.create({
     ...theme.shadow.glow,
   },
 
-  analyticsSoloLinkCard: {
-    marginBottom: 12,
-  },
 
   analyticsLinkCardPressed: {
     opacity: 0.92,
@@ -1389,25 +1334,17 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.borderAccent ?? theme.colors.accent,
   },
 
-  analyticsLinkKicker: {
-    color: theme.colors.textMuted,
-    fontSize: 10,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 4,
-  },
 
   analyticsLinkTitle: {
     color: theme.colors.text,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '900',
     marginBottom: 4,
   },
 
   analyticsLinkSub: {
     color: theme.colors.textSecondary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     lineHeight: 16,
     marginBottom: 10,

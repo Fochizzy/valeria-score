@@ -278,6 +278,7 @@ export default function BottomNav() {
                     style={[styles.icon, active && styles.iconActive]}
                     resizeMode="contain"
                   />
+                  {active ? <View style={styles.activeIndicator} /> : null}
                 </Pressable>
               )
             })}
@@ -359,11 +360,19 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
 
+  // A soft wash plus a silver underline: nothing extends past the tab, so
+  // the highlight can't be clipped by the bar's padding.
   tabActive: {
-    backgroundColor: theme.colors.primary,
-    borderWidth: 1,
-    borderColor: theme.colors.borderAccent ?? theme.colors.accent,
-    ...theme.shadow.glow,
+    backgroundColor: 'rgba(139, 92, 246, 0.16)',
+  },
+
+  activeIndicator: {
+    position: 'absolute',
+    bottom: 1,
+    width: 22,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: theme.colors.silverBright,
   },
 
   pressed: {
@@ -378,12 +387,11 @@ const styles = StyleSheet.create({
   icon: {
     width: ICON_SIZE,
     height: ICON_SIZE,
-    opacity: 0.86,
+    opacity: 0.62,
   },
 
   iconActive: {
     opacity: 1,
-    transform: [{ scale: 1.05 }],
   },
 
   brandingText: {
