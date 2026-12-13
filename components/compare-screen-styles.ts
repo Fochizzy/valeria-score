@@ -67,9 +67,8 @@ export const compareScreenStyles = StyleSheet.create({
   },
 
   heroTitle: {
-    color: theme.colors.text,
+    ...theme.typography.headline,
     fontSize: 20,
-    fontWeight: '900',
     marginBottom: 4,
   },
 
@@ -581,12 +580,14 @@ export const compareScreenStyles = StyleSheet.create({
     marginRight: 6,
   },
 
-  statusDotLocked: {
+  // Saved scores (open or locked) read as done; a score that must be
+  // re-saved after the table changed reads as a warning, not an error.
+  statusDotSaved: {
     backgroundColor: theme.colors.success,
   },
 
-  statusDotOpen: {
-    backgroundColor: theme.colors.error,
+  statusDotResave: {
+    backgroundColor: theme.colors.gold,
   },
 
   statusDotPending: {

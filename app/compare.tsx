@@ -5,7 +5,6 @@ import { useFocusEffect } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import CompareHeroCard from '../components/CompareHeroCard'
 import CompareScoresCard from '../components/CompareScoresCard'
-import CompareStatsRow from '../components/CompareStatsRow'
 import CompareStatusStack from '../components/CompareStatusStack'
 import FinishTiebreakModal from '../components/FinishTiebreakModal'
 import ManageAccountModal from '../components/ManageAccountModal'
@@ -65,6 +64,7 @@ import {
 import { supabase } from '../lib/supabase'
 import { Alert } from '../lib/themed-alert'
 import { buildVictoryRoute } from '../lib/victory-route'
+import { leaveGameToHub } from '../lib/leave-game'
 import { buildResultsShareMessage } from '../lib/victory-results'
 import { didAppBecomeActive } from '../lib/app-state-refresh'
 
@@ -214,7 +214,7 @@ export default function CompareScreen() {
             [
               {
                 text: 'OK',
-                onPress: () => router.replace('/create-session'),
+                onPress: leaveGameToHub,
               },
             ]
           )
@@ -247,22 +247,6 @@ export default function CompareScreen() {
 
   const handleCreateSession = useCallback(() => {
     router.replace('/create-session')
-  }, [])
-
-  const goToPlayerStats = useCallback(() => {
-    router.push('/player-stats')
-  }, [])
-
-  const goToDukeStats = useCallback(() => {
-    router.push('/duke-stats')
-  }, [])
-
-  const goToGlobalTrends = useCallback(() => {
-    router.push('/global-trends')
-  }, [])
-
-  const goToSoloStats = useCallback(() => {
-    router.push('/solo-stats' as never)
   }, [])
 
   const goToManageData = useCallback(() => {
@@ -446,7 +430,7 @@ export default function CompareScreen() {
           try {
             setDeleting(true)
             await deleteOwnedGame(effectiveSessionId)
-            router.replace('/create-session')
+            leaveGameToHub()
           } catch (err: any) {
             Alert.alert('Delete failed', err?.message ?? 'Unknown error')
           } finally {
@@ -797,7 +781,8 @@ export default function CompareScreen() {
           <SessionContextStrip items={contextItems} />
 
           <CompareStatusStack
-            leader={leader}
+            // With only one or two players the banner just repeats the top Standings row.
+            leader={scores.length >= 3 ? leader : null}
             loadNotice={loadNotice}
             loadError={loadError}
             hasScores={scores.length > 0}
@@ -838,13 +823,6 @@ export default function CompareScreen() {
             onAddGuest={addGuest}
             onFinishGame={handleFinishGame}
             onUpdateExpectedPlayerCount={updateExpectedPlayerCount}
-          />
-
-          <CompareStatsRow
-            onPressPlayerStats={goToPlayerStats}
-            onPressDukeStats={goToDukeStats}
-            onPressGlobalTrends={goToGlobalTrends}
-            onPressSoloStats={goToSoloStats}
           />
         </ScrollView>
 

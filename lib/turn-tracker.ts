@@ -89,3 +89,30 @@ export function parseTurnTrackerState(raw: string | null): TurnTrackerState | nu
     return null
   }
 }
+
+export function buildTurnTrackerManualSeatsKey(sessionId: string): string {
+  return `turn-tracker:${sessionId}:manual-seats`
+}
+
+/**
+ * Match the tracker to the table's expected player count, unless the
+ * person has already set the seat count by hand.
+ */
+export function syncSeatCountToTable(
+  state: TurnTrackerState,
+  expectedPlayerCount: number | null | undefined,
+  manuallySet: boolean
+): TurnTrackerState {
+  if (manuallySet || expectedPlayerCount == null || !Number.isFinite(expectedPlayerCount)) {
+    return state
+  }
+
+  const seatCount = clampSeatCount(expectedPlayerCount)
+  if (seatCount === state.seatCount) return state
+
+  return {
+    ...state,
+    seatCount,
+    firstSeat: Math.min(state.firstSeat, seatCount),
+  }
+}

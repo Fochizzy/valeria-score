@@ -8,12 +8,11 @@ import {
 } from 'react-native'
 import * as Linking from 'expo-linking'
 import { router } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { theme } from '../constants/theme'
 import { Alert } from '../lib/themed-alert'
 import { extractSessionTokensFromUrl } from '../lib/auth-link-session'
 import {
-  CLAIM_GUEST_PUBLIC_PLAYER_ID_KEY,
+  buildClearedClaimMetadata,
   executePendingGuestClaim,
 } from '../lib/claim-guest-flow'
 import { ensureProfileRow, getMyProfile } from '../lib/profile'
@@ -52,14 +51,13 @@ export default function AuthCallbackScreen() {
           callClaimRpc: async (input) => {
             const { data, error: rpcError } = await supabase.rpc('claim_guest_profile', {
               p_public_player_id: input.publicPlayerId,
+              p_claim_code: input.claimCode,
             })
             return { data, error: rpcError }
           },
           clearPendingMetadata: async () => {
             await supabase.auth.updateUser({
-              data: {
-                [CLAIM_GUEST_PUBLIC_PLAYER_ID_KEY]: null,
-              },
+              data: buildClearedClaimMetadata(),
             })
           },
         })
@@ -96,7 +94,7 @@ export default function AuthCallbackScreen() {
   }, [linkingUrl])
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={styles.screen}>
       <View style={styles.card}>
         {errorMessage ? (
           <>
@@ -119,7 +117,7 @@ export default function AuthCallbackScreen() {
           </>
         )}
       </View>
-    </SafeAreaView>
+    </View>
   )
 }
 
@@ -141,9 +139,8 @@ const styles = StyleSheet.create({
     ...theme.shadow.glow,
   },
   title: {
-    color: theme.colors.text,
+    ...theme.typography.headline,
     fontSize: 24,
-    fontWeight: '900',
     textAlign: 'center',
   },
   body: {

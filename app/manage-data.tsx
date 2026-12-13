@@ -16,11 +16,14 @@ import {
   Text,
   View,
 } from 'react-native'
+import ScreenBackLink from '../components/ScreenBackLink'
 import ActionDialogModal, {
   type ActionDialogModalAction,
 } from '../components/ActionDialogModal'
 import { theme } from '../constants/theme'
+import { buildGuestClaimCodeCopy } from '../lib/guest-claim-code'
 import { getGuestProfileLabels } from '../lib/guest-profile-identity'
+import { issueGuestClaimCode } from '../lib/guestProfiles'
 import {
   buildHistoryExportCsv,
   buildHistoryExportFileName,
@@ -49,11 +52,8 @@ import {
   setActiveJoinCode,
   setActiveSessionId,
 } from '../lib/sessions'
-import {
-  getSoloVictoryConditionCopy,
-  normalizeSoloDraft,
-  SOLO_DRAFT_STORAGE_KEY,
-} from '../lib/solo-mode'
+import { removeSoloDraftsForDeletedGame } from '../lib/solo-drafts'
+import { getSoloVictoryConditionCopy } from '../lib/solo-mode'
 import {
   deleteSoloGameResult,
   loadSoloResults,
@@ -351,6 +351,22 @@ export default function ManageDataScreen() {
     [load]
   )
 
+  const handleCreateGuestClaimCode = useCallback(
+    async (guestId: string, guestLabel: string) => {
+      try {
+        setWorking(true)
+        const claimCode = await issueGuestClaimCode(guestId)
+        const copy = buildGuestClaimCodeCopy({ ...claimCode, guestLabel })
+        Alert.alert(copy.title, copy.body)
+      } catch (err: any) {
+        Alert.alert('Claim code failed', err?.message ?? 'Unknown error')
+      } finally {
+        setWorking(false)
+      }
+    },
+    []
+  )
+
   const handleDeleteOwnedSession = useCallback(
     async (session: SessionRow) => {
       const label = session.join_code ? `game ${session.join_code}` : 'this game'
@@ -502,16 +518,13 @@ export default function ManageDataScreen() {
             onPress: async () => {
               try {
                 setWorking(true)
-                await deleteSoloGameResult(soloGame.id)
+                const { data: { session } } = await supabase.auth.getSession()
+                if (!session) throw new Error('Sign in to delete a solo game.')
+                const ownerUserId = session.user.id
+                await deleteSoloGameResult(soloGame.id, ownerUserId)
 
                 try {
-                  const storedDraft = await AsyncStorage.getItem(SOLO_DRAFT_STORAGE_KEY)
-                  if (storedDraft) {
-                    const parsedDraft = normalizeSoloDraft(JSON.parse(storedDraft))
-                    if (parsedDraft.savedGameId === soloGame.id) {
-                      await AsyncStorage.removeItem(SOLO_DRAFT_STORAGE_KEY)
-                    }
-                  }
+                  await removeSoloDraftsForDeletedGame(AsyncStorage, ownerUserId, soloGame.id)
                 } catch {}
 
                 await load()
@@ -719,6 +732,9 @@ export default function ManageDataScreen() {
             }
             showsVerticalScrollIndicator={false}
           >
+            {/* No bottom nav on this screen, so give it an on-screen exit. */}
+            <ScreenBackLink />
+
             <View style={styles.heroSection}>
               <View style={styles.logoCrop}>
                 <Image source={logo} style={styles.logo} resizeMode="contain" />
@@ -765,7 +781,7 @@ export default function ManageDataScreen() {
                   <View style={styles.sectionHeaderCopy}>
                     <Text style={styles.sectionTitle}>Guest Profiles</Text>
                     <Text style={styles.sectionSubtitle}>
-                      Guest profiles you created. Shared viewers can open them on Profile, but only you can delete them here.
+                      Guest profiles you created. Shared viewers can open them on Profile, but only you can delete them here, or make the claim code a guest needs to move their games to a new account.
                     </Text>
                   </View>
                 </View>
@@ -791,18 +807,34 @@ export default function ManageDataScreen() {
                           ) : null}
                         </View>
 
-                        <Pressable
-                          style={({ pressed }) => [
-                            styles.utilityButton,
-                            styles.utilityButtonDanger,
-                            pressed && styles.buttonPressed,
-                            working && styles.buttonDisabled,
-                          ]}
-                          onPress={() => handleDeleteGuestProfile(guest.id, labels.title)}
-                          disabled={working}
-                        >
-                          <Text style={styles.utilityButtonText}>Delete</Text>
-                        </Pressable>
+                        <View style={styles.entryActions}>
+                          <Pressable
+                            style={({ pressed }) => [
+                              styles.utilityHint,
+                              pressed && styles.buttonPressed,
+                              working && styles.buttonDisabled,
+                            ]}
+                            onPress={() => handleCreateGuestClaimCode(guest.id, labels.title)}
+                            disabled={working}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Make a claim code for ${labels.title}`}
+                          >
+                            <Text style={styles.utilityHintText}>Claim Code</Text>
+                          </Pressable>
+
+                          <Pressable
+                            style={({ pressed }) => [
+                              styles.utilityButton,
+                              styles.utilityButtonDanger,
+                              pressed && styles.buttonPressed,
+                              working && styles.buttonDisabled,
+                            ]}
+                            onPress={() => handleDeleteGuestProfile(guest.id, labels.title)}
+                            disabled={working}
+                          >
+                            <Text style={styles.utilityButtonText}>Delete</Text>
+                          </Pressable>
+                        </View>
                       </View>
                     )
                   })
@@ -1294,6 +1326,10 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '700',
     marginTop: 4,
+  },
+
+  entryActions: {
+    gap: 8,
   },
 
   utilityButton: {

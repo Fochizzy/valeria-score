@@ -27,6 +27,11 @@ type Props = {
   onChange: (value: number) => void
   icon: ImageSourcePropType
   disabled?: boolean
+  /**
+   * Hide this row's rule and show its name instead. Used for the resource
+   * rows, whose shared formula is shown once in the section header.
+   */
+  hideRule?: boolean
 }
 
 const HOLD_START_DELAY = 350
@@ -94,6 +99,7 @@ export function ScoreRow({
   onChange,
   icon,
   disabled = false,
+  hideRule = false,
 }: Props) {
   const startTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const repeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -101,12 +107,13 @@ export function ScoreRow({
   const inputRef = useRef<TextInput | null>(null)
 
   const accent = getAccent(label)
-  const layout = getScoreRowLayout(label)
+  const baseLayout = getScoreRowLayout(label)
+  const layout = hideRule
+    ? { ...baseLayout, hideLabel: false, plainRuleText: false, resourceFormula: false }
+    : baseLayout
   const displayedRuleText = layout.plainRuleText
     ? ruleText.replace(/\s+/g, '')
     : ruleText
-  const modifierText = ruleText.replace(/\D+/g, '') || ruleText.trim()
-
   const [editText, setEditText] = useState<string>(String(value))
   const [editing, setEditing] = useState<boolean>(false)
 
@@ -213,47 +220,7 @@ export function ScoreRow({
   }
 
   function renderResourceFormula() {
-    return (
-      <View
-        style={[
-          styles.formulaWrap,
-          {
-            borderColor: accent.ring,
-            backgroundColor: accent.tintBg,
-          },
-        ]}
-      >
-        <View style={styles.formulaLeadingIconSlot}>
-          <Image
-            source={scoreIcons.gold}
-            style={styles.formulaIcon}
-            resizeMode="contain"
-          />
-        </View>
-
-        <Text style={styles.formulaSymbol}>+</Text>
-
-        <Image
-          source={scoreIcons.fight}
-          style={styles.formulaIcon}
-          resizeMode="contain"
-        />
-
-        <Text style={styles.formulaSymbol}>+</Text>
-
-        <Image
-          source={scoreIcons.magic}
-          style={styles.formulaIcon}
-          resizeMode="contain"
-        />
-
-        <Text style={styles.formulaDivider}>{RESOURCE_FORMULA_DIVIDER}</Text>
-
-        <Text style={[styles.formulaModifier, { color: accent.ring }]}>
-          {modifierText}
-        </Text>
-      </View>
-    )
+    return <ResourceFormulaChip ruleText={ruleText} tone={getScoreRowAccentTone(label)} />
   }
 
   function renderStackedMultiplier() {
@@ -276,7 +243,8 @@ export function ScoreRow({
     )
   }
 
-  const showStackedMultiplier = !layout.resourceFormula && !layout.plainRuleText
+  const showStackedMultiplier =
+    !hideRule && !layout.resourceFormula && !layout.plainRuleText
 
   return (
     <View style={[styles.row, disabled && styles.rowDisabled]}>
@@ -373,6 +341,50 @@ export function ScoreRow({
   )
 }
 
+/**
+ * The resources rule, e.g. "(gold + fight + mana) ÷ 4". It is the same rule
+ * for all three resource rows, so the Score screen shows it once.
+ */
+export function ResourceFormulaChip({
+  ruleText,
+  tone = 'default',
+}: {
+  ruleText: string
+  tone?: ScoreRowAccentTone
+}) {
+  const accent = getAccentForTone(tone)
+  const modifierText = ruleText.replace(/\D+/g, '') || ruleText.trim()
+
+  return (
+    <View
+      style={[
+        styles.formulaWrap,
+        {
+          borderColor: accent.ring,
+          backgroundColor: accent.tintBg,
+        },
+      ]}
+      accessibilityLabel={`Gold plus fight plus mana, divided by ${modifierText}`}
+    >
+      <View style={styles.formulaLeadingIconSlot}>
+        <Image source={scoreIcons.gold} style={styles.formulaIcon} resizeMode="contain" />
+      </View>
+
+      <Text style={styles.formulaSymbol}>+</Text>
+
+      <Image source={scoreIcons.fight} style={styles.formulaIcon} resizeMode="contain" />
+
+      <Text style={styles.formulaSymbol}>+</Text>
+
+      <Image source={scoreIcons.magic} style={styles.formulaIcon} resizeMode="contain" />
+
+      <Text style={styles.formulaDivider}>{RESOURCE_FORMULA_DIVIDER}</Text>
+
+      <Text style={[styles.formulaModifier, { color: accent.ring }]}>{modifierText}</Text>
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -383,8 +395,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 86,
+    paddingVertical: 8,
+    minHeight: 64,
   },
 
   rowDisabled: {
@@ -400,16 +412,16 @@ const styles = StyleSheet.create({
   },
 
   iconWrap: {
-    width: 60,
-    height: 60,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
   },
 
   icon: {
-    width: 48,
-    height: 48,
+    width: 38,
+    height: 38,
   },
 
   meta: {

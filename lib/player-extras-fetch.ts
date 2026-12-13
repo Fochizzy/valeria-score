@@ -1,7 +1,8 @@
 import { aggregateHeadToHead, type HeadToHeadParticipantRow, type HeadToHeadRecord } from './head-to-head.ts'
 import { computeFinishDistribution, type FinishDistribution } from './finish-distribution.ts'
 import { matchesPlayerCountFilter, type PlayerCountFilter } from './player-count-filter.ts'
-import { parsePlayerKey } from './player-key.ts'
+import { parsePlayerKey, playerKeyForRow } from './player-key.ts'
+import { resolvePlacement, tableSize } from './session-outcome.ts'
 import { supabase } from './supabase.ts'
 
 type RawScoreRow = {
@@ -13,6 +14,9 @@ type RawScoreRow = {
   guest_profile_id: string | null
   player_name: string | null
   updated_at: string | null
+  placement: number | null
+  is_winner: boolean | null
+  included_in_stats: boolean | null
 }
 
 type ProfileRow = {
@@ -48,19 +52,6 @@ function normalizePublicPlayerId(value: string | null | undefined): string | nul
   return upper || null
 }
 
-function buildPlayerKey(
-  ownerUserId: string | null,
-  guestProfileId: string | null
-): string | null {
-  if (guestProfileId) return `guest:${guestProfileId}`
-  if (ownerUserId) return `user:${ownerUserId}`
-  return null
-}
-
-function isViewerRow(row: RawScoreRow, playerKey: string): boolean {
-  return buildPlayerKey(row.owner_user_id, row.guest_profile_id) === playerKey
-}
-
 export async function loadPlayerExtras(
   playerKey: string | null | undefined,
   filter: PlayerCountFilter = 'all'
@@ -78,9 +69,10 @@ export async function loadPlayerExtras(
   let myQuery = supabase
     .from('session_scores')
     .select(
-      'id, session_id, duke_slug, score_total, owner_user_id, guest_profile_id, player_name, updated_at'
+      'id, session_id, duke_slug, score_total, owner_user_id, guest_profile_id, player_name, updated_at, placement, is_winner, included_in_stats'
     )
     .eq('game_locked', true)
+    .eq('included_in_stats', true)
     .not('duke_slug', 'is', null)
     .neq('duke_slug', 'no-duke-selected')
 
@@ -102,7 +94,7 @@ export async function loadPlayerExtras(
   const { data: peerRowsRaw, error: peerErr } = await supabase
     .from('session_scores')
     .select(
-      'id, session_id, duke_slug, score_total, owner_user_id, guest_profile_id, player_name, updated_at'
+      'id, session_id, duke_slug, score_total, owner_user_id, guest_profile_id, player_name, updated_at, placement, is_winner, included_in_stats'
     )
     .in('session_id', sessionIds)
     .eq('game_locked', true)
@@ -142,7 +134,7 @@ export async function loadPlayerExtras(
     guestById.set(row.id, row)
   }
 
-  // Step 4: group peer rows by session, compute rank for viewer, filter by player_count
+  // Step 4: group peer rows by session, read the viewer's placement, filter by player_count
   const peersBySession = new Map<string, RawScoreRow[]>()
   for (const peer of peerRows) {
     let bucket = peersBySession.get(peer.session_id)
@@ -158,18 +150,13 @@ export async function loadPlayerExtras(
   for (const myRow of myRows) {
     const sessionRows = peersBySession.get(myRow.session_id) ?? []
     if (sessionRows.length === 0) continue
-    const sorted = [...sessionRows].sort((a, b) => {
-      const sa = Number(a.score_total ?? 0)
-      const sb = Number(b.score_total ?? 0)
-      if (sb !== sa) return sb - sa
-      const ua = a.updated_at ? Date.parse(a.updated_at) : 0
-      const ub = b.updated_at ? Date.parse(b.updated_at) : 0
-      return ua - ub
-    })
-    const idx = sorted.findIndex((row) => row.id === myRow.id)
-    if (idx === -1) continue
-    const finishRank = idx + 1
-    const playerCount = sortedDistinctPlayerCount(sortedDistinctParticipants(sessionRows))
+    // The placement the finish stored, tiebreak included. Games finished
+    // before placements were stored are ranked by score instead.
+    const finishRank = resolvePlacement(myRow, sessionRows)
+    if (finishRank === null) continue
+    // Players at the table, counted like the server rollups: every seat,
+    // including ones whose player has since left the game.
+    const playerCount = tableSize(sessionRows)
     if (!matchesPlayerCountFilter(playerCount, filter)) continue
     playerGames.push({
       sessionId: myRow.session_id,
@@ -183,7 +170,7 @@ export async function loadPlayerExtras(
   const h2hParticipants: HeadToHeadParticipantRow[] = []
   for (const peer of peerRows) {
     if (!includedSessions.has(peer.session_id)) continue
-    const peerKey = buildPlayerKey(peer.owner_user_id, peer.guest_profile_id)
+    const peerKey = playerKeyForRow(peer)
     if (!peerKey) continue
 
     let playerName = ''
@@ -216,29 +203,9 @@ export async function loadPlayerExtras(
     })
   }
 
-  // Suppress unused-variable warnings on isViewerRow (kept for future use).
-  void isViewerRow
-
   return {
     finishDistribution: computeFinishDistribution(playerGames.map((g) => g.finishRank)),
     headToHead: aggregateHeadToHead(h2hParticipants, playerKey ?? ''),
     totalGames: playerGames.length,
   }
-}
-
-// Distinct participants based on player_key (so duplicate rows for one player don't double-count player_count).
-function sortedDistinctParticipants(rows: RawScoreRow[]): RawScoreRow[] {
-  const seen = new Set<string>()
-  const out: RawScoreRow[] = []
-  for (const row of rows) {
-    const key = buildPlayerKey(row.owner_user_id, row.guest_profile_id)
-    if (!key || seen.has(key)) continue
-    seen.add(key)
-    out.push(row)
-  }
-  return out
-}
-
-function sortedDistinctPlayerCount(rows: RawScoreRow[]): number {
-  return rows.length
 }

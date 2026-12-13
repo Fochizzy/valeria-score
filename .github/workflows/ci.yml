@@ -10,6 +10,19 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: local-test
+          POSTGRES_DB: valeria_score_race
+        ports:
+          - 15432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d valeria_score_race"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Checkout repo
@@ -26,6 +39,8 @@ jobs:
 
       - name: Unit tests
         run: npm test
+        env:
+          SCORE_RACE_DATABASE_URL: postgresql://postgres:local-test@127.0.0.1:15432/valeria_score_race
 
       - name: TypeScript
         run: npx tsc --noEmit

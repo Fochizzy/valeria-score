@@ -26,6 +26,8 @@ type RawProfileGuestRow = {
   totalGames?: NumericValue
   inProgressCount?: NumericValue
   lastDraftUpdatedAt?: string | null
+  // Not returned by get_profile_dashboard yet; read once the RPC adds it.
+  avgScore?: NumericValue
 } | null
 
 export type RawProfileDashboard = {
@@ -62,6 +64,9 @@ export type ProfileDashboard = {
       totalGames: number
       inProgressCount: number
       lastDraftUpdatedAt: string | null
+      // null when the server did not report an average (shown as "—"),
+      // never a stand-in 0.
+      avgScore: number | null
     }
   }[]
 }
@@ -136,6 +141,10 @@ export function resolveProfileDashboard(
           totalGames: toNumber(row.totalGames),
           inProgressCount: toNumber(row.inProgressCount),
           lastDraftUpdatedAt: row.lastDraftUpdatedAt ?? null,
+          avgScore:
+            row.avgScore === null || row.avgScore === undefined
+              ? null
+              : toNumber(row.avgScore),
         },
       })),
   }

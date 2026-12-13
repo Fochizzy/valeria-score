@@ -114,9 +114,9 @@ const styles = StyleSheet.create({
   },
 
   title: {
+    ...theme.typography.headline,
     color: manageAccountModalPalette.text,
     fontSize: 23,
-    fontWeight: '900',
     marginBottom: 8,
   },
 

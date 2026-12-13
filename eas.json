@@ -42,6 +42,12 @@
         "releaseStatus": "completed"
       }
     },
+    "closed": {
+      "android": {
+        "track": "Test 2.0",
+        "releaseStatus": "completed"
+      }
+    },
     "internal": {
       "android": {
         "track": "internal",

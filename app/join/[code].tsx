@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { theme } from '../../constants/theme'
 import { isCompleteJoinCode, normalizeJoinCode } from '../../lib/join-links'
@@ -70,12 +69,12 @@ export default function JoinByLinkScreen() {
   }, [params.code])
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={styles.screen}>
       <View style={styles.card}>
         <ActivityIndicator color={theme.colors.accent} size="large" />
         <Text style={styles.text}>Joining the table...</Text>
       </View>
-    </SafeAreaView>
+    </View>
   )
 }
 

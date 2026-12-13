@@ -3,10 +3,15 @@
     "name": "Valeria Score",
     "slug": "valeria-score",
     "scheme": "valeriascore",
-    "version": "1.1.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0F1E",
+    "androidNavigationBar": {
+      "enforceContrast": false,
+      "barStyle": "light-content",
+      "backgroundColor": "#0A0F1E"
+    },
     "icon": "./assets/icon.png",
     "runtimeVersion": "1.0.0",
     "updates": {
@@ -21,6 +26,7 @@
       "expo-router",
       "expo-font",
       "expo-secure-store",
+      "expo-navigation-bar",
       [
         "expo-build-properties",
         {

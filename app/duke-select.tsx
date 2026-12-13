@@ -11,6 +11,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import DukePicker from '../components/DukePicker'
+import ScreenBackLink from '../components/ScreenBackLink'
 import { cards } from '../data/cards'
 import { cardImages } from '../data/cardImages'
 import { theme } from '../constants/theme'
@@ -20,14 +21,6 @@ import { parseSoloSideRole } from '../lib/solo-mode'
 
 const logo = require('../assets/Valeria_Only.png')
 
-const portraitDukeSlugs = new Set([
-  'cornelius_the_dreamer',
-  'mulholland_the_brave',
-  'sir_gustavo_the_wrathborn',
-  'sir_roberts_of_stoneblood',
-  'tsoukalos_the_conspirator',
-])
-
 export default function DukeSelectScreen() {
   const insets = useSafeAreaInsets()
   const params = useLocalSearchParams<{
@@ -35,11 +28,13 @@ export default function DukeSelectScreen() {
     joinCode?: string
     returnTo?: string
     soloRole?: string
+    soloGameId?: string
     returnToken?: string
   }>()
   const currentJoinCode = typeof params.joinCode === 'string' ? params.joinCode : ''
   const returnTo = typeof params.returnTo === 'string' ? params.returnTo : ''
   const soloRole = parseSoloSideRole(params.soloRole)
+  const soloGameId = typeof params.soloGameId === 'string' ? params.soloGameId : undefined
   const returnToken = typeof params.returnToken === 'string' ? params.returnToken : ''
 
   const [query, setQuery] = useState('')
@@ -57,11 +52,15 @@ export default function DukeSelectScreen() {
     if (!selectedSlug) return null
     return dukeCards.find((card) => card.slug === selectedSlug) ?? null
   }, [dukeCards, selectedSlug])
-  const selectedPreviewIsPortrait = selectedCard ? portraitDukeSlugs.has(selectedCard.slug) : false
+  // Duke art is square: show the largest square that fits the space left on
+  // screen so the whole card, scoring text included, is always visible.
+  const [previewFrame, setPreviewFrame] = useState({ width: 0, height: 0 })
+  const previewSide = Math.floor(Math.min(previewFrame.width, previewFrame.height))
   const isSoloSelection = returnTo === '/solo-score' || Boolean(soloRole)
   const showJoinCode = Boolean(currentJoinCode) && !isSoloSelection
-  const heroTitleText =
-    soloRole === 'dark_lord'
+  const heroTitleText = selectedCard
+    ? 'Confirm Your Duke'
+    : soloRole === 'dark_lord'
       ? 'Pick the Dark Lord Duke'
       : soloRole === 'player'
         ? 'Pick Your Solo Duke'
@@ -74,11 +73,12 @@ export default function DukeSelectScreen() {
     if (!selectedCard) return
 
     if (returnTo === '/solo-score' && soloRole) {
-      router.replace({
-        pathname: '/solo-score' as never,
+      router.dismissTo({
+        pathname: '/solo-score',
         params: {
           selectedSlug: selectedCard.slug,
           soloRole,
+          soloGameId,
           returnToken: returnToken || String(Date.now()),
         },
       })
@@ -133,8 +133,8 @@ export default function DukeSelectScreen() {
             styles.content,
             styles.selectedContent,
             {
-              paddingTop: insets.top + 6,
-              paddingBottom: insets.bottom + 8,
+              paddingTop: 6,
+              paddingBottom: 8,
             },
           ]}
         >
@@ -142,17 +142,21 @@ export default function DukeSelectScreen() {
 
           <View style={styles.selectedCard}>
             <View
-              style={[
-                styles.selectedImageWrap,
-                selectedPreviewIsPortrait && styles.selectedImageWrapPortrait,
-              ]}
+              style={styles.selectedImageWrap}
+              onLayout={(event) => {
+                const { width, height } = event.nativeEvent.layout
+                setPreviewFrame({ width, height })
+              }}
             >
               {cardImages[selectedCard.slug] ? (
-                <Image
-                  source={cardImages[selectedCard.slug]}
-                  style={styles.selectedImage}
-                  resizeMode={selectedPreviewIsPortrait ? 'contain' : 'cover'}
-                />
+                previewSide > 0 ? (
+                  <Image
+                    source={cardImages[selectedCard.slug]}
+                    style={[styles.selectedImage, { width: previewSide, height: previewSide }]}
+                    resizeMode="cover"
+                    accessibilityLabel={selectedCard.name}
+                  />
+                ) : null
               ) : (
                 <View style={styles.noImageState}>
                   <Text style={styles.noImageTitle}>Image Not Found</Text>
@@ -192,16 +196,27 @@ export default function DukeSelectScreen() {
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
+    <View style={[styles.screen, { paddingTop: 12 }]}>
+      {/* No bottom nav here, and a new game opens this screen with replace,
+          so without this link the web build has no way back to the hub. */}
+      <View style={styles.backRow}>
+        <ScreenBackLink
+          fallbackHref={isSoloSelection ? { pathname: '/solo-score', params: { soloGameId } } : '/create-session'}
+        />
+      </View>
+
       {heroCard}
 
-      <View style={styles.searchCard}>
+      <View style={styles.searchWrap}>
         <TextInput
           style={styles.search}
           value={query}
           onChangeText={setQuery}
           placeholder="Search dukes"
           placeholderTextColor={theme.colors.textMuted}
+          autoCorrect={false}
+          returnKeyType="search"
+          accessibilityLabel="Search dukes"
         />
       </View>
 
@@ -216,7 +231,12 @@ export default function DukeSelectScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.sectionCard}>
+        {filteredDukes.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>No dukes match that search</Text>
+            <Text style={styles.emptyText}>Try a different name or clear the search.</Text>
+          </View>
+        ) : (
           <DukePicker
             dukes={filteredDukes.map((duke) => ({
               slug: duke.slug,
@@ -225,7 +245,7 @@ export default function DukeSelectScreen() {
             selectedSlug={selectedSlug}
             onSelect={setSelectedSlug}
           />
-        </View>
+        )}
       </ScrollView>
     </View>
   )
@@ -247,6 +267,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingTop: 6,
     paddingBottom: 8,
+  },
+
+  backRow: {
+    paddingHorizontal: 12,
   },
 
   heroCard: {
@@ -286,13 +310,10 @@ const styles = StyleSheet.create({
   },
 
   heroTitle: {
-    color: theme.colors.text,
-    fontSize: 16,
-    fontWeight: '900',
+    ...theme.typography.headline,
+    fontSize: 26,
+    lineHeight: 32,
     textAlign: 'center',
-    lineHeight: 22,
-    letterSpacing: 3,
-    textTransform: 'uppercase',
     marginTop: 10,
   },
 
@@ -309,7 +330,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceAlt,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: theme.colors.borderAccent ?? theme.colors.accent,
+    borderColor: theme.colors.silverSoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     alignItems: 'center',
@@ -318,8 +339,8 @@ const styles = StyleSheet.create({
   },
 
   joinCodeLabel: {
-    color: theme.colors.textMuted,
-    fontSize: 8,
+    color: theme.colors.silver,
+    fontSize: 9,
     fontWeight: '900',
     textTransform: 'uppercase',
     letterSpacing: 0.7,
@@ -337,22 +358,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  searchCard: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 10,
+  searchWrap: {
     marginHorizontal: 12,
-    marginBottom: 10,
-    ...theme.shadow.card,
+    marginBottom: 4,
   },
 
   search: {
-    backgroundColor: theme.colors.backgroundAlt,
-    borderRadius: 14,
+    backgroundColor: theme.colors.surfaceAlt,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.silverFaint,
     color: theme.colors.text,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -360,13 +375,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  sectionCard: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 10,
-    ...theme.shadow.card,
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+  },
+
+  emptyTitle: {
+    ...theme.typography.headline,
+    fontSize: 18,
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+
+  emptyText: {
+    color: theme.colors.textSecondary,
+    fontSize: 14,
+    textAlign: 'center',
   },
 
   selectedCard: {
@@ -375,7 +400,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceAlt,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: theme.colors.borderAccent ?? theme.colors.accent,
+    borderColor: theme.colors.silverSoft,
     padding: 10,
     ...theme.shadow.glow,
   },
@@ -384,23 +409,16 @@ const styles = StyleSheet.create({
     width: '100%',
     flex: 1,
     minHeight: 0,
-    borderRadius: 22,
-    overflow: 'hidden',
-    backgroundColor: theme.colors.backgroundAlt,
     marginBottom: 10,
+    alignItems: 'center',
     justifyContent: 'center',
   },
 
-  selectedImageWrapPortrait: {
-    flex: 0,
-    width: '74%',
-    alignSelf: 'center',
-    aspectRatio: 1061 / 1482,
-  },
-
   selectedImage: {
-    width: '100%',
-    height: '100%',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: theme.colors.silverSoft,
+    backgroundColor: theme.colors.backgroundAlt,
   },
 
   noImageState: {
@@ -425,19 +443,18 @@ const styles = StyleSheet.create({
   },
 
   selectedLabel: {
-    color: theme.colors.textMuted,
-    fontSize: 10,
-    fontWeight: '900',
+    color: theme.colors.silver,
+    fontSize: 11,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 1.2,
     textAlign: 'center',
     marginBottom: 2,
   },
 
   selectedName: {
-    color: theme.colors.text,
-    fontSize: 22,
-    fontWeight: '900',
+    ...theme.typography.headline,
+    fontSize: 24,
     textAlign: 'center',
     lineHeight: 28,
     marginBottom: 10,
@@ -474,7 +491,7 @@ const styles = StyleSheet.create({
   },
 
   ghostButtonText: {
-    color: theme.colors.textMuted,
+    color: theme.colors.silver,
     fontSize: 14,
     fontWeight: '700',
   },

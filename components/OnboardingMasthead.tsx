@@ -97,9 +97,8 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    color: theme.colors.text,
+    ...theme.typography.headline,
     fontSize: 30,
-    fontWeight: '900',
     textAlign: 'center',
     marginBottom: 8,
   },

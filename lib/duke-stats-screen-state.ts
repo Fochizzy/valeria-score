@@ -3,6 +3,11 @@ import {
   type DukeInputProfileRow,
 } from './duke-input-analytics.ts'
 import type { ResolvedDukeStatsRow } from './duke-stats-data.ts'
+import { isMissingTableError } from './trend-rollups.ts'
+
+export function isDukeTrendStatsUnavailable(error: unknown) {
+  return isMissingTableError(error, 'duke_trend_stats')
+}
 
 type BuildDukeStatsScreenStateInput = {
   rows: ResolvedDukeStatsRow[]

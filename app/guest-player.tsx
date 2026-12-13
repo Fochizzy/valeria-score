@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ValeriaHeader from '../components/ValeriaHeader'
 import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle'
@@ -21,6 +21,8 @@ import { getGuestProfileLabels } from '../lib/guest-profile-identity'
 import { createGuestProfile } from '../lib/guestProfiles'
 import {
   addPlayerToSession,
+  isAddableProfileQueryLongEnough,
+  MIN_ADDABLE_PROFILE_QUERY_LENGTH,
   searchAddableProfiles,
   type AddableProfile,
 } from '../lib/addable-profile-search'
@@ -203,6 +205,14 @@ export default function GuestPlayerScreen() {
     const query = trimmedSearch
     if (!query) {
       setResults([])
+      return
+    }
+
+    if (!isAddableProfileQueryLongEnough(query)) {
+      Alert.alert(
+        'Keep typing',
+        `Enter at least ${MIN_ADDABLE_PROFILE_QUERY_LENGTH} characters of a name or Player ID.`
+      )
       return
     }
 
@@ -391,7 +401,7 @@ export default function GuestPlayerScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -665,7 +675,7 @@ export default function GuestPlayerScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   )
 }
 

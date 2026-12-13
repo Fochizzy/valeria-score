@@ -1,5 +1,14 @@
+// Offline fetch messages differ by runtime: React Native "Network request
+// failed", Chrome "Failed to fetch", Node "fetch failed", Safari "Load
+// failed", Firefox "NetworkError when attempting to fetch resource."
 const NETWORK_ERROR_PATTERN =
-  /network request failed|failed to fetch|fetch failed|network error|timeout|timed out|socket|econnrefused|econnreset|enotfound|abort/i
+  /network request failed|failed to fetch|fetch failed|load failed|network ?error|timeout|timed out|socket|econnrefused|econnreset|enotfound|abort/i
+
+// supabase-auth's own "retryable" class: a fetch that never reached the auth
+// server or hit a gateway error (502-504, 52x). Its message is not always
+// useful (a gateway error stringifies the Response, giving "{}"), so the name
+// decides.
+const RETRYABLE_ERROR_NAMES = new Set(['AuthRetryableFetchError'])
 
 export type RetryOptions = {
   retries?: number
@@ -17,6 +26,9 @@ function defaultSleep(ms: number) {
  */
 export function isLikelyNetworkError(error: unknown): boolean {
   if (!error) return false
+
+  const name = (error as { name?: unknown }).name
+  if (typeof name === 'string' && RETRYABLE_ERROR_NAMES.has(name)) return true
 
   const message =
     typeof error === 'string'

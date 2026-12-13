@@ -2,6 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import ScreenBackLink from '../components/ScreenBackLink'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { theme } from '../constants/theme'
 import {
@@ -13,17 +14,20 @@ export default function SoloVictoryConditionScreen() {
   const insets = useSafeAreaInsets()
   const params = useLocalSearchParams<{
     selectedCondition?: string
+    soloGameId?: string
     returnToken?: string
   }>()
 
   const selectedCondition = parseSoloVictoryCondition(params.selectedCondition)
+  const soloGameId = typeof params.soloGameId === 'string' ? params.soloGameId : undefined
   const returnToken = typeof params.returnToken === 'string' ? params.returnToken : ''
 
   function chooseVictoryCondition(nextCondition: (typeof SOLO_VICTORY_CONDITION_OPTIONS)[number]['id']) {
-    router.replace({
-      pathname: '/solo-score' as never,
+    router.dismissTo({
+      pathname: '/solo-score',
       params: {
         selectedCondition: nextCondition,
+        soloGameId,
         returnToken: returnToken || String(Date.now()),
       },
     })
@@ -35,12 +39,13 @@ export default function SoloVictoryConditionScreen() {
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: insets.top + 12,
+          paddingTop: 12,
           paddingBottom: insets.bottom + 24,
         },
       ]}
       showsVerticalScrollIndicator={false}
     >
+      <ScreenBackLink fallbackHref={{ pathname: '/solo-score', params: { soloGameId } }} />
       <ValeriaHeader
         compact
         title="Victory Condition"

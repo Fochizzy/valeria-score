@@ -348,9 +348,8 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    color: theme.colors.text,
+    ...theme.typography.headline,
     fontSize: 20,
-    fontWeight: '900',
     marginBottom: 4,
   },
 

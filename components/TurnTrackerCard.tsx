@@ -4,13 +4,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Haptics from 'expo-haptics'
 
 import { theme } from '../constants/theme'
+import { supabase } from '../lib/supabase'
 import {
   advanceRound,
+  buildTurnTrackerManualSeatsKey,
   buildTurnTrackerStorageKey,
   createInitialTurnTrackerState,
   cycleSeatCount,
   parseTurnTrackerState,
   rewindRound,
+  syncSeatCountToTable,
   type TurnTrackerState,
 } from '../lib/turn-tracker'
 
@@ -33,17 +36,16 @@ export default function TurnTrackerCard({ sessionId }: TurnTrackerCardProps) {
     hydratedForSessionRef.current = ''
     setState(null)
 
-    AsyncStorage.getItem(buildTurnTrackerStorageKey(sessionId))
-      .then((raw) => {
-        if (!mounted) return
-        hydratedForSessionRef.current = sessionId
-        setState(parseTurnTrackerState(raw) ?? createInitialTurnTrackerState())
-      })
-      .catch(() => {
-        if (!mounted) return
-        hydratedForSessionRef.current = sessionId
-        setState(createInitialTurnTrackerState())
-      })
+    Promise.all([
+      AsyncStorage.getItem(buildTurnTrackerStorageKey(sessionId)).catch(() => null),
+      AsyncStorage.getItem(buildTurnTrackerManualSeatsKey(sessionId)).catch(() => null),
+      loadExpectedPlayerCount(sessionId),
+    ]).then(([raw, manualFlag, expectedPlayerCount]) => {
+      if (!mounted) return
+      hydratedForSessionRef.current = sessionId
+      const stored = parseTurnTrackerState(raw) ?? createInitialTurnTrackerState()
+      setState(syncSeatCountToTable(stored, expectedPlayerCount, manualFlag === '1'))
+    })
 
     return () => {
       mounted = false
@@ -109,7 +111,10 @@ export default function TurnTrackerCard({ sessionId }: TurnTrackerCardProps) {
 
         <Pressable
           style={({ pressed }) => [styles.seatCountChip, pressed && styles.pressed]}
-          onPress={() => update(cycleSeatCount(state))}
+          onPress={() => {
+            update(cycleSeatCount(state))
+            AsyncStorage.setItem(buildTurnTrackerManualSeatsKey(sessionId), '1').catch(() => {})
+          }}
           accessibilityRole="button"
           accessibilityLabel="Change number of seats"
         >
@@ -118,6 +123,25 @@ export default function TurnTrackerCard({ sessionId }: TurnTrackerCardProps) {
       </View>
     </View>
   )
+}
+
+// The table's expected player count sets the default number of seats.
+async function loadExpectedPlayerCount(sessionId: string): Promise<number | null> {
+  if (!sessionId) return null
+
+  try {
+    const { data, error } = await supabase
+      .from('game_sessions')
+      .select('expected_player_count')
+      .eq('id', sessionId)
+      .maybeSingle()
+
+    if (error) return null
+    const count = Number(data?.expected_player_count)
+    return Number.isFinite(count) && count > 0 ? count : null
+  } catch {
+    return null
+  }
 }
 
 const styles = StyleSheet.create({

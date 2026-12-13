@@ -9,7 +9,6 @@ import {
 } from 'react-native'
 import { router, useNavigation } from 'expo-router'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '../lib/supabase'
 import { ensureProfileRow, getMyProfile } from '../lib/profile'
 import { discardCurrentTrackedRoute } from '../lib/route-history'
@@ -25,17 +24,17 @@ const FEATURES: readonly {
   {
     icon: 'sync',
     title: 'Live Tables',
-    body: 'Everyone scores their own seat, synced in real time.',
+    body: 'Each player scores live.',
   },
   {
     icon: 'crown-outline',
     title: 'Duke Stats',
-    body: 'Win rates and trends for every duke you play.',
+    body: 'Win rates by duke.',
   },
   {
     icon: 'sword-cross',
     title: 'Solo Mode',
-    body: 'Track battles against the Dark Lord too.',
+    body: 'Battle the Dark Lord.',
   },
 ] as const
 
@@ -94,17 +93,17 @@ export default function IndexScreen() {
 
   if (checkingAuth) {
     return (
-      <SafeAreaView style={styles.screen}>
+      <View style={styles.screen}>
         <View style={styles.loadingCard}>
           <ActivityIndicator color={theme.colors.accent} size="large" />
           <Text style={styles.loadingText}>Loading Valeria Score...</Text>
         </View>
-      </SafeAreaView>
+      </View>
     )
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={styles.screen}>
       <View style={styles.content}>
         <View style={styles.heroCard}>
           <View style={styles.logoWrap}>
@@ -142,8 +141,12 @@ export default function IndexScreen() {
                 size={20}
                 color={theme.colors.primaryLight}
               />
-              <Text style={styles.featureTitle}>{feature.title}</Text>
-              <Text style={styles.featureBody}>{feature.body}</Text>
+              <Text style={styles.featureTitle} numberOfLines={1}>
+                {feature.title}
+              </Text>
+              <Text style={styles.featureBody} numberOfLines={2}>
+                {feature.body}
+              </Text>
             </View>
           ))}
         </View>
@@ -152,7 +155,7 @@ export default function IndexScreen() {
           A fan-made companion for Valeria: Card Kingdoms
         </Text>
       </View>
-    </SafeAreaView>
+    </View>
   )
 }
 
@@ -212,10 +215,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   title: {
-    color: theme.colors.text,
-    fontFamily: theme.fonts.display,
+    ...theme.typography.headline,
     fontSize: 30,
-    fontWeight: '900',
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -275,6 +276,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     padding: 12,
     gap: 4,
+    alignItems: 'center',
   },
   featureTitle: {
     color: theme.colors.text,
@@ -285,6 +287,7 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
     fontSize: 11,
     lineHeight: 15,
+    textAlign: 'center',
   },
   footerText: {
     color: theme.colors.textMuted,

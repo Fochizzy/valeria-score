@@ -12,6 +12,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 
 import ValeriaHeader from '../components/ValeriaHeader'
 import { joinSessionByCode } from '../lib/sessions'
+import { theme } from '../constants/theme'
 import { Alert } from '../lib/themed-alert'
 
 const citizenBackdrop = require('../assets/Citizen Backdrop.png')
@@ -189,9 +190,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   heroTitle: {
-    color: '#FFF8FF',
+    ...theme.typography.headline,
     fontSize: 24,
-    fontWeight: '900',
     marginBottom: 6,
   },
   heroSubtitle: {
