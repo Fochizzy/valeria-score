@@ -38,13 +38,19 @@
   "submit": {
     "production": {
       "android": {
-        "track": "production",
+        "track": "Test 2.0",
         "releaseStatus": "completed"
       }
     },
     "internal": {
       "android": {
         "track": "internal",
+        "releaseStatus": "completed"
+      }
+    },
+    "public-release": {
+      "android": {
+        "track": "production",
         "releaseStatus": "completed"
       }
     }
