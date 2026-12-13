@@ -1,6 +1,31 @@
+import {
+  ISSUE_GUEST_CLAIM_CODE_RPC,
+  parseGuestClaimCode,
+  type GuestClaimCode,
+} from './guest-claim-code'
 import { prepareGuestProfileCreationInput } from './guest-profile-creation'
 import { normalizePlayerId } from './player-id'
 import { supabase } from './supabase'
+
+/**
+ * Makes a one-time claim code for a guest this user created. The server
+ * refuses anyone but the guest's owner and keeps only a hash of the code.
+ */
+export async function issueGuestClaimCode(guestProfileId: string): Promise<GuestClaimCode> {
+  const { data, error } = await supabase.rpc(ISSUE_GUEST_CLAIM_CODE_RPC, {
+    p_guest_profile_id: guestProfileId,
+  })
+
+  if (error) throw error
+
+  const claimCode = parseGuestClaimCode(data)
+
+  if (!claimCode) {
+    throw new Error('The claim code could not be created. Try again.')
+  }
+
+  return claimCode
+}
 
 export type GuestProfile = {
   id: string

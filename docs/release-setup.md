@@ -82,6 +82,7 @@ Publishing:
 
 ```
 npm run publish:android              # build + submit to the internal track
+npm run publish:android:closed       # build + submit to the "Test 2.0" closed test, where testers get updates
 npm run submit:android               # submit the latest existing build (no rebuild)
 npm run publish:android:production   # build + submit to production — see below
 ```

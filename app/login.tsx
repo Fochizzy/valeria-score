@@ -21,7 +21,7 @@ import { router } from 'expo-router'
 import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle'
 import { theme } from '../constants/theme'
 import {
-  CLAIM_GUEST_PUBLIC_PLAYER_ID_KEY,
+  buildClearedClaimMetadata,
   executePendingGuestClaim,
 } from '../lib/claim-guest-flow'
 import { buildResetPasswordRedirectUrl } from '../lib/email-confirmation-redirect'
@@ -189,14 +189,13 @@ export default function LoginScreen() {
         callClaimRpc: async (input) => {
           const { data, error: rpcError } = await supabase.rpc('claim_guest_profile', {
             p_public_player_id: input.publicPlayerId,
+            p_claim_code: input.claimCode,
           })
           return { data, error: rpcError }
         },
         clearPendingMetadata: async () => {
           await supabase.auth.updateUser({
-            data: {
-              [CLAIM_GUEST_PUBLIC_PLAYER_ID_KEY]: null,
-            },
+            data: buildClearedClaimMetadata(),
           })
         },
       })

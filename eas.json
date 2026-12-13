@@ -50,6 +50,13 @@
         "track": "internal",
         "releaseStatus": "completed"
       }
+    },
+    "closed": {
+      "android": {
+        "serviceAccountKeyPath": "./play-service-account.json",
+        "track": "Test 2.0",
+        "releaseStatus": "completed"
+      }
     }
   }
 }
