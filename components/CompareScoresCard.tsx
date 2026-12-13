@@ -95,6 +95,7 @@ export default function CompareScoresCard({
               }
               delayLongPress={400}
               disabled={!canInteract}
+              accessibilityRole="button"
             >
               <View style={styles.rankWrap}>
                 <View style={styles.rankBadge}>

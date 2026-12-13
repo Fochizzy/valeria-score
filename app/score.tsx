@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   Pressable,
   Image,
@@ -20,7 +21,6 @@ import { ResourceFormulaChip, ScoreRow } from '../components/ScoreRow'
 import ScreenBackLink from '../components/ScreenBackLink'
 import { getScoreRowLayout } from '../lib/score-row-layout'
 import DukePicker from '../components/DukePicker'
-import TurnTrackerCard from '../components/TurnTrackerCard'
 import { ScoreTotal } from '../components/ScoreTotal'
 import CountBadge from '../components/CountBadge'
 import SessionContextStrip from '../components/SessionContextStrip'
@@ -159,6 +159,8 @@ function getSectionAccent(title: string) {
 }
 
 export default function ScoreScreen() {
+  const { width } = useWindowDimensions()
+  const compactScoreLayout = width < 420
   const insets = useSafeAreaInsets()
   const params = useLocalSearchParams<{
     selectedSlug?: string
@@ -322,6 +324,8 @@ export default function ScoreScreen() {
   )
 
   const isWorking = resolvingSession || loadingExisting || saving
+  const primaryActionDisabled =
+    isWorking || !effectiveSessionId || Boolean(loadError) || (!isSubmittedLock && !selectedDuke)
   const isInteractionBlocked =
     isLocked ||
     isSubmittedLock ||
@@ -362,7 +366,7 @@ export default function ScoreScreen() {
       setLastSavedAt(resolvedState.lastCommittedAt)
       setLastDraftSavedAt(resolvedState.lastDraftSavedAt)
       setIsLocked(resolvedState.isLocked)
-      setIsSubmittedLock(Boolean(resolvedState.lastCommittedAt) && !resolvedState.isLocked)
+      setIsSubmittedLock(resolvedState.isSubmitted)
     }
 
     try {
@@ -389,6 +393,7 @@ export default function ScoreScreen() {
         setLastDraftSavedAt('')
         setCanSyncDraftToSupabase(isGuestMode || isAddedPlayerMode)
         setIsLocked(false)
+        setIsSubmittedLock(false)
         hydratedDraftStorageKeyRef.current = null
         storedDeviceDraftRef.current = null
         markOfflineFallback(false)
@@ -450,10 +455,10 @@ export default function ScoreScreen() {
       const parsedLocalDraft = parseStoredScoreDraft(storedDraft)
       const normalizedExisting = existing
         ? {
-            selectedSlug:
-              existing.duke_slug && dukeCards.some((d) => d.slug === existing.duke_slug)
+            selectedSlug: existing.duke_slug &&
+              (dukeCards.some((d) => d.slug === existing.duke_slug)
                 ? existing.duke_slug
-                : initialSlug,
+                : initialSlug),
             inputs: normalizeScoreInputs(existing.inputs),
             updatedAt: existing.updated_at || '',
             isLocked: Boolean(existing.game_locked),
@@ -1351,7 +1356,7 @@ export default function ScoreScreen() {
     // `saving` disables the button only after the next render, so a fast
     // second tap can land first. Without this guard it starts a parallel
     // save, and on a player's first save both find no row and insert one each.
-    if (saveInFlightRef.current) {
+    if (saveInFlightRef.current || isSubmittedLock) {
       return false
     }
 
@@ -1543,6 +1548,7 @@ export default function ScoreScreen() {
               icon={stat.icon}
               disabled={isInteractionBlocked}
               hideRule={isResourceSection}
+              readOnly={isSubmittedLock}
             />
           ))}
         </View>
@@ -1605,10 +1611,6 @@ export default function ScoreScreen() {
         </View>
 
       <SessionContextStrip items={contextItems} />
-
-      {effectiveSessionId && !isGuestMode && !isAddedPlayerMode ? (
-        <TurnTrackerCard sessionId={effectiveSessionId} />
-      ) : null}
 
       {saveFeedback ? (
         <View style={styles.successCard}>
@@ -1713,19 +1715,31 @@ export default function ScoreScreen() {
       ) : null}
 
       {!isLocked && isSubmittedLock ? (
-        <View style={styles.submittedLockCard}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Score submitted"
+          accessibilityHint="Unlock your score for corrections"
+          disabled={primaryActionDisabled}
+          onPress={() => {
+            setIsSubmittedLock(false)
+            setSaveFeedback(null)
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+          }}
+          style={({ pressed }) => [styles.submittedLockCard, pressed && styles.buttonPressed]}
+        >
           <MaterialCommunityIcons
             name="lock-check-outline"
             size={20}
             color={theme.colors.accent}
           />
           <Text style={styles.submittedLockText}>Score submitted</Text>
-        </View>
+          <Text style={styles.submittedLockAction}>Edit score</Text>
+        </Pressable>
       ) : null}
 
       <View
         pointerEvents={isInteractionBlocked ? 'none' : 'auto'}
-        style={isInteractionBlocked ? styles.lockedBlock : undefined}
+        style={isInteractionBlocked && !isSubmittedLock ? styles.lockedBlock : undefined}
         onLayout={handleScoreAreaLayout}
       >
         {!selectedDuke ? (
@@ -1790,13 +1804,18 @@ export default function ScoreScreen() {
               </View>
 
               <View style={styles.selectedDukeMeta}>
-                <View style={styles.selectedNameRow}>
-                  <Text style={styles.selectedName} numberOfLines={2}>
+                <View
+                  style={[styles.selectedNameRow, compactScoreLayout && styles.selectedNameRowCompact]}
+                >
+                  <Text
+                    style={[styles.selectedName, compactScoreLayout && styles.selectedNameCompact]}
+                    numberOfLines={compactScoreLayout ? undefined : 2}
+                  >
                     {selectedDuke.name}
                   </Text>
-                  {/* Live total inlined as a number-and-label pair beside the
-                      duke name — replaces the old separate Live Total pill. */}
-                  <View style={styles.selectedLiveTotal}>
+                  <View
+                    style={[styles.selectedLiveTotal, compactScoreLayout && styles.selectedLiveTotalCompact]}
+                  >
                     <Text style={styles.selectedLiveTotalLabel}>
                       {sessionUiCopy.liveTotalLabel}
                     </Text>
@@ -1806,7 +1825,7 @@ export default function ScoreScreen() {
               </View>
             </View>
 
-            {!isLocked ? (
+            {!isLocked && !isSubmittedLock ? (
               <Pressable
                 style={({ pressed }) => [
                   styles.changeDukeButton,
@@ -1852,14 +1871,19 @@ export default function ScoreScreen() {
           // Renamed to "Save & Compare" so it does both jobs and the standalone
           // Compare button below can go away.
           <Pressable
+            accessibilityRole="button"
             style={({ pressed }) => [
               styles.saveCompareButton,
               !scoreActionVisibility.showTotalCard && styles.saveCompareButtonCompact,
               pressed && styles.buttonPressed,
-              (isWorking || !selectedDuke || !effectiveSessionId || !!loadError) &&
-                styles.buttonDisabled,
+              primaryActionDisabled && styles.buttonDisabled,
             ]}
             onPress={async () => {
+              if (isSubmittedLock) {
+                openCompare(false)
+                return
+              }
+
               // Leave for Compare only after a successful save: on failure
               // the alert asks the player to tap Save again, here.
               const saved = await handleSaveScore()
@@ -1867,22 +1891,24 @@ export default function ScoreScreen() {
                 openCompare(false)
               }
             }}
-            disabled={isWorking || !selectedDuke || !effectiveSessionId || !!loadError}
+            disabled={primaryActionDisabled}
           >
             <Text style={styles.saveCompareButtonText}>
               {!effectiveSessionId
                 ? 'Missing Session'
-                : !selectedDuke
-                  ? 'Select Duke'
-                  : saving
-                    ? 'Saving...'
-                    : isAutoSaving
-                      ? 'Syncing...'
-                    : resolvingSession || loadingExisting
-                      ? 'Loading...'
-                      : isGuestMode
-                        ? 'Save Guest Score & Compare'
-                        : 'Save & Compare'}
+                : isSubmittedLock
+                  ? 'View Compare'
+                  : !selectedDuke
+                    ? 'Select Duke'
+                    : saving
+                      ? 'Saving...'
+                      : isAutoSaving
+                        ? 'Syncing...'
+                        : resolvingSession || loadingExisting
+                          ? 'Loading...'
+                          : isGuestMode
+                            ? 'Save Guest Score & Compare'
+                            : 'Save & Compare'}
             </Text>
           </Pressable>
         ) : (
@@ -1912,24 +1938,6 @@ export default function ScoreScreen() {
             Clear
           </Text>
         </Pressable>
-
-        {isSubmittedLock && !isLocked ? (
-          <>
-            <Text style={styles.footerLinkSeparator}>·</Text>
-            <Pressable
-              style={({ pressed }) => [pressed && styles.buttonPressed]}
-              onPress={() => {
-                setIsSubmittedLock(false)
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-              }}
-              hitSlop={6}
-            >
-              <Text style={styles.footerLinkUnlock}>
-                Unlock
-              </Text>
-            </Pressable>
-          </>
-        ) : null}
 
         <Text style={styles.footerLinkSeparator}>·</Text>
 
@@ -2370,9 +2378,22 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
 
+  selectedNameRowCompact: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 4,
+  },
+
   selectedLiveTotal: {
     alignItems: 'flex-end',
     minWidth: 60,
+  },
+
+  selectedLiveTotalCompact: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 6,
   },
 
   selectedLiveTotalLabel: {
@@ -2431,8 +2452,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
 
-  // Italic, muted caption — used to be primary-weight body text that was
-  // competing with the duke name. Now it reads as a tiny aside.
+  selectedNameCompact: {
+    flex: 0,
+  },
 
   changeDukeButton: {
     backgroundColor: theme.colors.surfaceRaised,
@@ -2508,6 +2530,7 @@ const styles = StyleSheet.create({
 
   submittedLockCard: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
@@ -2526,7 +2549,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 
-  footerLinkUnlock: {
+  submittedLockAction: {
     color: theme.colors.accent,
     fontSize: 12,
     fontWeight: '800',

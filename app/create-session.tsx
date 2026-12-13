@@ -12,9 +12,11 @@ import {
 } from 'react-native'
 import { router } from 'expo-router'
 import { useFocusEffect } from '@react-navigation/native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import JoinQrModal from '../components/JoinQrModal'
+import { getBottomNavClearance } from '../lib/bottom-nav-layout'
 import { copyJoinCodeWithFeedback } from '../lib/copy-join-code-client'
 import { logoutAndClearActiveSessionState } from '../lib/logout'
 import { supabase } from '../lib/supabase'
@@ -84,6 +86,7 @@ function getSavedSeatCount(session: InProgressSession) {
 }
 
 export default function CreateSessionScreen() {
+  const insets = useSafeAreaInsets()
   const [creating, setCreating] = useState(false)
   // While a table is active the new-table setup stays tucked away until the
   // person taps Create Game, so the player count isn't asked for twice.
@@ -845,6 +848,10 @@ export default function CreateSessionScreen() {
             </View>
           ) : null}
 
+          <View
+            accessible={false}
+            style={{ flexShrink: 0, height: getBottomNavClearance(insets.bottom) }}
+          />
         </ScrollView>
       </View>
 
@@ -880,7 +887,6 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 14,
     paddingTop: 14,
-    paddingBottom: 20,
   },
 
   currentTableCard: {
@@ -1340,14 +1346,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
   },
-
-
-
-
-
-
-
-
 
   statePill: {
     borderWidth: 1,

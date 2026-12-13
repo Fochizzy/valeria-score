@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import DukeLogoBanner from '../components/DukeLogoBanner'
 import DukePicker from '../components/DukePicker'
 import ScreenBackLink from '../components/ScreenBackLink'
 import { cards } from '../data/cards'
@@ -18,8 +19,6 @@ import { theme } from '../constants/theme'
 import { copyJoinCodeWithFeedback } from '../lib/copy-join-code-client'
 import { filterDukesByQuery } from '../lib/duke-search'
 import { parseSoloSideRole } from '../lib/solo-mode'
-
-const logo = require('../assets/Valeria_Only.png')
 
 export default function DukeSelectScreen() {
   const insets = useSafeAreaInsets()
@@ -97,11 +96,7 @@ export default function DukeSelectScreen() {
 
   const heroCard = (
     <View style={styles.heroCard}>
-      <View style={styles.logoWrap}>
-        <View style={styles.logoCrop}>
-          <Image source={logo} style={styles.logo} resizeMode="contain" />
-        </View>
-      </View>
+      <DukeLogoBanner style={styles.logoBanner} />
       {showJoinCode ? (
         <View style={styles.heroTitleRow}>
           <Text style={[styles.heroTitle, styles.heroTitleWithChip]}>{heroTitleText}</Text>
@@ -289,24 +284,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
 
-  logoWrap: {
-    marginTop: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  logoCrop: {
-    width: 196,
-    maxWidth: '100%',
-    height: 72,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-
-  logo: {
-    width: 196,
-    height: 72,
+  logoBanner: {
+    marginTop: theme.spacing.sm,
   },
 
   heroTitle: {

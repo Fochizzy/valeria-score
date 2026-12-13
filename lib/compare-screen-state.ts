@@ -286,7 +286,10 @@ export function buildCompareEntryStatusText(
     ? 'Score finalized'
     : entry.confirmedForCurrentRevision === false
     ? 'Needs re-save'
-    : 'Score finalized'
+    : 'Score submitted'
 
-  return options.isEditable ? `${baseText} · Tap to edit` : baseText
+  if (!options.isEditable || entry.locked) return baseText
+
+  const canReviewSubmittedScore = entry.hasScore && entry.confirmedForCurrentRevision !== false
+  return `${baseText} · ${canReviewSubmittedScore ? 'Tap to review' : 'Tap to edit'}`
 }
