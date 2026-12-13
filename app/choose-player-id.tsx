@@ -13,7 +13,6 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import OnboardingMasthead from '../components/OnboardingMasthead'
 import { Alert } from '../lib/themed-alert'
 import { normalizePlayerId, setMyPlayerId } from '../lib/profile'
-import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 import { theme } from '../constants/theme'
 import { getOnboardingMastheadContent } from '../lib/onboarding-masthead'
 
@@ -45,58 +44,56 @@ export default function ChoosePlayerIdScreen() {
   }
 
   return (
-    <ArtBackdrop source={backdropArt.citizen}>
-      <SafeAreaView style={styles.screen}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.content}>
-            <OnboardingMasthead {...masthead} />
+    <SafeAreaView style={styles.screen}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={styles.content}>
+          <OnboardingMasthead {...masthead} />
 
-            <View style={styles.formCard}>
-              <Text style={styles.label}>Player ID</Text>
+          <View style={styles.formCard}>
+            <Text style={styles.label}>Player ID</Text>
 
-              <TextInput
-                value={value}
-                onChangeText={(text) => setValue(normalizePlayerId(text))}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                placeholder="Example: IZZY"
-                placeholderTextColor={theme.colors.textMuted}
-                style={styles.input}
-                maxLength={20}
-              />
+            <TextInput
+              value={value}
+              onChangeText={(text) => setValue(normalizePlayerId(text))}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              placeholder="Example: IZZY"
+              placeholderTextColor={theme.colors.textMuted}
+              style={styles.input}
+              maxLength={20}
+            />
 
-              <Text style={styles.helpText}>
-                Use letters, numbers, hyphen, or underscore. If you already played as a
-                guest, reuse that same Player ID and we&apos;ll link that guest profile to
-                this account.
-              </Text>
+            <Text style={styles.helpText}>
+              Use letters, numbers, hyphen, or underscore. If you already played as a
+              guest, reuse that same Player ID and we&apos;ll link that guest profile to
+              this account.
+            </Text>
 
-              <View style={styles.previewCard}>
-                <Text style={styles.previewLabel}>Preview</Text>
-                <Text style={styles.previewValue}>{preview || 'YOUR_ID'}</Text>
-              </View>
-
-              <Pressable
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  pressed && styles.pressed,
-                  saving && styles.disabled,
-                ]}
-                onPress={handleContinue}
-                disabled={saving}
-              >
-                <Text style={styles.primaryButtonText}>
-                  {saving ? 'Saving...' : 'Continue'}
-                </Text>
-              </Pressable>
+            <View style={styles.previewCard}>
+              <Text style={styles.previewLabel}>Preview</Text>
+              <Text style={styles.previewValue}>{preview || 'YOUR_ID'}</Text>
             </View>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.primaryButton,
+                pressed && styles.pressed,
+                saving && styles.disabled,
+              ]}
+              onPress={handleContinue}
+              disabled={saving}
+            >
+              <Text style={styles.primaryButtonText}>
+                {saving ? 'Saving...' : 'Continue'}
+              </Text>
+            </Pressable>
           </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </ArtBackdrop>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   )
 }
 
@@ -104,6 +101,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: {
     flex: 1,
+    backgroundColor: theme.colors.background,
   },
   content: {
     flex: 1,

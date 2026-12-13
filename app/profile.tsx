@@ -40,7 +40,6 @@ import { buildProtectedAnalyticsAccessState } from '../lib/protected-analytics-a
 import { getMyActiveTables, type InProgressSession } from '../lib/create-session'
 import { clearActiveSessionState, setActiveJoinCode, setActiveSessionId } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
-import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 
 const pageSurface = {
   panel: 'rgba(25, 18, 43, 0.74)',
@@ -464,207 +463,145 @@ export default function ProfileScreen() {
   )
 
   return (
-    <ArtBackdrop source={backdropArt.realm} dense>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingBottom: getBottomNavClearance(insets.bottom),
-          },
-        ]}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.colors.accent}
+    <View style={styles.pageBackground}>
+      <View style={styles.pageScrim}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingBottom: getBottomNavClearance(insets.bottom),
+            },
+          ]}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.colors.accent}
+            />
+          }
+          showsVerticalScrollIndicator={false}
+        >
+          <ValeriaHeader
+            compact
+            showBack
+            title={activeDisplayName}
+            {...manageAccountHeaderProps}
+            onRightPress={openAccountActions}
+            rightDisabled={loggingOut}
           />
-        }
-        showsVerticalScrollIndicator={false}
-      >
-        <ValeriaHeader
-          compact
-          showBack
-          title={activeDisplayName}
-          {...manageAccountHeaderProps}
-          onRightPress={openAccountActions}
-          rightDisabled={loggingOut}
-        />
 
-        {accessState && !accessState.canLoad ? (
-          <View style={styles.accessCard}>
-            <Text style={styles.accessTitle}>{accessState.title}</Text>
-            <Text style={styles.accessText}>{accessState.body}</Text>
+          {accessState && !accessState.canLoad ? (
+            <View style={styles.accessCard}>
+              <Text style={styles.accessTitle}>{accessState.title}</Text>
+              <Text style={styles.accessText}>{accessState.body}</Text>
 
-            <Pressable
-              style={({ pressed }) => [styles.accessButton, pressed && styles.buttonPressed]}
-              onPress={() => router.push(accessState.actionPath)}
-            >
-              <Text style={styles.accessButtonText}>{accessState.actionLabel}</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <>
-            {loadError ? (
-              <View style={styles.errorCard}>
-                <Text style={styles.errorTitle}>Unable to refresh profile analytics</Text>
-                <Text style={styles.errorText}>
-                  {loadError}
-                  {didLoadOnceRef.current &&
-                  (dashboard.history.length > 0 || dashboard.sharedGuestProfiles.length > 0)
-                    ? ' Showing the last successful profile data below.'
-                    : ''}
-                </Text>
+              <Pressable
+                style={({ pressed }) => [styles.accessButton, pressed && styles.buttonPressed]}
+                onPress={() => router.push(accessState.actionPath)}
+              >
+                <Text style={styles.accessButtonText}>{accessState.actionLabel}</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              {loadError ? (
+                <View style={styles.errorCard}>
+                  <Text style={styles.errorTitle}>Unable to refresh profile analytics</Text>
+                  <Text style={styles.errorText}>
+                    {loadError}
+                    {didLoadOnceRef.current &&
+                    (dashboard.history.length > 0 || dashboard.sharedGuestProfiles.length > 0)
+                      ? ' Showing the last successful profile data below.'
+                      : ''}
+                  </Text>
 
-                <Pressable
-                  style={({ pressed }) => [styles.errorButton, pressed && styles.buttonPressed]}
-                  onPress={() => {
-                    void load()
-                  }}
-                >
-                  <Text style={styles.errorButtonText}>Retry</Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {loading && !didLoadOnceRef.current ? (
-              <View style={styles.statusCard}>
-                <ActivityIndicator color={theme.colors.accent} />
-                <Text style={styles.statusTitle}>Loading profile analytics...</Text>
-                <Text style={styles.statusText}>
-                  Pulling your locked game history and shared guest stats.
-                </Text>
-              </View>
-            ) : null}
-
-            {viewingGuestProfile && !loading && !selectedGuest ? (
-              <View style={styles.errorCard}>
-                <Text style={styles.errorTitle}>Guest profile unavailable</Text>
-                <Text style={styles.errorText}>
-                  This guest profile could not be found in your shared guest list.
-                </Text>
-
-                <Pressable
-                  style={({ pressed }) => [styles.errorButton, pressed && styles.buttonPressed]}
-                  onPress={returnToOwnProfile}
-                >
-                  <Text style={styles.errorButtonText}>Return to My Profile</Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            <View style={styles.summaryCard}>
-              <Text style={styles.kicker}>
-                {viewingGuestProfile ? 'Guest Profile Snapshot' : 'Profile Snapshot'}
-              </Text>
-              <Text style={styles.summaryHeadline}>{summaryNarrative}</Text>
-
-              {selectedGuestLabels?.subtitle ? (
-                <Text style={styles.guestProfileSubtitle}>{selectedGuestLabels.subtitle}</Text>
+                  <Pressable
+                    style={({ pressed }) => [styles.errorButton, pressed && styles.buttonPressed]}
+                    onPress={() => {
+                      void load()
+                    }}
+                  >
+                    <Text style={styles.errorButtonText}>Retry</Text>
+                  </Pressable>
+                </View>
               ) : null}
 
-              <View style={styles.summaryRow}>
-                <View style={styles.summaryBox}>
-                  <Text style={styles.summaryValue}>{summary.games}</Text>
-                  <Text style={styles.summaryLabel}>Finalized</Text>
+              {loading && !didLoadOnceRef.current ? (
+                <View style={styles.statusCard}>
+                  <ActivityIndicator color={theme.colors.accent} />
+                  <Text style={styles.statusTitle}>Loading profile analytics...</Text>
+                  <Text style={styles.statusText}>
+                    Pulling your locked game history and shared guest stats.
+                  </Text>
                 </View>
+              ) : null}
 
-                <View style={styles.summaryBox}>
-                  <Text style={styles.summaryValue}>{summary.wins}</Text>
-                  <Text style={styles.summaryLabel}>Wins</Text>
+              {viewingGuestProfile && !loading && !selectedGuest ? (
+                <View style={styles.errorCard}>
+                  <Text style={styles.errorTitle}>Guest profile unavailable</Text>
+                  <Text style={styles.errorText}>
+                    This guest profile could not be found in your shared guest list.
+                  </Text>
+
+                  <Pressable
+                    style={({ pressed }) => [styles.errorButton, pressed && styles.buttonPressed]}
+                    onPress={returnToOwnProfile}
+                  >
+                    <Text style={styles.errorButtonText}>Return to My Profile</Text>
+                  </Pressable>
                 </View>
+              ) : null}
 
-                <View style={styles.summaryBox}>
-                  <Text style={styles.summaryValue}>{summary.avgScore.toFixed(1)}</Text>
-                  <Text style={styles.summaryLabel}>Avg</Text>
-                </View>
-              </View>
-            </View>
+              <View style={styles.summaryCard}>
+                <Text style={styles.kicker}>
+                  {viewingGuestProfile ? 'Guest Profile Snapshot' : 'Profile Snapshot'}
+                </Text>
+                <Text style={styles.summaryHeadline}>{summaryNarrative}</Text>
 
-            {!viewingGuestProfile ? (
-              <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>Active Tables</Text>
-                  {activeTables.length > 0 ? (
-                    <Text style={styles.sectionMeta}>{activeTables.length} open</Text>
-                  ) : null}
-                </View>
-
-                {activeTables.length > 0 ? (
-                  <Text style={styles.sectionHint}>Hosted tables stay pinned first.</Text>
+                {selectedGuestLabels?.subtitle ? (
+                  <Text style={styles.guestProfileSubtitle}>{selectedGuestLabels.subtitle}</Text>
                 ) : null}
 
-                {activeTables.length === 0 ? (
-                  <View style={styles.emptyStateCard}>
-                    <Text style={styles.emptyTitle}>No active tables right now</Text>
-                    <Text style={styles.emptyText}>
-                      Create or join a table and it will stay linked to your profile until the
-                      game is finished.
-                    </Text>
-
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.emptySecondaryButton,
-                        pressed && styles.buttonPressed,
-                      ]}
-                      onPress={() => router.push('/create-session')}
-                    >
-                      <Text style={styles.emptySecondaryButtonText}>Open Game Hub</Text>
-                    </Pressable>
+                <View style={styles.summaryRow}>
+                  <View style={styles.summaryBox}>
+                    <Text style={styles.summaryValue}>{summary.games}</Text>
+                    <Text style={styles.summaryLabel}>Finalized</Text>
                   </View>
-                ) : (
-                  <>
-                    {activeTablePreview.map((session) => {
-                      const meta = buildSessionCardMeta({
-                        playerCount: session.player_count,
-                        totalEntries: session.total_entries,
-                        lockedCount: session.locked_count,
-                      })
 
-                      return (
-                        <Pressable
-                          key={session.id}
-                          style={({ pressed }) => [
-                            styles.rowCard,
-                            pressed && styles.rowCardPressed,
-                          ]}
-                          onPress={() => {
-                            void resumeActiveTable(session)
-                          }}
-                        >
-                          <View style={styles.guestTopRow}>
-                            <View style={styles.guestMain}>
-                              <Text style={styles.rowTitle}>{session.join_code || 'No Code'}</Text>
-                              <Text style={styles.rowSub}>
-                                {session.is_host ? 'Hosted by you' : 'Joined table'} · Updated{' '}
-                                {formatDate(session.updated_at)}
-                              </Text>
-                            </View>
+                  <View style={styles.summaryBox}>
+                    <Text style={styles.summaryValue}>{summary.wins}</Text>
+                    <Text style={styles.summaryLabel}>Wins</Text>
+                  </View>
 
-                            <View
-                              style={[
-                                styles.guestMiniPill,
-                                session.is_host && styles.activeTableHostPill,
-                              ]}
-                            >
-                              <Text style={styles.guestMiniPillText}>
-                                {session.is_host ? 'Host' : 'Joined'}
-                              </Text>
-                            </View>
-                          </View>
+                  <View style={styles.summaryBox}>
+                    <Text style={styles.summaryValue}>{summary.avgScore.toFixed(1)}</Text>
+                    <Text style={styles.summaryLabel}>Avg</Text>
+                  </View>
+                </View>
+              </View>
 
-                          <Text style={styles.guestDetail}>
-                            {meta.statusValue} · {session.locked_count} saved of{' '}
-                            {Math.max(session.expected_player_count ?? 0, session.total_entries, 2)}
-                          </Text>
-                          <Text style={styles.timelineDetail}>
-                            Tap to resume this table from score entry.
-                          </Text>
-                        </Pressable>
-                      )
-                    })}
+              {!viewingGuestProfile ? (
+                <View style={styles.sectionCard}>
+                  <View style={styles.sectionHeader}>
+                    <Text style={styles.sectionTitle}>Active Tables</Text>
+                    {activeTables.length > 0 ? (
+                      <Text style={styles.sectionMeta}>{activeTables.length} open</Text>
+                    ) : null}
+                  </View>
 
-                    {activeTables.length > activeTablePreview.length ? (
+                  {activeTables.length > 0 ? (
+                    <Text style={styles.sectionHint}>Hosted tables stay pinned first.</Text>
+                  ) : null}
+
+                  {activeTables.length === 0 ? (
+                    <View style={styles.emptyStateCard}>
+                      <Text style={styles.emptyTitle}>No active tables right now</Text>
+                      <Text style={styles.emptyText}>
+                        Create or join a table and it will stay linked to your profile until the
+                        game is finished.
+                      </Text>
+
                       <Pressable
                         style={({ pressed }) => [
                           styles.emptySecondaryButton,
@@ -672,388 +609,463 @@ export default function ProfileScreen() {
                         ]}
                         onPress={() => router.push('/create-session')}
                       >
-                        <Text style={styles.emptySecondaryButtonText}>View All Tables</Text>
+                        <Text style={styles.emptySecondaryButtonText}>Open Game Hub</Text>
                       </Pressable>
-                    ) : null}
-                  </>
-                )}
-              </View>
-            ) : null}
+                    </View>
+                  ) : (
+                    <>
+                      {activeTablePreview.map((session) => {
+                        const meta = buildSessionCardMeta({
+                          playerCount: session.player_count,
+                          totalEntries: session.total_entries,
+                          lockedCount: session.locked_count,
+                        })
 
-            {!viewingGuestProfile ? (
-              <View style={styles.analyticsLinksRow}>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.analyticsLinkCard,
-                    pressed && styles.analyticsLinkCardPressed,
-                  ]}
-                  onPress={() => router.push('/player-stats')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Open Player Statistics"
-                >
-                  <Text style={styles.analyticsLinkKicker}>Deep Dive</Text>
-                  <Text style={styles.analyticsLinkTitle} numberOfLines={2}>
-                    Player Statistics
-                  </Text>
-                  <Text style={styles.analyticsLinkSub} numberOfLines={2}>
-                    Leaderboard & breakdown.
-                  </Text>
-                  <View style={styles.analyticsLinkCta}>
-                    <Text style={styles.analyticsLinkCtaText}>Open →</Text>
-                  </View>
-                </Pressable>
+                        return (
+                          <Pressable
+                            key={session.id}
+                            style={({ pressed }) => [
+                              styles.rowCard,
+                              pressed && styles.rowCardPressed,
+                            ]}
+                            onPress={() => {
+                              void resumeActiveTable(session)
+                            }}
+                          >
+                            <View style={styles.guestTopRow}>
+                              <View style={styles.guestMain}>
+                                <Text style={styles.rowTitle}>{session.join_code || 'No Code'}</Text>
+                                <Text style={styles.rowSub}>
+                                  {session.is_host ? 'Hosted by you' : 'Joined table'} · Updated{' '}
+                                  {formatDate(session.updated_at)}
+                                </Text>
+                              </View>
 
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.analyticsLinkCard,
-                    pressed && styles.analyticsLinkCardPressed,
-                  ]}
-                  onPress={() => router.push('/duke-stats')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Open Duke Statistics"
-                >
-                  <Text style={styles.analyticsLinkKicker}>Roster</Text>
-                  <Text style={styles.analyticsLinkTitle} numberOfLines={2}>
-                    Duke Statistics
-                  </Text>
-                  <Text style={styles.analyticsLinkSub} numberOfLines={2}>
-                    Win rates by duke.
-                  </Text>
-                  <View style={styles.analyticsLinkCta}>
-                    <Text style={styles.analyticsLinkCtaText}>Open →</Text>
-                  </View>
-                </Pressable>
+                              <View
+                                style={[
+                                  styles.guestMiniPill,
+                                  session.is_host && styles.activeTableHostPill,
+                                ]}
+                              >
+                                <Text style={styles.guestMiniPillText}>
+                                  {session.is_host ? 'Host' : 'Joined'}
+                                </Text>
+                              </View>
+                            </View>
 
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.analyticsLinkCard,
-                    pressed && styles.analyticsLinkCardPressed,
-                  ]}
-                  onPress={() => router.push('/global-trends')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Open Global Trends"
-                >
-                  <Text style={styles.analyticsLinkKicker}>Meta</Text>
-                  <Text style={styles.analyticsLinkTitle} numberOfLines={2}>
-                    Global Trends
-                  </Text>
-                  <Text style={styles.analyticsLinkSub} numberOfLines={2}>
-                    Tier list & shape.
-                  </Text>
-                  <View style={styles.analyticsLinkCta}>
-                    <Text style={styles.analyticsLinkCtaText}>Open →</Text>
-                  </View>
-                </Pressable>
-              </View>
-            ) : null}
+                            <Text style={styles.guestDetail}>
+                              {meta.statusValue} · {session.locked_count} saved of{' '}
+                              {Math.max(session.expected_player_count ?? 0, session.total_entries, 2)}
+                            </Text>
+                            <Text style={styles.timelineDetail}>
+                              Tap to resume this table from score entry.
+                            </Text>
+                          </Pressable>
+                        )
+                      })}
 
-            {!viewingGuestProfile ? (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.analyticsLinkCard,
-                  styles.analyticsSoloLinkCard,
-                  pressed && styles.analyticsLinkCardPressed,
-                ]}
-                onPress={() => router.push('/solo-stats' as never)}
-                accessibilityRole="button"
-                accessibilityLabel="Open Solo Statistics"
-              >
-                <Text style={styles.analyticsLinkKicker}>Campaign</Text>
-                <Text style={styles.analyticsLinkTitle}>Solo Statistics</Text>
-                <Text style={styles.analyticsLinkSub}>
-                  Isolated solo wins, losses, and duke scoring trends.
-                </Text>
-                <View style={styles.analyticsLinkCta}>
-                  <Text style={styles.analyticsLinkCtaText}>Open â†’</Text>
+                      {activeTables.length > activeTablePreview.length ? (
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.emptySecondaryButton,
+                            pressed && styles.buttonPressed,
+                          ]}
+                          onPress={() => router.push('/create-session')}
+                        >
+                          <Text style={styles.emptySecondaryButtonText}>View All Tables</Text>
+                        </Pressable>
+                      ) : null}
+                    </>
+                  )}
                 </View>
-              </Pressable>
-            ) : null}
+              ) : null}
 
-            {!viewingGuestProfile ? (
-              <FrequentOpponentsCard
-                opponents={frequentOpponents}
-                loading={frequentOpponentsLoading}
-                onSelect={openFrequentOpponentStats}
-                onLongPress={handleFrequentOpponentLongPress}
-                title="Most Played Opponents"
-                hintText="Tap a player to compare stats. Hold a shared guest to open their profile."
-              />
-            ) : null}
+              {!viewingGuestProfile ? (
+                <View style={styles.analyticsLinksRow}>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.analyticsLinkCard,
+                      pressed && styles.analyticsLinkCardPressed,
+                    ]}
+                    onPress={() => router.push('/player-stats')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open Player Statistics"
+                  >
+                    <Text style={styles.analyticsLinkKicker}>Deep Dive</Text>
+                    <Text style={styles.analyticsLinkTitle} numberOfLines={2}>
+                      Player Statistics
+                    </Text>
+                    <Text style={styles.analyticsLinkSub} numberOfLines={2}>
+                      Leaderboard & breakdown.
+                    </Text>
+                    <View style={styles.analyticsLinkCta}>
+                      <Text style={styles.analyticsLinkCtaText}>Open →</Text>
+                    </View>
+                  </Pressable>
 
-            <View style={styles.sectionCard}>
-              <Text style={[styles.sectionTitle, styles.sectionTitleStandalone]}>
-                What The Numbers Say
-              </Text>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.analyticsLinkCard,
+                      pressed && styles.analyticsLinkCardPressed,
+                    ]}
+                    onPress={() => router.push('/duke-stats')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open Duke Statistics"
+                  >
+                    <Text style={styles.analyticsLinkKicker}>Roster</Text>
+                    <Text style={styles.analyticsLinkTitle} numberOfLines={2}>
+                      Duke Statistics
+                    </Text>
+                    <Text style={styles.analyticsLinkSub} numberOfLines={2}>
+                      Win rates by duke.
+                    </Text>
+                    <View style={styles.analyticsLinkCta}>
+                      <Text style={styles.analyticsLinkCtaText}>Open →</Text>
+                    </View>
+                  </Pressable>
 
-              <View style={styles.insightGrid}>
-                {combinedInsights.map((insight) => {
-                  const targetSessionId = insight.sessionId
-                  if (targetSessionId) {
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.analyticsLinkCard,
+                      pressed && styles.analyticsLinkCardPressed,
+                    ]}
+                    onPress={() => router.push('/global-trends')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open Global Trends"
+                  >
+                    <Text style={styles.analyticsLinkKicker}>Meta</Text>
+                    <Text style={styles.analyticsLinkTitle} numberOfLines={2}>
+                      Global Trends
+                    </Text>
+                    <Text style={styles.analyticsLinkSub} numberOfLines={2}>
+                      Tier list & shape.
+                    </Text>
+                    <View style={styles.analyticsLinkCta}>
+                      <Text style={styles.analyticsLinkCtaText}>Open →</Text>
+                    </View>
+                  </Pressable>
+                </View>
+              ) : null}
+
+              {!viewingGuestProfile ? (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.analyticsLinkCard,
+                    styles.analyticsSoloLinkCard,
+                    pressed && styles.analyticsLinkCardPressed,
+                  ]}
+                  onPress={() => router.push('/solo-stats' as never)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Solo Statistics"
+                >
+                  <Text style={styles.analyticsLinkKicker}>Campaign</Text>
+                  <Text style={styles.analyticsLinkTitle}>Solo Statistics</Text>
+                  <Text style={styles.analyticsLinkSub}>
+                    Isolated solo wins, losses, and duke scoring trends.
+                  </Text>
+                  <View style={styles.analyticsLinkCta}>
+                    <Text style={styles.analyticsLinkCtaText}>Open â†’</Text>
+                  </View>
+                </Pressable>
+              ) : null}
+
+              {!viewingGuestProfile ? (
+                <FrequentOpponentsCard
+                  opponents={frequentOpponents}
+                  loading={frequentOpponentsLoading}
+                  onSelect={openFrequentOpponentStats}
+                  onLongPress={handleFrequentOpponentLongPress}
+                  title="Most Played Opponents"
+                  hintText="Tap a player to compare stats. Hold a shared guest to open their profile."
+                />
+              ) : null}
+
+              <View style={styles.sectionCard}>
+                <Text style={[styles.sectionTitle, styles.sectionTitleStandalone]}>
+                  What The Numbers Say
+                </Text>
+
+                <View style={styles.insightGrid}>
+                  {combinedInsights.map((insight) => {
+                    const targetSessionId = insight.sessionId
+                    if (targetSessionId) {
+                      return (
+                        <Pressable
+                          key={insight.title}
+                          style={({ pressed }) => [
+                            styles.insightCard,
+                            pressed && styles.buttonPressed,
+                          ]}
+                          onPress={() =>
+                            router.push({
+                              pathname: '/game-recap',
+                              params: { sessionId: targetSessionId },
+                            })
+                          }
+                        >
+                          <Text style={styles.insightTitle}>{insight.title}</Text>
+                          <Text style={styles.insightBody}>{insight.body}</Text>
+                        </Pressable>
+                      )
+                    }
+
                     return (
-                      <Pressable
-                        key={insight.title}
-                        style={({ pressed }) => [
-                          styles.insightCard,
-                          pressed && styles.buttonPressed,
-                        ]}
-                        onPress={() =>
-                          router.push({
-                            pathname: '/game-recap',
-                            params: { sessionId: targetSessionId },
-                          })
-                        }
-                      >
+                      <View key={insight.title} style={styles.insightCard}>
                         <Text style={styles.insightTitle}>{insight.title}</Text>
                         <Text style={styles.insightBody}>{insight.body}</Text>
-                      </Pressable>
-                    )
-                  }
-
-                  return (
-                    <View key={insight.title} style={styles.insightCard}>
-                      <Text style={styles.insightTitle}>{insight.title}</Text>
-                      <Text style={styles.insightBody}>{insight.body}</Text>
-                    </View>
-                  )
-                })}
-              </View>
-            </View>
-
-            {!viewingGuestProfile ? (
-              <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>Recent Games</Text>
-                  {history.length > 0 ? (
-                    <Text style={styles.sectionMeta}>{history.length} finalized</Text>
-                  ) : null}
-                </View>
-
-                {history.length > 0 ? (
-                  <Text style={styles.sectionHint}>
-                    Press &amp; hold any row for game details.
-                  </Text>
-                ) : null}
-
-                {history.length === 0 ? (
-                  <View style={styles.emptyStateCard}>
-                    <Text style={styles.emptyTitle}>No finalized games yet</Text>
-                    <Text style={styles.emptyText}>
-                      Finish a game to see your locked scores, placements, and duke history here.
-                    </Text>
-
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.emptyActionButton,
-                        pressed && styles.buttonPressed,
-                      ]}
-                      onPress={() => router.push('/create-session')}
-                    >
-                      <Text style={styles.emptyActionButtonText}>Open Sessions</Text>
-                    </Pressable>
-                  </View>
-                ) : (
-                  history.map((row, index) => (
-                    <Pressable
-                      key={`${row.sessionId}-${index}`}
-                      style={({ pressed }) => [
-                        styles.rowCard,
-                        pressed && styles.rowCardPressed,
-                      ]}
-                      onLongPress={() =>
-                        router.push({
-                          pathname: '/game-recap',
-                          params: { sessionId: row.sessionId },
-                        })
-                      }
-                      delayLongPress={250}
-                    >
-                      <View style={styles.rowTop}>
-                        <View style={styles.rowMain}>
-                          <View
-                            style={[
-                              styles.rankPill,
-                              row.rank === 1 && styles.rankPillGold,
-                              row.rank === 2 && styles.rankPillSilver,
-                              row.rank === 3 && styles.rankPillBronze,
-                              row.rank >= 4 && styles.rankPillNeutral,
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.rankPillText,
-                                (row.rank === 1 || row.rank === 2 || row.rank === 3) &&
-                                  styles.rankPillTextDark,
-                              ]}
-                            >
-                              {row.rank}
-                            </Text>
-                          </View>
-
-                          <View style={styles.rowMeta}>
-                            <Text style={styles.rowTitle}>
-                              {formatDukeName(row.dukeSlug, {
-                                emptyLabel: 'No Duke Selected',
-                              })}
-                            </Text>
-                            <Text style={styles.rowSub}>
-                              {formatDate(row.updatedAt)} · {row.playerCount}-player table
-                            </Text>
-                          </View>
-                        </View>
-
-                        <View style={styles.scorePill}>
-                          <Text style={styles.scorePillValue}>{row.totalScore}</Text>
-                          <Text style={styles.scorePillLabel}>PTS</Text>
-                        </View>
                       </View>
-
-                      <Text style={styles.timelineDetail}>
-                        Finished #{row.rank} of {row.playerCount}
-                      </Text>
-                    </Pressable>
-                  ))
-                )}
+                    )
+                  })}
+                </View>
               </View>
-            ) : null}
 
-            {!viewingGuestProfile ? (
-              <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>Shared Guests</Text>
-                  {dashboard.sharedGuestProfiles.length > 0 ? (
-                    <Text style={styles.sectionMeta}>
-                      {dashboard.sharedGuestProfiles.length} profiles
+              {!viewingGuestProfile ? (
+                <View style={styles.sectionCard}>
+                  <View style={styles.sectionHeader}>
+                    <Text style={styles.sectionTitle}>Recent Games</Text>
+                    {history.length > 0 ? (
+                      <Text style={styles.sectionMeta}>{history.length} finalized</Text>
+                    ) : null}
+                  </View>
+
+                  {history.length > 0 ? (
+                    <Text style={styles.sectionHint}>
+                      Press &amp; hold any row for game details.
                     </Text>
                   ) : null}
-                </View>
 
-                {dashboard.sharedGuestProfiles.length > 0 ? (
-                  <Text style={styles.sectionHint}>
-                    Press &amp; hold any guest to open their profile.
-                  </Text>
-                ) : null}
+                  {history.length === 0 ? (
+                    <View style={styles.emptyStateCard}>
+                      <Text style={styles.emptyTitle}>No finalized games yet</Text>
+                      <Text style={styles.emptyText}>
+                        Finish a game to see your locked scores, placements, and duke history here.
+                      </Text>
 
-                {dashboard.sharedGuestProfiles.length === 0 ? (
-                  <View style={styles.emptyStateCard}>
-                    <Text style={styles.emptyTitle}>No shared guest profiles yet</Text>
-                    <Text style={styles.emptyText}>
-                      Guest profiles from your shared games will appear here after you finish a session with them.
-                    </Text>
-
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.emptySecondaryButton,
-                        pressed && styles.buttonPressed,
-                      ]}
-                      onPress={() => router.push('/create-session')}
-                    >
-                      <Text style={styles.emptySecondaryButtonText}>Start a Session</Text>
-                    </Pressable>
-                  </View>
-                ) : (
-                  dashboard.sharedGuestProfiles.map((guest) => {
-                    const labels = getGuestProfileLabels(
-                      guest.display_name,
-                      guest.public_player_id
-                    )
-                    const hasRealDisplayName = labels.subtitle !== null
-                    const wins = Number(guest.stats.wins ?? 0)
-                    const losses = Number(guest.stats.losses ?? 0)
-                    const inProgressCount = Number(guest.stats.inProgressCount ?? 0)
-                    const lastDraftUpdatedAt =
-                      typeof guest.stats.lastDraftUpdatedAt === 'string'
-                        ? guest.stats.lastDraftUpdatedAt
-                        : ''
-
-                    return (
                       <Pressable
-                        key={guest.id}
                         style={({ pressed }) => [
-                          styles.guestCard,
+                          styles.emptyActionButton,
+                          pressed && styles.buttonPressed,
+                        ]}
+                        onPress={() => router.push('/create-session')}
+                      >
+                        <Text style={styles.emptyActionButtonText}>Open Sessions</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    history.map((row, index) => (
+                      <Pressable
+                        key={`${row.sessionId}-${index}`}
+                        style={({ pressed }) => [
+                          styles.rowCard,
                           pressed && styles.rowCardPressed,
                         ]}
-                        onLongPress={() => openGuestProfile(guest)}
+                        onLongPress={() =>
+                          router.push({
+                            pathname: '/game-recap',
+                            params: { sessionId: row.sessionId },
+                          })
+                        }
                         delayLongPress={250}
                       >
-                        <View style={styles.guestTopRow}>
-                          <View style={styles.guestMain}>
-                            <Text style={styles.rowTitle}>{labels.title}</Text>
-                            {labels.subtitle ? (
-                              <Text style={styles.rowSub}>{labels.subtitle}</Text>
-                            ) : !hasRealDisplayName ? (
-                              <Text style={styles.guestNoNameHint}>
-                                (no display name set)
-                              </Text>
-                            ) : null}
-                          </View>
-
-                          <View style={styles.guestMiniPill}>
-                            <Text style={styles.guestMiniPillText}>
-                              {guest.stats.totalGames} games
-                            </Text>
-                          </View>
-                        </View>
-
-                        {inProgressCount > 0 ? (
-                          <View style={styles.guestDraftBadgeRow}>
-                            <View style={styles.guestDraftBadge}>
-                              <Text style={styles.guestDraftBadgeText}>
-                                {inProgressCount} in progress
+                        <View style={styles.rowTop}>
+                          <View style={styles.rowMain}>
+                            <View
+                              style={[
+                                styles.rankPill,
+                                row.rank === 1 && styles.rankPillGold,
+                                row.rank === 2 && styles.rankPillSilver,
+                                row.rank === 3 && styles.rankPillBronze,
+                                row.rank >= 4 && styles.rankPillNeutral,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.rankPillText,
+                                  (row.rank === 1 || row.rank === 2 || row.rank === 3) &&
+                                    styles.rankPillTextDark,
+                                ]}
+                              >
+                                {row.rank}
                               </Text>
                             </View>
 
-                            {lastDraftUpdatedAt ? (
-                              <Text style={styles.guestDraftTimestamp}>
-                                Updated {formatDate(lastDraftUpdatedAt)}
+                            <View style={styles.rowMeta}>
+                              <Text style={styles.rowTitle}>
+                                {formatDukeName(row.dukeSlug, {
+                                  emptyLabel: 'No Duke Selected',
+                                })}
                               </Text>
-                            ) : null}
+                              <Text style={styles.rowSub}>
+                                {formatDate(row.updatedAt)} · {row.playerCount}-player table
+                              </Text>
+                            </View>
                           </View>
-                        ) : null}
 
-                        <Text style={styles.guestDetail}>
-                          {wins} {wins === 1 ? 'win' : 'wins'} · {losses}{' '}
-                          {losses === 1 ? 'loss' : 'losses'}
-                        </Text>
-                        <Text style={styles.guestDetail}>
-                          Top duke:{' '}
-                          {formatDukeName(toDukeSlug(guest.stats.topDuke), {
-                            emptyLabel: 'No Duke',
-                          })}
+                          <View style={styles.scorePill}>
+                            <Text style={styles.scorePillValue}>{row.totalScore}</Text>
+                            <Text style={styles.scorePillLabel}>PTS</Text>
+                          </View>
+                        </View>
+
+                        <Text style={styles.timelineDetail}>
+                          Finished #{row.rank} of {row.playerCount}
                         </Text>
                       </Pressable>
-                    )
-                  })
-                )}
-              </View>
-            ) : null}
+                    ))
+                  )}
+                </View>
+              ) : null}
 
-            {viewingGuestProfile ? (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.returnToOwnButton,
-                  pressed && styles.buttonPressed,
-                ]}
-                onPress={returnToOwnProfile}
-              >
-                <Text style={styles.returnToOwnButtonText}>Return to My Profile</Text>
-              </Pressable>
-            ) : null}
-          </>
-        )}
-      </ScrollView>
+              {!viewingGuestProfile ? (
+                <View style={styles.sectionCard}>
+                  <View style={styles.sectionHeader}>
+                    <Text style={styles.sectionTitle}>Shared Guests</Text>
+                    {dashboard.sharedGuestProfiles.length > 0 ? (
+                      <Text style={styles.sectionMeta}>
+                        {dashboard.sharedGuestProfiles.length} profiles
+                      </Text>
+                    ) : null}
+                  </View>
 
-      <ManageAccountModal
-        visible={accountMenuVisible}
-        title={manageAccountAlertCopy.title}
-        message={manageAccountAlertCopy.message}
-        actions={accountMenuActions}
-        onRequestClose={() => setAccountMenuVisible(false)}
-      />
-    </ArtBackdrop>
+                  {dashboard.sharedGuestProfiles.length > 0 ? (
+                    <Text style={styles.sectionHint}>
+                      Press &amp; hold any guest to open their profile.
+                    </Text>
+                  ) : null}
+
+                  {dashboard.sharedGuestProfiles.length === 0 ? (
+                    <View style={styles.emptyStateCard}>
+                      <Text style={styles.emptyTitle}>No shared guest profiles yet</Text>
+                      <Text style={styles.emptyText}>
+                        Guest profiles from your shared games will appear here after you finish a session with them.
+                      </Text>
+
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.emptySecondaryButton,
+                          pressed && styles.buttonPressed,
+                        ]}
+                        onPress={() => router.push('/create-session')}
+                      >
+                        <Text style={styles.emptySecondaryButtonText}>Start a Session</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    dashboard.sharedGuestProfiles.map((guest) => {
+                      const labels = getGuestProfileLabels(
+                        guest.display_name,
+                        guest.public_player_id
+                      )
+                      const hasRealDisplayName = labels.subtitle !== null
+                      const wins = Number(guest.stats.wins ?? 0)
+                      const losses = Number(guest.stats.losses ?? 0)
+                      const inProgressCount = Number(guest.stats.inProgressCount ?? 0)
+                      const lastDraftUpdatedAt =
+                        typeof guest.stats.lastDraftUpdatedAt === 'string'
+                          ? guest.stats.lastDraftUpdatedAt
+                          : ''
+
+                      return (
+                        <Pressable
+                          key={guest.id}
+                          style={({ pressed }) => [
+                            styles.guestCard,
+                            pressed && styles.rowCardPressed,
+                          ]}
+                          onLongPress={() => openGuestProfile(guest)}
+                          delayLongPress={250}
+                        >
+                          <View style={styles.guestTopRow}>
+                            <View style={styles.guestMain}>
+                              <Text style={styles.rowTitle}>{labels.title}</Text>
+                              {labels.subtitle ? (
+                                <Text style={styles.rowSub}>{labels.subtitle}</Text>
+                              ) : !hasRealDisplayName ? (
+                                <Text style={styles.guestNoNameHint}>
+                                  (no display name set)
+                                </Text>
+                              ) : null}
+                            </View>
+
+                            <View style={styles.guestMiniPill}>
+                              <Text style={styles.guestMiniPillText}>
+                                {guest.stats.totalGames} games
+                              </Text>
+                            </View>
+                          </View>
+
+                          {inProgressCount > 0 ? (
+                            <View style={styles.guestDraftBadgeRow}>
+                              <View style={styles.guestDraftBadge}>
+                                <Text style={styles.guestDraftBadgeText}>
+                                  {inProgressCount} in progress
+                                </Text>
+                              </View>
+
+                              {lastDraftUpdatedAt ? (
+                                <Text style={styles.guestDraftTimestamp}>
+                                  Updated {formatDate(lastDraftUpdatedAt)}
+                                </Text>
+                              ) : null}
+                            </View>
+                          ) : null}
+
+                          <Text style={styles.guestDetail}>
+                            {wins} {wins === 1 ? 'win' : 'wins'} · {losses}{' '}
+                            {losses === 1 ? 'loss' : 'losses'}
+                          </Text>
+                          <Text style={styles.guestDetail}>
+                            Top duke:{' '}
+                            {formatDukeName(toDukeSlug(guest.stats.topDuke), {
+                              emptyLabel: 'No Duke',
+                            })}
+                          </Text>
+                        </Pressable>
+                      )
+                    })
+                  )}
+                </View>
+              ) : null}
+
+              {viewingGuestProfile ? (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.returnToOwnButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={returnToOwnProfile}
+                >
+                  <Text style={styles.returnToOwnButtonText}>Return to My Profile</Text>
+                </Pressable>
+              ) : null}
+            </>
+          )}
+        </ScrollView>
+
+        <ManageAccountModal
+          visible={accountMenuVisible}
+          title={manageAccountAlertCopy.title}
+          message={manageAccountAlertCopy.message}
+          actions={accountMenuActions}
+          onRequestClose={() => setAccountMenuVisible(false)}
+        />
+      </View>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
+  pageBackground: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+
+  pageScrim: {
+    flex: 1,
+    position: 'relative',
+    backgroundColor: 'rgba(20, 14, 36, 0.85)',
+  },
+
   screen: {
     flex: 1,
     backgroundColor: 'transparent',

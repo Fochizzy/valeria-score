@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
+  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,7 +20,8 @@ import {
   type CompletedGameRecapScoreRow,
 } from '../lib/completed-game-recap'
 import { supabase } from '../lib/supabase'
-import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
+
+const compareBackdrop = require('../assets/compare.png')
 
 type RecapIdentityProfile = {
   id: string
@@ -167,176 +169,197 @@ export default function GameRecapScreen() {
   }, [loadRecap])
 
   return (
-    <ArtBackdrop source={backdropArt.compare}>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <ValeriaHeader compact showBack title="Game Recap" subtitle="Final scoring breakdown" />
+    <ImageBackground
+      source={compareBackdrop}
+      style={styles.pageBackground}
+      imageStyle={styles.pageBackgroundImage}
+      resizeMode="cover"
+    >
+      <View style={styles.pageScrim}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <ValeriaHeader compact showBack title="Game Recap" subtitle="Final scoring breakdown" />
 
-        {loading ? (
-          <View style={styles.statusCard}>
-            <ActivityIndicator color={theme.colors.accent} />
-            <Text style={styles.statusTitle}>Loading recap...</Text>
-            <Text style={styles.statusText}>
-              Pulling every locked player card and final score.
-            </Text>
-          </View>
-        ) : null}
-
-        {!loading && loadError ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorTitle}>Unable to load recap</Text>
-            <Text style={styles.errorText}>{loadError}</Text>
-
-            <Pressable
-              style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}
-              onPress={() => {
-                void loadRecap()
-              }}
-            >
-              <Text style={styles.retryButtonText}>Retry</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {!loading && !loadError && winner ? (
-          <View style={styles.heroCard}>
-            <View style={styles.heroTopRow}>
-              <View style={styles.heroCopy}>
-                <Text style={styles.heroKicker}>Table Winner</Text>
-                <Text style={styles.heroTitle}>
-                  {winner.label}
-                  {winner.isGuest ? ' (Guest)' : ''}
-                </Text>
-                <Text style={styles.heroSub}>
-                  {winner.playerId ? `ID: ${winner.playerId} - ` : ''}
-                  {winner.dukeName}
-                </Text>
-              </View>
-
-              <View style={styles.heroScorePill}>
-                <Text style={styles.heroScoreValue}>{winner.totalScore}</Text>
-                <Text style={styles.heroScoreLabel}>FINAL</Text>
-              </View>
+          {loading ? (
+            <View style={styles.statusCard}>
+              <ActivityIndicator color={theme.colors.accent} />
+              <Text style={styles.statusTitle}>Loading recap...</Text>
+              <Text style={styles.statusText}>
+                Pulling every locked player card and final score.
+              </Text>
             </View>
+          ) : null}
 
-            <View style={styles.heroBottomRow}>
-              <View style={styles.heroImageWrap}>
-                {winner.dukeSlug && cardImages[winner.dukeSlug] ? (
-                  <Image
-                    source={cardImages[winner.dukeSlug]}
-                    style={styles.heroImage}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View style={styles.heroImageFallback}>
-                    <Text style={styles.heroImageFallbackText}>No Duke</Text>
-                  </View>
-                )}
-              </View>
+          {!loading && loadError ? (
+            <View style={styles.errorCard}>
+              <Text style={styles.errorTitle}>Unable to load recap</Text>
+              <Text style={styles.errorText}>{loadError}</Text>
 
-              <View style={styles.rankBanner}>
-                <Text style={styles.rankBannerText}>Rank #{winner.placement ?? 1}</Text>
-              </View>
+              <Pressable
+                style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}
+                onPress={() => {
+                  void loadRecap()
+                }}
+              >
+                <Text style={styles.retryButtonText}>Retry</Text>
+              </Pressable>
             </View>
-          </View>
-        ) : null}
+          ) : null}
 
-        {!loading && !loadError && players.length === 0 ? (
-          <View style={styles.statusCard}>
-            <Text style={styles.statusTitle}>No completed scores yet</Text>
-            <Text style={styles.statusText}>
-              This game does not have any locked final score rows to recap.
-            </Text>
-          </View>
-        ) : null}
-
-        {!loading && !loadError
-          ? players.map((player, index) => (
-              <View key={player.id} style={styles.playerCard}>
-                <View style={styles.playerHeaderRow}>
-                  <View style={styles.playerHeaderMain}>
-                    <View style={[styles.placeBadge, player.isWinner && styles.placeBadgeWinner]}>
-                      <Text style={styles.placeBadgeText}>{player.placement ?? index + 1}</Text>
-                    </View>
-
-                    <View style={styles.playerHeaderCopy}>
-                      <Text style={styles.playerName}>
-                        {player.label}
-                        {player.isGuest ? ' (Guest)' : ''}
-                      </Text>
-                      <Text style={styles.playerMeta}>
-                        {player.playerId ? `ID: ${player.playerId} - ` : ''}
-                        {player.dukeName}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.playerScorePill}>
-                    <Text style={styles.playerScoreValue}>{player.totalScore}</Text>
-                    <Text style={styles.playerScoreLabel}>PTS</Text>
-                  </View>
+          {!loading && !loadError && winner ? (
+            <View style={styles.heroCard}>
+              <View style={styles.heroTopRow}>
+                <View style={styles.heroCopy}>
+                  <Text style={styles.heroKicker}>Table Winner</Text>
+                  <Text style={styles.heroTitle}>
+                    {winner.label}
+                    {winner.isGuest ? ' (Guest)' : ''}
+                  </Text>
+                  <Text style={styles.heroSub}>
+                    {winner.playerId ? `ID: ${winner.playerId} - ` : ''}
+                    {winner.dukeName}
+                  </Text>
                 </View>
 
-                {player.stats.length === 0 ? (
-                  <View style={styles.emptyStatsPanel}>
-                    <Text style={styles.emptyStatsText}>
-                      No scoring tiles were available for this final score.
-                    </Text>
+                <View style={styles.heroScorePill}>
+                  <Text style={styles.heroScoreValue}>{winner.totalScore}</Text>
+                  <Text style={styles.heroScoreLabel}>FINAL</Text>
+                </View>
+              </View>
+
+              <View style={styles.heroBottomRow}>
+                <View style={styles.heroImageWrap}>
+                  {winner.dukeSlug && cardImages[winner.dukeSlug] ? (
+                    <Image
+                      source={cardImages[winner.dukeSlug]}
+                      style={styles.heroImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.heroImageFallback}>
+                      <Text style={styles.heroImageFallbackText}>No Duke</Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={styles.rankBanner}>
+                  <Text style={styles.rankBannerText}>Rank #{winner.placement ?? 1}</Text>
+                </View>
+              </View>
+            </View>
+          ) : null}
+
+          {!loading && !loadError && players.length === 0 ? (
+            <View style={styles.statusCard}>
+              <Text style={styles.statusTitle}>No completed scores yet</Text>
+              <Text style={styles.statusText}>
+                This game does not have any locked final score rows to recap.
+              </Text>
+            </View>
+          ) : null}
+
+          {!loading && !loadError
+            ? players.map((player, index) => (
+                <View key={player.id} style={styles.playerCard}>
+                  <View style={styles.playerHeaderRow}>
+                    <View style={styles.playerHeaderMain}>
+                      <View style={[styles.placeBadge, player.isWinner && styles.placeBadgeWinner]}>
+                        <Text style={styles.placeBadgeText}>{player.placement ?? index + 1}</Text>
+                      </View>
+
+                      <View style={styles.playerHeaderCopy}>
+                        <Text style={styles.playerName}>
+                          {player.label}
+                          {player.isGuest ? ' (Guest)' : ''}
+                        </Text>
+                        <Text style={styles.playerMeta}>
+                          {player.playerId ? `ID: ${player.playerId} - ` : ''}
+                          {player.dukeName}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.playerScorePill}>
+                      <Text style={styles.playerScoreValue}>{player.totalScore}</Text>
+                      <Text style={styles.playerScoreLabel}>PTS</Text>
+                    </View>
                   </View>
-                ) : (
-                  <View style={styles.statsGrid}>
-                    {player.stats.map((stat) => (
-                      <View key={`${player.id}:${stat.key}`} style={styles.statTile}>
-                        <View style={styles.statTileTopRow}>
-                          <View style={styles.statIconWrap}>
-                            <Image source={stat.icon} style={styles.statIcon} resizeMode="contain" />
+
+                  {player.stats.length === 0 ? (
+                    <View style={styles.emptyStatsPanel}>
+                      <Text style={styles.emptyStatsText}>
+                        No scoring tiles were available for this final score.
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={styles.statsGrid}>
+                      {player.stats.map((stat) => (
+                        <View key={`${player.id}:${stat.key}`} style={styles.statTile}>
+                          <View style={styles.statTileTopRow}>
+                            <View style={styles.statIconWrap}>
+                              <Image source={stat.icon} style={styles.statIcon} resizeMode="contain" />
+                            </View>
+
+                            <View style={styles.statCopy}>
+                              <Text style={styles.statLabel}>{stat.label}</Text>
+                              <Text style={styles.statCount}>Owned {stat.input}</Text>
+                            </View>
                           </View>
 
-                          <View style={styles.statCopy}>
-                            <Text style={styles.statLabel}>{stat.label}</Text>
-                            <Text style={styles.statCount}>Owned {stat.input}</Text>
-                          </View>
-                        </View>
-
-                        <View style={styles.statBottomRow}>
-                          <View
-                            style={[
-                              styles.ruleChip,
-                              stat.isDivision ? styles.ruleChipDivision : styles.ruleChipMultiply,
-                            ]}
-                          >
-                            <Text
+                          <View style={styles.statBottomRow}>
+                            <View
                               style={[
-                                styles.ruleChipText,
-                                stat.isDivision
-                                  ? styles.ruleChipDivisionText
-                                  : styles.ruleChipMultiplyText,
+                                styles.ruleChip,
+                                stat.isDivision ? styles.ruleChipDivision : styles.ruleChipMultiply,
                               ]}
                             >
-                              {stat.ruleText}
-                            </Text>
-                          </View>
+                              <Text
+                                style={[
+                                  styles.ruleChipText,
+                                  stat.isDivision
+                                    ? styles.ruleChipDivisionText
+                                    : styles.ruleChipMultiplyText,
+                                ]}
+                              >
+                                {stat.ruleText}
+                              </Text>
+                            </View>
 
-                          <View style={styles.subtotalPill}>
-                            <Text style={styles.subtotalText}>{stat.subtotal} pts</Text>
+                            <View style={styles.subtotalPill}>
+                              <Text style={styles.subtotalText}>{stat.subtotal} pts</Text>
+                            </View>
                           </View>
                         </View>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </View>
-            ))
-          : null}
-      </ScrollView>
-    </ArtBackdrop>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              ))
+            : null}
+        </ScrollView>
+      </View>
+    </ImageBackground>
   )
 }
 
 const styles = StyleSheet.create({
+  pageBackground: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+
+  pageBackgroundImage: {
+    opacity: 1,
+  },
+
+  pageScrim: {
+    flex: 1,
+    backgroundColor: 'rgba(8, 12, 24, 0.78)',
+  },
+
   screen: {
     flex: 1,
     backgroundColor: 'transparent',

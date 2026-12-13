@@ -64,7 +64,6 @@ import type { PlayerCountFilter } from '../lib/player-count-filter'
 import type { PlayerCategoryStats } from '../lib/score-category-breakdown'
 import { clearActiveSessionState } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
-import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 
 type DukeStatsTab = 'leaderboard' | 'breakdown' | 'selected' | 'global'
 
@@ -607,100 +606,113 @@ export default function DukeStatsScreen() {
   ])
 
   return (
-    // Data-dense screen: the heavier "dense" scrim keeps the art subtle
-    // so the cards stay easy to read.
-    <ArtBackdrop source={backdropArt.stats} dense>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={[styles.content, { paddingBottom: getBottomNavClearance(insets.bottom) }]}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.colors.accent}
-          />
-        }
-        showsVerticalScrollIndicator={false}
-      >
-        <ValeriaHeader
-          compact
-          title="Duke Stats"
-          subtitle="Leaderboard + icon trends"
-        />
-
-        <AnalyticsSegmentedControl
-          segments={analyticsRouteSegments}
-          activeKey="dukes"
-          onChange={handleAnalyticsRouteChange}
-        />
-
-        <DukeStatsHeroCard
-          totalCount={rows.length}
-          visibleCount={screenState.filteredRows.length}
-          search={search}
-          onSearchChange={handleSearchChange}
-          onSubmitSearch={handleSubmitSearch}
-        />
-
-        {accessState && !accessState.canLoad ? (
-          <View style={styles.accessCard}>
-            <Text style={styles.accessTitle}>{accessState.title}</Text>
-            <Text style={styles.accessText}>{accessState.body}</Text>
-
-            <Pressable
-              style={({ pressed }) => [styles.accessButton, pressed && styles.buttonPressed]}
-              onPress={() => router.push(accessState.actionPath)}
-            >
-              <Text style={styles.accessButtonText}>{accessState.actionLabel}</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <>
-            {loadError ? (
-              <View style={styles.errorCard}>
-                <Text style={styles.errorTitle}>Unable to refresh duke analytics</Text>
-                <Text style={styles.errorText}>
-                  {loadError}
-                  {didLoadOnceRef.current && rows.length > 0
-                    ? ' Showing the last successful duke stats below.'
-                    : ''}
-                </Text>
-
-                <Pressable
-                  style={({ pressed }) => [styles.errorButton, pressed && styles.buttonPressed]}
-                  onPress={() => {
-                    void retryAll()
-                  }}
-                >
-                  <Text style={styles.errorButtonText}>Retry</Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            <AnalyticsSegmentedControl
-              segments={tabSegments}
-              activeKey={activeTab}
-              onChange={(key) => setActiveTab(key as DukeStatsTab)}
-              layoutMode={tabLayoutMode}
+    // Card-art ImageBackground was removed from this data-dense screen so
+    // the leaderboard and analytics panels render against a clean dark
+    // backdrop instead of competing with a textured underlay.
+    <View style={styles.pageBackground}>
+      <View style={styles.pageScrim}>
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={[styles.content, { paddingBottom: getBottomNavClearance(insets.bottom) }]}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.colors.accent}
             />
+          }
+          showsVerticalScrollIndicator={false}
+        >
+          <ValeriaHeader
+            compact
+            title="Duke Stats"
+            subtitle="Leaderboard + icon trends"
+          />
 
-            {activePanel}
-          </>
-        )}
-      </ScrollView>
+          <AnalyticsSegmentedControl
+            segments={analyticsRouteSegments}
+            activeKey="dukes"
+            onChange={handleAnalyticsRouteChange}
+          />
 
-      <ManageAccountModal
-        visible={accountMenuVisible}
-        title={manageAccountAlertCopy.title}
-        message={manageAccountAlertCopy.message}
-        actions={accountMenuActions}
-        onRequestClose={() => setAccountMenuVisible(false)}
-      />
-    </ArtBackdrop>
+          <DukeStatsHeroCard
+            totalCount={rows.length}
+            visibleCount={screenState.filteredRows.length}
+            search={search}
+            onSearchChange={handleSearchChange}
+            onSubmitSearch={handleSubmitSearch}
+          />
+
+          {accessState && !accessState.canLoad ? (
+            <View style={styles.accessCard}>
+              <Text style={styles.accessTitle}>{accessState.title}</Text>
+              <Text style={styles.accessText}>{accessState.body}</Text>
+
+              <Pressable
+                style={({ pressed }) => [styles.accessButton, pressed && styles.buttonPressed]}
+                onPress={() => router.push(accessState.actionPath)}
+              >
+                <Text style={styles.accessButtonText}>{accessState.actionLabel}</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              {loadError ? (
+                <View style={styles.errorCard}>
+                  <Text style={styles.errorTitle}>Unable to refresh duke analytics</Text>
+                  <Text style={styles.errorText}>
+                    {loadError}
+                    {didLoadOnceRef.current && rows.length > 0
+                      ? ' Showing the last successful duke stats below.'
+                      : ''}
+                  </Text>
+
+                  <Pressable
+                    style={({ pressed }) => [styles.errorButton, pressed && styles.buttonPressed]}
+                    onPress={() => {
+                      void retryAll()
+                    }}
+                  >
+                    <Text style={styles.errorButtonText}>Retry</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
+              <AnalyticsSegmentedControl
+                segments={tabSegments}
+                activeKey={activeTab}
+                onChange={(key) => setActiveTab(key as DukeStatsTab)}
+                layoutMode={tabLayoutMode}
+              />
+
+              {activePanel}
+            </>
+          )}
+        </ScrollView>
+
+        <ManageAccountModal
+          visible={accountMenuVisible}
+          title={manageAccountAlertCopy.title}
+          message={manageAccountAlertCopy.message}
+          actions={accountMenuActions}
+          onRequestClose={() => setAccountMenuVisible(false)}
+        />
+      </View>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
+  pageBackground: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+
+  pageScrim: {
+    flex: 1,
+    backgroundColor: 'rgba(10, 15, 30, 0.83)',
+  },
+
   container: {
     flex: 1,
     backgroundColor: 'transparent',

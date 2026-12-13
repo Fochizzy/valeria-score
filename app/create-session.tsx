@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   GestureResponderEvent,
+  ImageBackground,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -38,7 +39,8 @@ import {
   isExpectedPlayerOption,
   type ExpectedPlayerOption,
 } from '../lib/expected-player-count'
-import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
+
+const citizenBackdrop = require('../assets/Citizen Backdrop.png')
 
 const pageSurface = {
   panel: 'rgba(25, 18, 43, 0.68)',
@@ -328,372 +330,175 @@ export default function CreateSessionScreen() {
   const featuredSavedCount = featuredSession ? getSavedSeatCount(featuredSession) : 0
 
   return (
-    <ArtBackdrop source={backdropArt.citizen}>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={theme.colors.accent}
-          />
-        }
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.headerRow}>
-          <View style={styles.headerRowCopy}>
-            <ValeriaHeader
-              compact
-              title="Game Hub"
-              subtitle="Create, join, resume, or leave an active table"
+    <ImageBackground
+      source={citizenBackdrop}
+      style={styles.pageBackground}
+      imageStyle={styles.pageBackgroundImage}
+      resizeMode="cover"
+    >
+      <View style={styles.pageScrim}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={theme.colors.accent}
             />
+          }
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.headerRow}>
+            <View style={styles.headerRowCopy}>
+              <ValeriaHeader
+                compact
+                title="Game Hub"
+                subtitle="Create, join, resume, or leave an active table"
+              />
+            </View>
+            <Pressable
+              style={({ pressed }) => [
+                styles.logoutButton,
+                pressed && styles.pressed,
+                loggingOut && styles.disabled,
+              ]}
+              onPress={handleLogout}
+              disabled={loggingOut}
+            >
+              <Text style={styles.logoutButtonText}>
+                {loggingOut ? 'Logging Out...' : 'Logout'}
+              </Text>
+            </Pressable>
           </View>
-          <Pressable
-            style={({ pressed }) => [
-              styles.logoutButton,
-              pressed && styles.pressed,
-              loggingOut && styles.disabled,
-            ]}
-            onPress={handleLogout}
-            disabled={loggingOut}
-          >
-            <Text style={styles.logoutButtonText}>
-              {loggingOut ? 'Logging Out...' : 'Logout'}
-            </Text>
-          </Pressable>
-        </View>
 
-        <View style={styles.quickActionGrid}>
+          <View style={styles.quickActionGrid}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.quickActionCard,
+                styles.quickActionCardPrimary,
+                pressed && styles.pressed,
+                !canCreateGame && styles.disabled,
+              ]}
+              onPress={handleCreateSession}
+              disabled={!canCreateGame}
+            >
+              <Text style={styles.quickActionTitle}>{creating ? 'Creating...' : 'Create Game'}</Text>
+              <Text style={styles.quickActionBody}>
+                {selectedGameMode === 'solo'
+                  ? 'Solo mode selected. Tap to begin your solo game.'
+                  : isExpectedPlayerOption(pendingExpectedPlayers)
+                  ? `New ${pendingExpectedPlayers}-player table as host.`
+                  : 'Select players below first.'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [styles.quickActionCard, pressed && styles.pressed]}
+              onPress={() => router.push('/join-game')}
+            >
+              <Text style={styles.quickActionTitle}>Join Game</Text>
+              <Text style={styles.quickActionBody}>
+                Enter with a join code.
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.preStartCard}>
+            <Text style={styles.sectionCaption}>Before You Start</Text>
+            <Text style={styles.preStartTitle}>Expected Players</Text>
+            <Text style={styles.preStartBody}>
+              {selectedGameMode === 'solo'
+                ? 'Solo mode is selected. Tap Create Game when you are ready to begin.'
+                : isExpectedPlayerOption(pendingExpectedPlayers)
+                ? `${pendingExpectedPlayers} players expected, including guests.`
+                : 'How many players, including guests?'}
+            </Text>
+
+            <View style={styles.expectedRow}>
+              {EXPECTED_PLAYER_OPTIONS.map((count) => {
+                const active =
+                  selectedGameMode === 'multiplayer' && count === pendingExpectedPlayers
+
+                return (
+                  <Pressable
+                    key={count}
+                    style={({ pressed }) => [
+                      styles.expectedChip,
+                      active && styles.expectedChipActive,
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => {
+                      setSelectedGameMode('multiplayer')
+                      setPendingExpectedPlayers(count)
+                    }}
+                  >
+                    <Text style={[styles.expectedChipText, active && styles.expectedChipTextActive]}>
+                      {count}
+                    </Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.soloModeButton,
+                selectedGameMode === 'solo' && styles.soloModeButtonActive,
+                pressed && styles.pressed,
+              ]}
+              onPress={handleOpenSoloMode}
+            >
+              <Text style={styles.soloModeButtonText}>Solo Mode</Text>
+            </Pressable>
+          </View>
+
           <Pressable
             style={({ pressed }) => [
               styles.quickActionCard,
-              styles.quickActionCardPrimary,
-              pressed && styles.pressed,
-              !canCreateGame && styles.disabled,
+              styles.quickActionCardWide,
+              styles.resumeActionCard,
+              pressed && featuredSession && styles.pressed,
+              !featuredSession && styles.disabled,
             ]}
-            onPress={handleCreateSession}
-            disabled={!canCreateGame}
+            onPress={() => {
+              if (featuredSession) {
+                void handleResumeSession(featuredSession)
+              }
+            }}
+            disabled={!featuredSession}
           >
-            <Text style={styles.quickActionTitle}>{creating ? 'Creating...' : 'Create Game'}</Text>
+            <Text style={styles.quickActionTitle}>Resume Active Table</Text>
             <Text style={styles.quickActionBody}>
-              {selectedGameMode === 'solo'
-                ? 'Solo mode selected. Tap to begin your solo game.'
-                : isExpectedPlayerOption(pendingExpectedPlayers)
-                ? `New ${pendingExpectedPlayers}-player table as host.`
-                : 'Select players below first.'}
+              {featuredSession
+                ? 'Continue scoring where you left off.'
+                : 'Appears when you create or join a table.'}
             </Text>
           </Pressable>
 
-          <Pressable
-            style={({ pressed }) => [styles.quickActionCard, pressed && styles.pressed]}
-            onPress={() => router.push('/join-game')}
-          >
-            <Text style={styles.quickActionTitle}>Join Game</Text>
-            <Text style={styles.quickActionBody}>
-              Enter with a join code.
-            </Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.preStartCard}>
-          <Text style={styles.sectionCaption}>Before You Start</Text>
-          <Text style={styles.preStartTitle}>Expected Players</Text>
-          <Text style={styles.preStartBody}>
-            {selectedGameMode === 'solo'
-              ? 'Solo mode is selected. Tap Create Game when you are ready to begin.'
-              : isExpectedPlayerOption(pendingExpectedPlayers)
-              ? `${pendingExpectedPlayers} players expected, including guests.`
-              : 'How many players, including guests?'}
-          </Text>
-
-          <View style={styles.expectedRow}>
-            {EXPECTED_PLAYER_OPTIONS.map((count) => {
-              const active =
-                selectedGameMode === 'multiplayer' && count === pendingExpectedPlayers
-
-              return (
-                <Pressable
-                  key={count}
-                  style={({ pressed }) => [
-                    styles.expectedChip,
-                    active && styles.expectedChipActive,
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={() => {
-                    setSelectedGameMode('multiplayer')
-                    setPendingExpectedPlayers(count)
-                  }}
-                >
-                  <Text style={[styles.expectedChipText, active && styles.expectedChipTextActive]}>
-                    {count}
-                  </Text>
-                </Pressable>
-              )
-            })}
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.soloModeButton,
-              selectedGameMode === 'solo' && styles.soloModeButtonActive,
-              pressed && styles.pressed,
-            ]}
-            onPress={handleOpenSoloMode}
-          >
-            <Text style={styles.soloModeButtonText}>Solo Mode</Text>
-          </Pressable>
-        </View>
-
-        <Pressable
-          style={({ pressed }) => [
-            styles.quickActionCard,
-            styles.quickActionCardWide,
-            styles.resumeActionCard,
-            pressed && featuredSession && styles.pressed,
-            !featuredSession && styles.disabled,
-          ]}
-          onPress={() => {
-            if (featuredSession) {
-              void handleResumeSession(featuredSession)
-            }
-          }}
-          disabled={!featuredSession}
-        >
-          <Text style={styles.quickActionTitle}>Resume Active Table</Text>
-          <Text style={styles.quickActionBody}>
-            {featuredSession
-              ? 'Continue scoring where you left off.'
-              : 'Appears when you create or join a table.'}
-          </Text>
-        </Pressable>
-
-        <View style={styles.currentTableCard}>
-          {loadingSessions ? (
-            <View style={styles.loadingWrap}>
-              <ActivityIndicator color={theme.colors.accent} />
-              <Text style={styles.loadingText}>Loading active tables...</Text>
-            </View>
-          ) : featuredSession ? (
-            <>
-              <View style={styles.currentTableTop}>
-                <View style={styles.currentTableHeaderRow}>
-                  <View style={styles.currentTableCopy}>
-                    <Text style={styles.sectionCaption}>Current Table</Text>
-                    <Text style={styles.currentTableTitle}>
-                      {featuredSession.is_host ? 'Your Active Table' : 'Joined Table'}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.statePill,
-                      featuredMeta?.isReadyToFinish
-                        ? styles.statePillReady
-                        : featuredSession.total_entries > 0
-                        ? styles.statePillActive
-                        : styles.statePillWaiting,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.statePillText,
-                        featuredMeta?.isReadyToFinish
-                          ? styles.statePillReadyText
-                          : featuredSession.total_entries > 0
-                          ? styles.statePillActiveText
-                          : styles.statePillWaitingText,
-                      ]}
-                    >
-                      {featuredMeta?.statusValue ?? 'Waiting'}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.currentTableMetaRow}>
-                  {featuredSession.is_host ? (
-                    <View style={styles.currentTableMetaCopyHost}>
-                      <Text
-                        style={[
-                          styles.currentTableText,
-                          styles.currentTableMetaText,
-                          styles.currentTableMetaTextHost,
-                        ]}
-                      >
-                        {'Host sees every seat,\nincluding guests.'}
-                      </Text>
-                    </View>
-                  ) : (
-                    <Text style={[styles.currentTableText, styles.currentTableMetaText]}>
-                      The host controls the table size and final expected seat count.
-                    </Text>
-                  )}
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.joinCodeInlineChip,
-                      pressed && styles.pressed,
-                      !featuredSession.join_code && styles.disabled,
-                    ]}
-                    onPress={() => void handleCopyJoinCode(featuredSession.join_code)}
-                    disabled={!featuredSession.join_code}
-                  >
-                    <Text style={styles.joinCodeInlineLabel}>Join Code</Text>
-                    <Text style={styles.joinCodeInlineValue}>
-                      {featuredSession.join_code || 'No Code'}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.qrChip,
-                      pressed && styles.pressed,
-                      !featuredSession.join_code && styles.disabled,
-                    ]}
-                    onPress={() => setQrJoinCode(featuredSession.join_code)}
-                    disabled={!featuredSession.join_code}
-                    accessibilityRole="button"
-                    accessibilityLabel="Show join QR code"
-                  >
-                    <MaterialCommunityIcons
-                      name="qrcode"
-                      size={26}
-                      color={theme.colors.accent}
-                    />
-                  </Pressable>
-                </View>
+          <View style={styles.currentTableCard}>
+            {loadingSessions ? (
+              <View style={styles.loadingWrap}>
+                <ActivityIndicator color={theme.colors.accent} />
+                <Text style={styles.loadingText}>Loading active tables...</Text>
               </View>
-
-              <View style={styles.ribbonRow}>
-                <View style={styles.infoRibbon}>
-                  <Text style={styles.ribbonStrong}>
-                    {featuredJoinedCount} / {featuredExpectedCount} joined
-                  </Text>
-                  <Text style={styles.ribbonBody}>
-                    Saved scores: {featuredSavedCount} / {featuredExpectedCount}. End Game stays
-                    gated until every expected seat has a score.
-                  </Text>
-                </View>
-
-                <View style={styles.infoRibbon}>
-                  <Text style={styles.ribbonStrong}>Expected Players</Text>
-                  <Text style={styles.ribbonBody}>
-                    {featuredSession.is_host
-                      ? 'Host locks the table size here.'
-                      : 'Host-owned setting shown here for reference.'}
-                  </Text>
-
-                  <View style={styles.expectedRow}>
-                    {EXPECTED_PLAYER_OPTIONS.map((count) => {
-                      const active = count === featuredExpectedCount
-                      const disabled =
-                        !featuredSession.is_host || savingExpectedFor === featuredSession.id
-
-                      return (
-                        <Pressable
-                          key={count}
-                          style={({ pressed }) => [
-                            styles.expectedChip,
-                            active && styles.expectedChipActive,
-                            disabled && styles.expectedChipDisabled,
-                            pressed && !disabled && styles.pressed,
-                          ]}
-                          onPress={() => void updateExpectedPlayers(featuredSession, count)}
-                          disabled={disabled}
-                        >
-                          <Text
-                            style={[
-                              styles.expectedChipText,
-                              active && styles.expectedChipTextActive,
-                            ]}
-                          >
-                            {count}
-                          </Text>
-                        </Pressable>
-                      )
-                    })}
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.tableActionRow}>
-                <Pressable
-                  style={({ pressed }) => [styles.tableActionButton, pressed && styles.pressed]}
-                  onPress={() => void handleResumeSession(featuredSession)}
-                >
-                  <Text style={styles.tableActionButtonText}>Resume Table</Text>
-                </Pressable>
-
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.tableActionButton,
-                    styles.tableActionButtonDestructive,
-                    pressed && styles.pressed,
-                    deletingId === featuredSession.id && styles.disabled,
-                  ]}
-                  onPress={() => handleDeleteSession(featuredSession)}
-                  disabled={deletingId === featuredSession.id}
-                >
-                  <Text style={styles.tableActionButtonText}>
-                    {deletingId === featuredSession.id
-                      ? featuredSession.is_host
-                        ? 'Deleting...'
-                        : 'Leaving...'
-                      : featuredSession.is_host
-                      ? 'Delete Table'
-                      : 'Leave Table'}
-                  </Text>
-                </Pressable>
-              </View>
-            </>
-          ) : (
-            <>
-              <Text style={styles.sectionCaption}>Current Table</Text>
-              <Text style={styles.currentTableTitle}>No active table</Text>
-              <Text style={styles.currentTableText}>
-                Create a new game or join one with a 6-character message code.
-              </Text>
-            </>
-          )}
-        </View>
-
-        {additionalSessions.length ? (
-          <View style={styles.additionalSection}>
-            <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>Other Active Tables</Text>
-              <View style={styles.inlinePill}>
-                <Text style={styles.inlinePillText}>{additionalSessions.length}</Text>
-              </View>
-            </View>
-
-            {additionalSessions.map((session) => {
-              const meta = buildSessionCardMeta({
-                playerCount: session.player_count,
-                totalEntries: session.total_entries,
-                lockedCount: session.locked_count,
-              })
-
-              return (
-                <Pressable
-                  key={session.id}
-                  style={({ pressed }) => [styles.sessionRowCard, pressed && styles.pressed]}
-                  onPress={() => void handleResumeSession(session)}
-                >
-                  <View style={styles.sessionRowTop}>
-                    <View style={styles.sessionRowCopy}>
-                      <Text style={styles.sessionRowCode}>{session.join_code || 'No Code'}</Text>
-                      <Text style={styles.sessionRowMeta}>
-                        {session.is_host ? 'Host' : 'Participant'} • Updated{' '}
-                        {formatDate(session.updated_at)}
+            ) : featuredSession ? (
+              <>
+                <View style={styles.currentTableTop}>
+                  <View style={styles.currentTableHeaderRow}>
+                    <View style={styles.currentTableCopy}>
+                      <Text style={styles.sectionCaption}>Current Table</Text>
+                      <Text style={styles.currentTableTitle}>
+                        {featuredSession.is_host ? 'Your Active Table' : 'Joined Table'}
                       </Text>
                     </View>
 
                     <View
                       style={[
                         styles.statePill,
-                        meta.isReadyToFinish
+                        featuredMeta?.isReadyToFinish
                           ? styles.statePillReady
-                          : session.total_entries > 0
+                          : featuredSession.total_entries > 0
                           ? styles.statePillActive
                           : styles.statePillWaiting,
                       ]}
@@ -701,98 +506,316 @@ export default function CreateSessionScreen() {
                       <Text
                         style={[
                           styles.statePillText,
-                          meta.isReadyToFinish
+                          featuredMeta?.isReadyToFinish
                             ? styles.statePillReadyText
-                            : session.total_entries > 0
+                            : featuredSession.total_entries > 0
                             ? styles.statePillActiveText
                             : styles.statePillWaitingText,
                         ]}
                       >
-                        {meta.statusValue}
+                        {featuredMeta?.statusValue ?? 'Waiting'}
                       </Text>
                     </View>
                   </View>
 
-                  <View style={styles.sessionRowFacts}>
-                    <Text style={styles.sessionRowFact}>
-                      Players {getJoinedSeatCount(session)} / {getExpectedPlayerCount(session)}
-                    </Text>
-                    <Text style={styles.sessionRowFact}>
-                      Saved {getSavedSeatCount(session)} / {getExpectedPlayerCount(session)}
-                    </Text>
-                  </View>
-
-                  <View style={styles.sessionRowFooter}>
-                    <Text style={styles.sessionRowFooterText}>Tap row to resume</Text>
+                  <View style={styles.currentTableMetaRow}>
+                    {featuredSession.is_host ? (
+                      <View style={styles.currentTableMetaCopyHost}>
+                        <Text
+                          style={[
+                            styles.currentTableText,
+                            styles.currentTableMetaText,
+                            styles.currentTableMetaTextHost,
+                          ]}
+                        >
+                          {'Host sees every seat,\nincluding guests.'}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text style={[styles.currentTableText, styles.currentTableMetaText]}>
+                        The host controls the table size and final expected seat count.
+                      </Text>
+                    )}
 
                     <Pressable
                       style={({ pressed }) => [
-                        styles.rowDeleteButton,
+                        styles.joinCodeInlineChip,
                         pressed && styles.pressed,
-                        deletingId === session.id && styles.disabled,
+                        !featuredSession.join_code && styles.disabled,
                       ]}
-                      onPress={(event) => {
-                        handleNestedPress(event)
-                        handleDeleteSession(session)
-                      }}
-                      disabled={deletingId === session.id}
+                      onPress={() => void handleCopyJoinCode(featuredSession.join_code)}
+                      disabled={!featuredSession.join_code}
                     >
-                      <Text style={styles.rowDeleteButtonText}>
-                        {deletingId === session.id
-                          ? session.is_host
-                            ? 'Deleting...'
-                            : 'Leaving...'
-                          : session.is_host
-                          ? 'Delete'
-                          : 'Leave'}
+                      <Text style={styles.joinCodeInlineLabel}>Join Code</Text>
+                      <Text style={styles.joinCodeInlineValue}>
+                        {featuredSession.join_code || 'No Code'}
                       </Text>
                     </Pressable>
+
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.qrChip,
+                        pressed && styles.pressed,
+                        !featuredSession.join_code && styles.disabled,
+                      ]}
+                      onPress={() => setQrJoinCode(featuredSession.join_code)}
+                      disabled={!featuredSession.join_code}
+                      accessibilityRole="button"
+                      accessibilityLabel="Show join QR code"
+                    >
+                      <MaterialCommunityIcons
+                        name="qrcode"
+                        size={26}
+                        color={theme.colors.accent}
+                      />
+                    </Pressable>
                   </View>
-                </Pressable>
-              )
-            })}
+                </View>
+
+                <View style={styles.ribbonRow}>
+                  <View style={styles.infoRibbon}>
+                    <Text style={styles.ribbonStrong}>
+                      {featuredJoinedCount} / {featuredExpectedCount} joined
+                    </Text>
+                    <Text style={styles.ribbonBody}>
+                      Saved scores: {featuredSavedCount} / {featuredExpectedCount}. End Game stays
+                      gated until every expected seat has a score.
+                    </Text>
+                  </View>
+
+                  <View style={styles.infoRibbon}>
+                    <Text style={styles.ribbonStrong}>Expected Players</Text>
+                    <Text style={styles.ribbonBody}>
+                      {featuredSession.is_host
+                        ? 'Host locks the table size here.'
+                        : 'Host-owned setting shown here for reference.'}
+                    </Text>
+
+                    <View style={styles.expectedRow}>
+                      {EXPECTED_PLAYER_OPTIONS.map((count) => {
+                        const active = count === featuredExpectedCount
+                        const disabled =
+                          !featuredSession.is_host || savingExpectedFor === featuredSession.id
+
+                        return (
+                          <Pressable
+                            key={count}
+                            style={({ pressed }) => [
+                              styles.expectedChip,
+                              active && styles.expectedChipActive,
+                              disabled && styles.expectedChipDisabled,
+                              pressed && !disabled && styles.pressed,
+                            ]}
+                            onPress={() => void updateExpectedPlayers(featuredSession, count)}
+                            disabled={disabled}
+                          >
+                            <Text
+                              style={[
+                                styles.expectedChipText,
+                                active && styles.expectedChipTextActive,
+                              ]}
+                            >
+                              {count}
+                            </Text>
+                          </Pressable>
+                        )
+                      })}
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.tableActionRow}>
+                  <Pressable
+                    style={({ pressed }) => [styles.tableActionButton, pressed && styles.pressed]}
+                    onPress={() => void handleResumeSession(featuredSession)}
+                  >
+                    <Text style={styles.tableActionButtonText}>Resume Table</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.tableActionButton,
+                      styles.tableActionButtonDestructive,
+                      pressed && styles.pressed,
+                      deletingId === featuredSession.id && styles.disabled,
+                    ]}
+                    onPress={() => handleDeleteSession(featuredSession)}
+                    disabled={deletingId === featuredSession.id}
+                  >
+                    <Text style={styles.tableActionButtonText}>
+                      {deletingId === featuredSession.id
+                        ? featuredSession.is_host
+                          ? 'Deleting...'
+                          : 'Leaving...'
+                        : featuredSession.is_host
+                        ? 'Delete Table'
+                        : 'Leave Table'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={styles.sectionCaption}>Current Table</Text>
+                <Text style={styles.currentTableTitle}>No active table</Text>
+                <Text style={styles.currentTableText}>
+                  Create a new game or join one with a 6-character message code.
+                </Text>
+              </>
+            )}
           </View>
-        ) : null}
 
-        <Pressable
-          style={({ pressed }) => [styles.profileRibbon, pressed && styles.pressed]}
-          onPress={() => handleRoutePress('/profile')}
-        >
-          <View style={styles.profileRibbonCopy}>
-            <Text style={styles.profileRibbonTitle}>Profile</Text>
-            <Text style={styles.profileRibbonBody}>
-              Recent recaps, personal history, and your player snapshot live here.
-            </Text>
+          {additionalSessions.length ? (
+            <View style={styles.additionalSection}>
+              <View style={styles.sectionRow}>
+                <Text style={styles.sectionTitle}>Other Active Tables</Text>
+                <View style={styles.inlinePill}>
+                  <Text style={styles.inlinePillText}>{additionalSessions.length}</Text>
+                </View>
+              </View>
+
+              {additionalSessions.map((session) => {
+                const meta = buildSessionCardMeta({
+                  playerCount: session.player_count,
+                  totalEntries: session.total_entries,
+                  lockedCount: session.locked_count,
+                })
+
+                return (
+                  <Pressable
+                    key={session.id}
+                    style={({ pressed }) => [styles.sessionRowCard, pressed && styles.pressed]}
+                    onPress={() => void handleResumeSession(session)}
+                  >
+                    <View style={styles.sessionRowTop}>
+                      <View style={styles.sessionRowCopy}>
+                        <Text style={styles.sessionRowCode}>{session.join_code || 'No Code'}</Text>
+                        <Text style={styles.sessionRowMeta}>
+                          {session.is_host ? 'Host' : 'Participant'} • Updated{' '}
+                          {formatDate(session.updated_at)}
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.statePill,
+                          meta.isReadyToFinish
+                            ? styles.statePillReady
+                            : session.total_entries > 0
+                            ? styles.statePillActive
+                            : styles.statePillWaiting,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statePillText,
+                            meta.isReadyToFinish
+                              ? styles.statePillReadyText
+                              : session.total_entries > 0
+                              ? styles.statePillActiveText
+                              : styles.statePillWaitingText,
+                          ]}
+                        >
+                          {meta.statusValue}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.sessionRowFacts}>
+                      <Text style={styles.sessionRowFact}>
+                        Players {getJoinedSeatCount(session)} / {getExpectedPlayerCount(session)}
+                      </Text>
+                      <Text style={styles.sessionRowFact}>
+                        Saved {getSavedSeatCount(session)} / {getExpectedPlayerCount(session)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.sessionRowFooter}>
+                      <Text style={styles.sessionRowFooterText}>Tap row to resume</Text>
+
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.rowDeleteButton,
+                          pressed && styles.pressed,
+                          deletingId === session.id && styles.disabled,
+                        ]}
+                        onPress={(event) => {
+                          handleNestedPress(event)
+                          handleDeleteSession(session)
+                        }}
+                        disabled={deletingId === session.id}
+                      >
+                        <Text style={styles.rowDeleteButtonText}>
+                          {deletingId === session.id
+                            ? session.is_host
+                              ? 'Deleting...'
+                              : 'Leaving...'
+                            : session.is_host
+                            ? 'Delete'
+                            : 'Leave'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </Pressable>
+                )
+              })}
+            </View>
+          ) : null}
+
+          <Pressable
+            style={({ pressed }) => [styles.profileRibbon, pressed && styles.pressed]}
+            onPress={() => handleRoutePress('/profile')}
+          >
+            <View style={styles.profileRibbonCopy}>
+              <Text style={styles.profileRibbonTitle}>Profile</Text>
+              <Text style={styles.profileRibbonBody}>
+                Recent recaps, personal history, and your player snapshot live here.
+              </Text>
+            </View>
+            <Text style={styles.profileRibbonCta}>Open Profile</Text>
+          </Pressable>
+
+          <View style={styles.routeLinkGrid}>
+            {GAME_HUB_LINKS.map((link) => (
+              <Pressable
+                key={link.route}
+                style={({ pressed }) => [
+                  styles.routeLinkButton,
+                  pressed && styles.pressed,
+                ]}
+                onPress={() => handleRoutePress(link.route)}
+              >
+                <Text style={styles.routeLinkButtonText}>{link.label}</Text>
+              </Pressable>
+            ))}
           </View>
-          <Text style={styles.profileRibbonCta}>Open Profile</Text>
-        </Pressable>
+        </ScrollView>
+      </View>
 
-        <View style={styles.routeLinkGrid}>
-          {GAME_HUB_LINKS.map((link) => (
-            <Pressable
-              key={link.route}
-              style={({ pressed }) => [
-                styles.routeLinkButton,
-                pressed && styles.pressed,
-              ]}
-              onPress={() => handleRoutePress(link.route)}
-            >
-              <Text style={styles.routeLinkButtonText}>{link.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </ScrollView>
-
-    <JoinQrModal
-      visible={qrJoinCode !== null}
-      joinCode={qrJoinCode}
-      onClose={() => setQrJoinCode(null)}
-    />
-    </ArtBackdrop>
+      <JoinQrModal
+        visible={qrJoinCode !== null}
+        joinCode={qrJoinCode}
+        onClose={() => setQrJoinCode(null)}
+      />
+    </ImageBackground>
   )
 }
 
 const styles = StyleSheet.create({
+  pageBackground: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+
+  pageBackgroundImage: {
+    opacity: 1,
+  },
+
+  pageScrim: {
+    flex: 1,
+    backgroundColor: 'rgba(10, 15, 30, 0.76)',
+  },
+
   screen: {
     flex: 1,
     backgroundColor: 'transparent',

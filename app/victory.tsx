@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Image,
+  ImageBackground,
   Platform,
   Pressable,
   ScrollView,
@@ -33,7 +34,8 @@ import {
   buildResultsShareMessage,
   resolveVictoryWinner,
 } from '../lib/victory-results'
-import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
+
+const compareBackdrop = require('../assets/compare.png')
 
 // ── Entrance animation timing ──────────────────────────────────────────
 const WINNER_CARD_DELAY = 200
@@ -333,50 +335,232 @@ export default function VictoryScreen() {
   }
 
   return (
-    <ArtBackdrop source={backdropArt.compare}>
-      <VictoryFireworks />
+    <ImageBackground
+      source={compareBackdrop}
+      style={styles.pageBackground}
+      imageStyle={styles.pageBackgroundImage}
+      resizeMode="cover"
+    >
+      <View style={styles.pageScrim}>
+        <VictoryFireworks />
 
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: insets.bottom + 16 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        <ValeriaHeader
-          compact
-          showBack
-          title="Victory"
-          subtitle="Final standings"
-        />
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: insets.bottom + 16 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          <ValeriaHeader
+            compact
+            showBack
+            title="Victory"
+            subtitle="Final standings"
+          />
 
-        {loading ? (
-          <View style={styles.statusCard}>
-            <ActivityIndicator color={theme.colors.accent} />
-            <Text style={styles.statusTitle}>Loading final standings...</Text>
-            <Text style={styles.statusText}>
-              Pulling the locked winner and final leaderboard.
-            </Text>
-          </View>
-        ) : null}
+          {loading ? (
+            <View style={styles.statusCard}>
+              <ActivityIndicator color={theme.colors.accent} />
+              <Text style={styles.statusTitle}>Loading final standings...</Text>
+              <Text style={styles.statusText}>
+                Pulling the locked winner and final leaderboard.
+              </Text>
+            </View>
+          ) : null}
 
-        {!loading && loadError ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorTitle}>Unable to load Victory page</Text>
-            <Text style={styles.errorText}>{loadError}</Text>
+          {!loading && loadError ? (
+            <View style={styles.errorCard}>
+              <Text style={styles.errorTitle}>Unable to load Victory page</Text>
+              <Text style={styles.errorText}>{loadError}</Text>
 
-            <View style={styles.inlineButtons}>
+              <View style={styles.inlineButtons}>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.secondaryButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={() => {
+                    void loadVictoryScores()
+                  }}
+                >
+                  <Text style={styles.secondaryButtonText}>Retry</Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.primaryButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={() => router.replace('/create-session')}
+                >
+                  <Text style={styles.primaryButtonText}>Game Hub</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
+          {!loading && !loadError && loadNotice ? (
+            <View style={styles.noticeCard}>
+              <Text style={styles.noticeTitle}>Final totals</Text>
+              <Text style={styles.noticeText}>{loadNotice}</Text>
+            </View>
+          ) : null}
+
+          {!loading && !loadError && winner ? (
+            <Animated.View
+              style={[
+                styles.winnerCard,
+                {
+                  opacity: winnerCardAnim,
+                  transform: [
+                    {
+                      translateY: winnerCardAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [-30, 0],
+                      }),
+                    },
+                    {
+                      scale: winnerCardAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0.92, 1],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <Text style={styles.winnerKicker}>{'👑 '}Winner</Text>
+
+              <View style={styles.winnerTopRow}>
+                <View style={styles.winnerCopy}>
+                  <Text style={styles.winnerName}>
+                    {winner.label}
+                    {winner.isGuest ? ' (Guest)' : ''}
+                  </Text>
+                  <Text style={styles.winnerMeta}>
+                    {winner.playerId ? `${winner.playerId} - ` : ''}
+                    {winner.dukeName}
+                  </Text>
+                  <Text style={styles.winnerSupport}>Top score at this table</Text>
+                </View>
+
+                <View style={styles.scorePill}>
+                  <CountUpScore target={winner.totalScore} />
+                  <Text style={styles.scorePillLabel}>PTS</Text>
+                </View>
+              </View>
+
+              <View style={styles.winnerBottomRow}>
+                <View style={styles.winnerImageWrap}>
+                  {winner.dukeSlug && cardImages[winner.dukeSlug] ? (
+                    <Image
+                      source={cardImages[winner.dukeSlug]}
+                      style={styles.winnerImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.winnerImageFallback}>
+                      <Text style={styles.winnerImageFallbackText}>No Duke</Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={styles.winnerBadge}>
+                  <Text style={styles.winnerBadgeText}>{'👑 '}Final Rank #{winner.placement ?? 1}</Text>
+                </View>
+              </View>
+            </Animated.View>
+          ) : null}
+
+          {!loading && !loadError ? (
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>Final Leaderboard</Text>
+
+              {finalScores.length === 0 ? (
+                <Text style={styles.emptyText}>No final scores were available for this session.</Text>
+              ) : (
+                finalScores.map((entry, index) => {
+                  const rowAnim = leaderboardRowAnims[index]
+                  const animStyle = rowAnim
+                    ? {
+                        opacity: rowAnim,
+                        transform: [
+                          {
+                            translateX: rowAnim.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [60, 0],
+                            }),
+                          },
+                        ],
+                      }
+                    : {}
+
+                  return (
+                    <Animated.View key={entry.id} style={[styles.scoreRow, animStyle]}>
+                      <View style={styles.rankBadge}>
+                        <Text style={styles.rankBadgeText}>
+                          {entry.placement ?? index + 1}
+                        </Text>
+                      </View>
+
+                      <View style={styles.rowThumbWrap}>
+                        {entry.dukeSlug && cardImages[entry.dukeSlug] ? (
+                          <Image
+                            source={cardImages[entry.dukeSlug]}
+                            style={styles.rowThumb}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <View style={styles.rowThumbFallback}>
+                            <Text style={styles.rowThumbFallbackText}>No Duke</Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <View style={styles.rowMeta}>
+                        <Text style={styles.rowName}>
+                          {entry.label}
+                          {entry.isGuest ? ' (Guest)' : ''}
+                        </Text>
+                        <Text style={styles.rowSub}>
+                          {entry.playerId ? `ID: ${entry.playerId} - ` : ''}
+                          {entry.dukeName}
+                        </Text>
+                      </View>
+
+                      <Text style={styles.rowScore}>{entry.totalScore}</Text>
+                    </Animated.View>
+                  )
+                })
+              )}
+            </View>
+          ) : null}
+
+          {!loading && !loadError && finalScores.some((entry) => entry.isGuest) ? (
+            <View style={styles.guestClaimCard}>
+              <Text style={styles.guestClaimTitle}>Played as a guest?</Text>
+              <Text style={styles.guestClaimBody}>
+                Create an account and claim your guest Player ID to keep these
+                stats — the option is on the Create User screen.
+              </Text>
+            </View>
+          ) : null}
+
+          {!loading && !loadError ? (
+            <Animated.View style={[styles.inlineButtons, { opacity: buttonsAnim }]}>
               <Pressable
                 style={({ pressed }) => [
                   styles.secondaryButton,
                   pressed && styles.buttonPressed,
+                  sharing && styles.buttonDisabled,
                 ]}
-                onPress={() => {
-                  void loadVictoryScores()
-                }}
+                onPress={handleShareResults}
+                disabled={sharing}
               >
-                <Text style={styles.secondaryButtonText}>Retry</Text>
+                <Text style={styles.secondaryButtonText}>
+                  {sharing ? 'Sharing...' : 'Share Results'}
+                </Text>
               </Pressable>
 
               <Pressable
@@ -388,186 +572,11 @@ export default function VictoryScreen() {
               >
                 <Text style={styles.primaryButtonText}>Game Hub</Text>
               </Pressable>
-            </View>
-          </View>
-        ) : null}
-
-        {!loading && !loadError && loadNotice ? (
-          <View style={styles.noticeCard}>
-            <Text style={styles.noticeTitle}>Final totals</Text>
-            <Text style={styles.noticeText}>{loadNotice}</Text>
-          </View>
-        ) : null}
-
-        {!loading && !loadError && winner ? (
-          <Animated.View
-            style={[
-              styles.winnerCard,
-              {
-                opacity: winnerCardAnim,
-                transform: [
-                  {
-                    translateY: winnerCardAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [-30, 0],
-                    }),
-                  },
-                  {
-                    scale: winnerCardAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.92, 1],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            <Text style={styles.winnerKicker}>{'👑 '}Winner</Text>
-
-            <View style={styles.winnerTopRow}>
-              <View style={styles.winnerCopy}>
-                <Text style={styles.winnerName}>
-                  {winner.label}
-                  {winner.isGuest ? ' (Guest)' : ''}
-                </Text>
-                <Text style={styles.winnerMeta}>
-                  {winner.playerId ? `${winner.playerId} - ` : ''}
-                  {winner.dukeName}
-                </Text>
-                <Text style={styles.winnerSupport}>Top score at this table</Text>
-              </View>
-
-              <View style={styles.scorePill}>
-                <CountUpScore target={winner.totalScore} />
-                <Text style={styles.scorePillLabel}>PTS</Text>
-              </View>
-            </View>
-
-            <View style={styles.winnerBottomRow}>
-              <View style={styles.winnerImageWrap}>
-                {winner.dukeSlug && cardImages[winner.dukeSlug] ? (
-                  <Image
-                    source={cardImages[winner.dukeSlug]}
-                    style={styles.winnerImage}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View style={styles.winnerImageFallback}>
-                    <Text style={styles.winnerImageFallbackText}>No Duke</Text>
-                  </View>
-                )}
-              </View>
-
-              <View style={styles.winnerBadge}>
-                <Text style={styles.winnerBadgeText}>{'👑 '}Final Rank #{winner.placement ?? 1}</Text>
-              </View>
-            </View>
-          </Animated.View>
-        ) : null}
-
-        {!loading && !loadError ? (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Final Leaderboard</Text>
-
-            {finalScores.length === 0 ? (
-              <Text style={styles.emptyText}>No final scores were available for this session.</Text>
-            ) : (
-              finalScores.map((entry, index) => {
-                const rowAnim = leaderboardRowAnims[index]
-                const animStyle = rowAnim
-                  ? {
-                      opacity: rowAnim,
-                      transform: [
-                        {
-                          translateX: rowAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [60, 0],
-                          }),
-                        },
-                      ],
-                    }
-                  : {}
-
-                return (
-                  <Animated.View key={entry.id} style={[styles.scoreRow, animStyle]}>
-                    <View style={styles.rankBadge}>
-                      <Text style={styles.rankBadgeText}>
-                        {entry.placement ?? index + 1}
-                      </Text>
-                    </View>
-
-                    <View style={styles.rowThumbWrap}>
-                      {entry.dukeSlug && cardImages[entry.dukeSlug] ? (
-                        <Image
-                          source={cardImages[entry.dukeSlug]}
-                          style={styles.rowThumb}
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <View style={styles.rowThumbFallback}>
-                          <Text style={styles.rowThumbFallbackText}>No Duke</Text>
-                        </View>
-                      )}
-                    </View>
-
-                    <View style={styles.rowMeta}>
-                      <Text style={styles.rowName}>
-                        {entry.label}
-                        {entry.isGuest ? ' (Guest)' : ''}
-                      </Text>
-                      <Text style={styles.rowSub}>
-                        {entry.playerId ? `ID: ${entry.playerId} - ` : ''}
-                        {entry.dukeName}
-                      </Text>
-                    </View>
-
-                    <Text style={styles.rowScore}>{entry.totalScore}</Text>
-                  </Animated.View>
-                )
-              })
-            )}
-          </View>
-        ) : null}
-
-        {!loading && !loadError && finalScores.some((entry) => entry.isGuest) ? (
-          <View style={styles.guestClaimCard}>
-            <Text style={styles.guestClaimTitle}>Played as a guest?</Text>
-            <Text style={styles.guestClaimBody}>
-              Create an account and claim your guest Player ID to keep these
-              stats — the option is on the Create User screen.
-            </Text>
-          </View>
-        ) : null}
-
-        {!loading && !loadError ? (
-          <Animated.View style={[styles.inlineButtons, { opacity: buttonsAnim }]}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.secondaryButton,
-                pressed && styles.buttonPressed,
-                sharing && styles.buttonDisabled,
-              ]}
-              onPress={handleShareResults}
-              disabled={sharing}
-            >
-              <Text style={styles.secondaryButtonText}>
-                {sharing ? 'Sharing...' : 'Share Results'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.buttonPressed,
-              ]}
-              onPress={() => router.replace('/create-session')}
-            >
-              <Text style={styles.primaryButtonText}>Game Hub</Text>
-            </Pressable>
-          </Animated.View>
-        ) : null}
-      </ScrollView>
-    </ArtBackdrop>
+            </Animated.View>
+          ) : null}
+        </ScrollView>
+      </View>
+    </ImageBackground>
   )
 }
 
@@ -592,6 +601,20 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     fontSize: 12,
     lineHeight: 17,
+  },
+
+  pageBackground: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+
+  pageBackgroundImage: {
+    opacity: 1,
+  },
+
+  pageScrim: {
+    flex: 1,
+    backgroundColor: 'rgba(8, 12, 24, 0.72)',
   },
 
   screen: {

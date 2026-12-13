@@ -45,11 +45,6 @@ export const theme = {
     silverBright: '#ECEEF4',
     silverSoft: 'rgba(201, 205, 216, 0.42)',
     silverFaint: 'rgba(201, 205, 216, 0.18)',
-
-    // One scrim over every piece of backdrop art so text reads the same on
-    // every screen. "dense" is for data-heavy screens.
-    backdropScrim: 'rgba(10, 12, 28, 0.78)',
-    backdropScrimDense: 'rgba(10, 12, 28, 0.9)',
   },
 
   spacing: {

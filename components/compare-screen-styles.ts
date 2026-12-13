@@ -2,6 +2,20 @@ import { StyleSheet } from 'react-native'
 import { theme } from '../constants/theme'
 
 export const compareScreenStyles = StyleSheet.create({
+  pageBackground: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+
+  pageBackgroundImage: {
+    opacity: 1,
+  },
+
+  pageScrim: {
+    flex: 1,
+    backgroundColor: 'rgba(10, 15, 30, 0.74)',
+  },
+
   screen: {
     flex: 1,
     backgroundColor: 'transparent',

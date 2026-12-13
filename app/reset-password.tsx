@@ -18,7 +18,6 @@ import * as Linking from 'expo-linking'
 import { router } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle'
-import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 import { theme } from '../constants/theme'
 import { Alert } from '../lib/themed-alert'
 import {
@@ -161,116 +160,114 @@ export default function ResetPasswordScreen() {
   const formDisabled = checkingLink || saving || !recoveryReady
 
   return (
-    <ArtBackdrop source={backdropArt.citizen}>
-      <SafeAreaView style={styles.container}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          showsVerticalScrollIndicator={false}
+          automaticallyAdjustKeyboardInsets
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
         >
-          <ScrollView
-            ref={scrollRef}
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-            showsVerticalScrollIndicator={false}
-            automaticallyAdjustKeyboardInsets
-            onScroll={handleScroll}
-            scrollEventThrottle={16}
-          >
-            <View style={styles.content}>
-              <View style={styles.heroCard}>
-                <View style={styles.logoFrame}>
-                  <Image source={logo} style={styles.logo} resizeMode="contain" />
-                </View>
-
-                <Text style={styles.kicker}>Valeria Score</Text>
-                <Text style={styles.title}>Reset Password</Text>
-                <Text style={styles.subtitle}>{statusMessage}</Text>
+          <View style={styles.content}>
+            <View style={styles.heroCard}>
+              <View style={styles.logoFrame}>
+                <Image source={logo} style={styles.logo} resizeMode="contain" />
               </View>
 
-              <View style={styles.formCard}>
-                {checkingLink ? (
-                  <View style={styles.loadingState}>
-                    <ActivityIndicator color="#AF92F5" size="large" />
-                    <Text style={styles.loadingText}>Opening your recovery link...</Text>
-                  </View>
-                ) : (
-                  <>
-                    <View ref={setFieldRef('password')} collapsable={false}>
-                      <Text style={styles.label}>New Password</Text>
-                      <TextInput
-                        value={password}
-                        onChangeText={setPassword}
-                        onFocus={() => scrollFieldIntoView('password')}
-                        secureTextEntry={!passwordsVisible}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        placeholder="At least 6 characters"
-                        placeholderTextColor="#A79BC9"
-                        style={[styles.input, styles.passwordInput]}
-                        editable={!formDisabled}
-                      />
-                      <PasswordVisibilityToggle
-                        visible={passwordsVisible}
-                        onPress={() => setPasswordsVisible((prev) => !prev)}
-                        disabled={formDisabled}
-                        hiddenLabel="Show passwords"
-                        visibleLabel="Hide passwords"
-                      />
-                    </View>
-
-                    <View ref={setFieldRef('confirmPassword')} collapsable={false}>
-                      <Text style={styles.label}>Confirm Password</Text>
-                      <TextInput
-                        value={confirmPassword}
-                        onChangeText={setConfirmPassword}
-                        onFocus={() => scrollFieldIntoView('confirmPassword')}
-                        secureTextEntry={!passwordsVisible}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        placeholder="Re-enter your password"
-                        placeholderTextColor="#A79BC9"
-                        style={[styles.input, styles.passwordInput]}
-                        editable={!formDisabled}
-                      />
-                      <PasswordVisibilityToggle
-                        visible={passwordsVisible}
-                        onPress={() => setPasswordsVisible((prev) => !prev)}
-                        disabled={formDisabled}
-                        hiddenLabel="Show passwords"
-                        visibleLabel="Hide passwords"
-                      />
-                    </View>
-
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.primaryButton,
-                        pressed && styles.pressed,
-                        formDisabled && styles.buttonDisabled,
-                      ]}
-                      onPress={handleResetPassword}
-                      disabled={formDisabled}
-                    >
-                      <Text style={styles.primaryButtonText}>
-                        {saving ? 'Saving Password...' : 'Save New Password'}
-                      </Text>
-                    </Pressable>
-                  </>
-                )}
-
-                <Pressable
-                  style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-                  onPress={() => router.replace('/login')}
-                  disabled={saving}
-                >
-                  <Text style={styles.secondaryButtonText}>Back to Login</Text>
-                </Pressable>
-              </View>
+              <Text style={styles.kicker}>Valeria Score</Text>
+              <Text style={styles.title}>Reset Password</Text>
+              <Text style={styles.subtitle}>{statusMessage}</Text>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </ArtBackdrop>
+
+            <View style={styles.formCard}>
+              {checkingLink ? (
+                <View style={styles.loadingState}>
+                  <ActivityIndicator color="#AF92F5" size="large" />
+                  <Text style={styles.loadingText}>Opening your recovery link...</Text>
+                </View>
+              ) : (
+                <>
+                  <View ref={setFieldRef('password')} collapsable={false}>
+                    <Text style={styles.label}>New Password</Text>
+                    <TextInput
+                      value={password}
+                      onChangeText={setPassword}
+                      onFocus={() => scrollFieldIntoView('password')}
+                      secureTextEntry={!passwordsVisible}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      placeholder="At least 6 characters"
+                      placeholderTextColor="#A79BC9"
+                      style={[styles.input, styles.passwordInput]}
+                      editable={!formDisabled}
+                    />
+                    <PasswordVisibilityToggle
+                      visible={passwordsVisible}
+                      onPress={() => setPasswordsVisible((prev) => !prev)}
+                      disabled={formDisabled}
+                      hiddenLabel="Show passwords"
+                      visibleLabel="Hide passwords"
+                    />
+                  </View>
+
+                  <View ref={setFieldRef('confirmPassword')} collapsable={false}>
+                    <Text style={styles.label}>Confirm Password</Text>
+                    <TextInput
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      onFocus={() => scrollFieldIntoView('confirmPassword')}
+                      secureTextEntry={!passwordsVisible}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      placeholder="Re-enter your password"
+                      placeholderTextColor="#A79BC9"
+                      style={[styles.input, styles.passwordInput]}
+                      editable={!formDisabled}
+                    />
+                    <PasswordVisibilityToggle
+                      visible={passwordsVisible}
+                      onPress={() => setPasswordsVisible((prev) => !prev)}
+                      disabled={formDisabled}
+                      hiddenLabel="Show passwords"
+                      visibleLabel="Hide passwords"
+                    />
+                  </View>
+
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.primaryButton,
+                      pressed && styles.pressed,
+                      formDisabled && styles.buttonDisabled,
+                    ]}
+                    onPress={handleResetPassword}
+                    disabled={formDisabled}
+                  >
+                    <Text style={styles.primaryButtonText}>
+                      {saving ? 'Saving Password...' : 'Save New Password'}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+
+              <Pressable
+                style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+                onPress={() => router.replace('/login')}
+                disabled={saving}
+              >
+                <Text style={styles.secondaryButtonText}>Back to Login</Text>
+              </Pressable>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   )
 }
 
@@ -280,6 +277,7 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
+    backgroundColor: '#140F1F',
   },
   scrollContent: {
     flexGrow: 1,
