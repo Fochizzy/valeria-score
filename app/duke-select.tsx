@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 import DukePicker from '../components/DukePicker'
 import { cards } from '../data/cards'
 import { cardImages } from '../data/cardImages'
@@ -127,114 +128,125 @@ export default function DukeSelectScreen() {
 
   if (selectedCard) {
     return (
-      <View style={styles.screen}>
-        <View
-          style={[
-            styles.content,
-            styles.selectedContent,
-            {
-              paddingTop: insets.top + 6,
-              paddingBottom: insets.bottom + 8,
-            },
-          ]}
-        >
-          {heroCard}
+      <ArtBackdrop source={backdropArt.citizen}>
+        <View style={styles.screen}>
+          <View
+            style={[
+              styles.content,
+              styles.selectedContent,
+              {
+                paddingTop: insets.top + 6,
+                paddingBottom: insets.bottom + 8,
+              },
+            ]}
+          >
+            {heroCard}
 
-          <View style={styles.selectedCard}>
-            <View
-              style={[
-                styles.selectedImageWrap,
-                selectedPreviewIsPortrait && styles.selectedImageWrapPortrait,
-              ]}
-            >
-              {cardImages[selectedCard.slug] ? (
-                <Image
-                  source={cardImages[selectedCard.slug]}
-                  style={styles.selectedImage}
-                  resizeMode={selectedPreviewIsPortrait ? 'contain' : 'cover'}
-                />
-              ) : (
-                <View style={styles.noImageState}>
-                  <Text style={styles.noImageTitle}>Image Not Found</Text>
-                  <Text style={styles.noImageText}>{selectedCard.name}</Text>
-                </View>
-              )}
-            </View>
-
-            <Text style={styles.selectedLabel}>Selected Duke</Text>
-            <Text style={styles.selectedName}>{selectedCard.name}</Text>
-
-            <View style={styles.actionRow}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  pressed && styles.buttonPressed,
+            <View style={styles.selectedCard}>
+              <View
+                style={[
+                  styles.selectedImageWrap,
+                  selectedPreviewIsPortrait && styles.selectedImageWrapPortrait,
                 ]}
-                onPress={handleUseDuke}
               >
-                <Text style={styles.primaryButtonText}>Use this Duke</Text>
-              </Pressable>
+                {cardImages[selectedCard.slug] ? (
+                  <Image
+                    source={cardImages[selectedCard.slug]}
+                    style={styles.selectedImage}
+                    resizeMode={selectedPreviewIsPortrait ? 'contain' : 'cover'}
+                  />
+                ) : (
+                  <View style={styles.noImageState}>
+                    <Text style={styles.noImageTitle}>Image Not Found</Text>
+                    <Text style={styles.noImageText}>{selectedCard.name}</Text>
+                  </View>
+                )}
+              </View>
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.ghostButton,
-                  pressed && styles.ghostButtonPressed,
-                ]}
-                onPress={() => setSelectedSlug(null)}
-              >
-                <Text style={styles.ghostButtonText}>Change</Text>
-              </Pressable>
+              <Text style={styles.selectedLabel}>Selected Duke</Text>
+              <Text style={styles.selectedName}>{selectedCard.name}</Text>
+
+              <View style={styles.actionRow}>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.primaryButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={handleUseDuke}
+                >
+                  <Text style={styles.primaryButtonText}>Use this Duke</Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.ghostButton,
+                    pressed && styles.ghostButtonPressed,
+                  ]}
+                  onPress={() => setSelectedSlug(null)}
+                >
+                  <Text style={styles.ghostButtonText}>Change</Text>
+                </Pressable>
+              </View>
             </View>
           </View>
         </View>
-      </View>
+      </ArtBackdrop>
     )
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
-      {heroCard}
+    <ArtBackdrop source={backdropArt.citizen}>
+      <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
+        {heroCard}
 
-      <View style={styles.searchCard}>
-        <TextInput
-          style={styles.search}
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search dukes"
-          placeholderTextColor={theme.colors.textMuted}
-        />
-      </View>
-
-      <ScrollView
-        style={styles.scrollArea}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingBottom: insets.bottom + 24,
-          },
-        ]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.sectionCard}>
-          <DukePicker
-            dukes={filteredDukes.map((duke) => ({
-              slug: duke.slug,
-              name: duke.name,
-            }))}
-            selectedSlug={selectedSlug}
-            onSelect={setSelectedSlug}
+        <View style={styles.searchWrap}>
+          <TextInput
+            style={styles.search}
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search dukes"
+            placeholderTextColor={theme.colors.textMuted}
+            autoCorrect={false}
+            returnKeyType="search"
+            accessibilityLabel="Search dukes"
           />
         </View>
-      </ScrollView>
-    </View>
+
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingBottom: insets.bottom + 24,
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {filteredDukes.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>No dukes match that search</Text>
+              <Text style={styles.emptyText}>Try a different name or clear the search.</Text>
+            </View>
+          ) : (
+            <DukePicker
+              dukes={filteredDukes.map((duke) => ({
+                slug: duke.slug,
+                name: duke.name,
+              }))}
+              selectedSlug={selectedSlug}
+              onSelect={setSelectedSlug}
+            />
+          )}
+        </ScrollView>
+      </View>
+    </ArtBackdrop>
   )
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.background,
   },
 
   content: {
@@ -286,13 +298,10 @@ const styles = StyleSheet.create({
   },
 
   heroTitle: {
-    color: theme.colors.text,
-    fontSize: 16,
-    fontWeight: '900',
+    ...theme.typography.headline,
+    fontSize: 26,
+    lineHeight: 32,
     textAlign: 'center',
-    lineHeight: 22,
-    letterSpacing: 3,
-    textTransform: 'uppercase',
     marginTop: 10,
   },
 
@@ -309,7 +318,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceAlt,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: theme.colors.borderAccent ?? theme.colors.accent,
+    borderColor: theme.colors.silverSoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     alignItems: 'center',
@@ -318,8 +327,8 @@ const styles = StyleSheet.create({
   },
 
   joinCodeLabel: {
-    color: theme.colors.textMuted,
-    fontSize: 8,
+    color: theme.colors.silver,
+    fontSize: 9,
     fontWeight: '900',
     textTransform: 'uppercase',
     letterSpacing: 0.7,
@@ -337,22 +346,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  searchCard: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 10,
+  searchWrap: {
     marginHorizontal: 12,
-    marginBottom: 10,
-    ...theme.shadow.card,
+    marginBottom: 4,
   },
 
   search: {
-    backgroundColor: theme.colors.backgroundAlt,
-    borderRadius: 14,
+    backgroundColor: theme.colors.surfaceAlt,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.silverFaint,
     color: theme.colors.text,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -360,13 +363,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  sectionCard: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 10,
-    ...theme.shadow.card,
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+  },
+
+  emptyTitle: {
+    ...theme.typography.headline,
+    fontSize: 18,
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+
+  emptyText: {
+    color: theme.colors.textSecondary,
+    fontSize: 14,
+    textAlign: 'center',
   },
 
   selectedCard: {
@@ -375,7 +388,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceAlt,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: theme.colors.borderAccent ?? theme.colors.accent,
+    borderColor: theme.colors.silverSoft,
     padding: 10,
     ...theme.shadow.glow,
   },
@@ -384,7 +397,9 @@ const styles = StyleSheet.create({
     width: '100%',
     flex: 1,
     minHeight: 0,
-    borderRadius: 22,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: theme.colors.silverSoft,
     overflow: 'hidden',
     backgroundColor: theme.colors.backgroundAlt,
     marginBottom: 10,
@@ -425,19 +440,18 @@ const styles = StyleSheet.create({
   },
 
   selectedLabel: {
-    color: theme.colors.textMuted,
-    fontSize: 10,
-    fontWeight: '900',
+    color: theme.colors.silver,
+    fontSize: 11,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 1.2,
     textAlign: 'center',
     marginBottom: 2,
   },
 
   selectedName: {
-    color: theme.colors.text,
-    fontSize: 22,
-    fontWeight: '900',
+    ...theme.typography.headline,
+    fontSize: 24,
     textAlign: 'center',
     lineHeight: 28,
     marginBottom: 10,
@@ -474,7 +488,7 @@ const styles = StyleSheet.create({
   },
 
   ghostButtonText: {
-    color: theme.colors.textMuted,
+    color: theme.colors.silver,
     fontSize: 14,
     fontWeight: '700',
   },

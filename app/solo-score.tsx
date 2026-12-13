@@ -828,9 +828,9 @@ const styles = StyleSheet.create({
   },
 
   sideTitle: {
+    ...theme.typography.headline,
     color: '#FFFFFF',
     fontSize: 24,
-    fontWeight: '900',
     marginBottom: 4,
   },
 

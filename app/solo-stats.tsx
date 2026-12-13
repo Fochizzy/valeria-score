@@ -46,6 +46,7 @@ import {
 } from '../lib/solo-mode'
 import { supabase } from '../lib/supabase'
 import { Alert } from '../lib/themed-alert'
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 
 type InsightRow = {
   label: string
@@ -562,172 +563,160 @@ export default function SoloStatsScreen() {
   const stackInsightRows = width < 430
 
   return (
-    <View style={styles.pageBackground}>
-      <View style={styles.pageScrim}>
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={[
-            styles.content,
-            {
-              paddingBottom: getBottomNavClearance(insets.bottom),
-            },
-          ]}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.colors.accent}
-            />
-          }
-          showsVerticalScrollIndicator={false}
-        >
-          <ValeriaHeader
-            compact
-            showBack
-            title="Solo Statistics"
-            subtitle="Separate solo win-loss trends, matchups, and scoring patterns"
-            {...manageAccountHeaderProps}
-            onRightPress={() => setAccountMenuVisible(true)}
-            rightDisabled={loggingOut}
+    <ArtBackdrop source={backdropArt.stats} dense>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingBottom: getBottomNavClearance(insets.bottom),
+          },
+        ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.colors.accent}
           />
-
-          <AnalyticsSegmentedControl
-            segments={analyticsRouteSegments}
-            activeKey="solo"
-            onChange={handleAnalyticsRouteChange}
-          />
-
-          {accessState && !accessState.canLoad ? (
-            <View style={styles.accessCard}>
-              <Text style={styles.accessTitle}>{accessState.title}</Text>
-              <Text style={styles.accessText}>{accessState.body}</Text>
-              <Pressable
-                style={({ pressed }) => [styles.accessButton, pressed && styles.buttonPressed]}
-                onPress={() => router.push(accessState.actionPath)}
-              >
-                <Text style={styles.accessButtonText}>{accessState.actionLabel}</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <>
-              {loadError ? (
-                <View style={styles.errorCard}>
-                  <Text style={styles.errorTitle}>Could not refresh solo statistics</Text>
-                  <Text style={styles.errorText}>{loadError}</Text>
-                  <Pressable
-                    style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}
-                    onPress={() => {
-                      void load()
-                    }}
-                  >
-                    <Text style={styles.retryButtonText}>Retry</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-
-              {bundle && bundle.summary.totalGames > 0 ? (
-                <>
-                  <View style={styles.statGridCard}>
-                    <Text style={styles.kicker}>Across Your Solo Campaigns</Text>
-                    <Text style={styles.cardTitle}>Solo Snapshot</Text>
-                    <View style={styles.statGrid}>
-                      {summaryTiles.map((tile) => (
-                        <View key={tile.label} style={styles.statTile}>
-                          <Text style={styles.statTileLabel}>{tile.label}</Text>
-                          <Text style={styles.statTileValue}>{tile.value}</Text>
-                          <Text style={styles.statTileHelper}>{tile.helper}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-
-                  <SoloConditionCard rows={bundle.conditionRows} stackRows={stackInsightRows} />
-
-                  <SoloInsightCard
-                    title="Win Patterns"
-                    subtitle="What is working in your solo runs"
-                    rows={winPatternRows}
-                    stackRows={stackInsightRows}
-                    noteText="Duke rankings unlock after 3 games with the same Duke."
-                    footer={
-                      bundle.strategy.winPatterns.winningCategories.length > 0
-                        ? `Your wins usually come from ${joinLabels(bundle.strategy.winPatterns.winningCategories)}.`
-                        : 'Need a few solo wins before your winning score profile appears.'
-                    }
-                  />
-
-                  <SoloInsightCard
-                    title="Risk Patterns"
-                    subtitle="Where solo games usually slip away"
-                    rows={riskPatternRows}
-                    stackRows={stackInsightRows}
-                    noteText="Dark Lord rankings unlock after 3 games against the same Duke."
-                    footer={
-                      bundle.strategy.riskPatterns.lossTrapCategory
-                        ? `Losses fall off most in ${bundle.strategy.riskPatterns.lossTrapCategory}.`
-                        : 'Need a few solo losses before your risk patterns appear.'
-                    }
-                  />
-
-                  {bundle.meta.dukelessAutomaticResults > 0 ? (
-                    <View style={styles.noticeCard}>
-                      <Text style={styles.noticeTitle}>Ranking note</Text>
-                      <Text style={styles.noticeText}>
-                        {buildDukelessRankingNote(bundle.meta.dukelessAutomaticResults)}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  <SoloMatchupsCard
-                    best={bundle.strategy.matchups.best}
-                    worst={bundle.strategy.matchups.worst}
-                    expandedMatchupKey={expandedMatchupKey}
-                    onToggleMatchup={toggleExpandedMatchup}
-                  />
-
-                  <PlayerCategoryBreakdownCard
-                    stats={bundle.categoryStats}
-                    title="Where Your Solo Points Come From"
-                    kicker="Solo Point Distribution"
-                    emptyHint="No saved solo scores yet - this fills in after solo games are tracked."
-                  />
-                </>
-              ) : !loading && !loadError ? (
-                <View style={styles.emptyCard}>
-                  <Text style={styles.emptyTitle}>No solo games saved yet</Text>
-                  <Text style={styles.emptyText}>
-                    Start a solo game from the Game Hub, then save it from the solo score screen to
-                    populate this page.
-                  </Text>
-                </View>
-              ) : null}
-            </>
-          )}
-        </ScrollView>
-
-        <ManageAccountModal
-          visible={accountMenuVisible}
-          title={manageAccountAlertCopy.title}
-          message={manageAccountAlertCopy.message}
-          actions={accountMenuActions}
-          onRequestClose={() => setAccountMenuVisible(false)}
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        <ValeriaHeader
+          compact
+          showBack
+          title="Solo Statistics"
+          subtitle="Separate solo win-loss trends, matchups, and scoring patterns"
+          {...manageAccountHeaderProps}
+          onRightPress={() => setAccountMenuVisible(true)}
+          rightDisabled={loggingOut}
         />
-      </View>
-    </View>
+
+        <AnalyticsSegmentedControl
+          segments={analyticsRouteSegments}
+          activeKey="solo"
+          onChange={handleAnalyticsRouteChange}
+        />
+
+        {accessState && !accessState.canLoad ? (
+          <View style={styles.accessCard}>
+            <Text style={styles.accessTitle}>{accessState.title}</Text>
+            <Text style={styles.accessText}>{accessState.body}</Text>
+            <Pressable
+              style={({ pressed }) => [styles.accessButton, pressed && styles.buttonPressed]}
+              onPress={() => router.push(accessState.actionPath)}
+            >
+              <Text style={styles.accessButtonText}>{accessState.actionLabel}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            {loadError ? (
+              <View style={styles.errorCard}>
+                <Text style={styles.errorTitle}>Could not refresh solo statistics</Text>
+                <Text style={styles.errorText}>{loadError}</Text>
+                <Pressable
+                  style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}
+                  onPress={() => {
+                    void load()
+                  }}
+                >
+                  <Text style={styles.retryButtonText}>Retry</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {bundle && bundle.summary.totalGames > 0 ? (
+              <>
+                <View style={styles.statGridCard}>
+                  <Text style={styles.kicker}>Across Your Solo Campaigns</Text>
+                  <Text style={styles.cardTitle}>Solo Snapshot</Text>
+                  <View style={styles.statGrid}>
+                    {summaryTiles.map((tile) => (
+                      <View key={tile.label} style={styles.statTile}>
+                        <Text style={styles.statTileLabel}>{tile.label}</Text>
+                        <Text style={styles.statTileValue}>{tile.value}</Text>
+                        <Text style={styles.statTileHelper}>{tile.helper}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
+                <SoloConditionCard rows={bundle.conditionRows} stackRows={stackInsightRows} />
+
+                <SoloInsightCard
+                  title="Win Patterns"
+                  subtitle="What is working in your solo runs"
+                  rows={winPatternRows}
+                  stackRows={stackInsightRows}
+                  noteText="Duke rankings unlock after 3 games with the same Duke."
+                  footer={
+                    bundle.strategy.winPatterns.winningCategories.length > 0
+                      ? `Your wins usually come from ${joinLabels(bundle.strategy.winPatterns.winningCategories)}.`
+                      : 'Need a few solo wins before your winning score profile appears.'
+                  }
+                />
+
+                <SoloInsightCard
+                  title="Risk Patterns"
+                  subtitle="Where solo games usually slip away"
+                  rows={riskPatternRows}
+                  stackRows={stackInsightRows}
+                  noteText="Dark Lord rankings unlock after 3 games against the same Duke."
+                  footer={
+                    bundle.strategy.riskPatterns.lossTrapCategory
+                      ? `Losses fall off most in ${bundle.strategy.riskPatterns.lossTrapCategory}.`
+                      : 'Need a few solo losses before your risk patterns appear.'
+                  }
+                />
+
+                {bundle.meta.dukelessAutomaticResults > 0 ? (
+                  <View style={styles.noticeCard}>
+                    <Text style={styles.noticeTitle}>Ranking note</Text>
+                    <Text style={styles.noticeText}>
+                      {buildDukelessRankingNote(bundle.meta.dukelessAutomaticResults)}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <SoloMatchupsCard
+                  best={bundle.strategy.matchups.best}
+                  worst={bundle.strategy.matchups.worst}
+                  expandedMatchupKey={expandedMatchupKey}
+                  onToggleMatchup={toggleExpandedMatchup}
+                />
+
+                <PlayerCategoryBreakdownCard
+                  stats={bundle.categoryStats}
+                  title="Where Your Solo Points Come From"
+                  kicker="Solo Point Distribution"
+                  emptyHint="No saved solo scores yet - this fills in after solo games are tracked."
+                />
+              </>
+            ) : !loading && !loadError ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>No solo games saved yet</Text>
+                <Text style={styles.emptyText}>
+                  Start a solo game from the Game Hub, then save it from the solo score screen to
+                  populate this page.
+                </Text>
+              </View>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+
+      <ManageAccountModal
+        visible={accountMenuVisible}
+        title={manageAccountAlertCopy.title}
+        message={manageAccountAlertCopy.message}
+        actions={accountMenuActions}
+        onRequestClose={() => setAccountMenuVisible(false)}
+      />
+    </ArtBackdrop>
   )
 }
 
 const styles = StyleSheet.create({
-  pageBackground: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-
-  pageScrim: {
-    flex: 1,
-    backgroundColor: 'rgba(6, 10, 24, 0.36)',
-  },
-
   container: {
     flex: 1,
   },

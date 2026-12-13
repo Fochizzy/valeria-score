@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '../lib/supabase'
 import { ensureProfileRow, getMyProfile } from '../lib/profile'
 import { discardCurrentTrackedRoute } from '../lib/route-history'
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 import { theme } from '../constants/theme'
 
 const logo = require('../assets/valeria_logo.png')
@@ -104,62 +105,63 @@ export default function IndexScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.content}>
-        <View style={styles.heroCard}>
-          <View style={styles.logoWrap}>
-            <Image source={logo} style={styles.logo} resizeMode="contain" />
+    <ArtBackdrop source={backdropArt.citizen}>
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.content}>
+          <View style={styles.heroCard}>
+            <View style={styles.logoWrap}>
+              <Image source={logo} style={styles.logo} resizeMode="contain" />
+            </View>
+
+            <Text style={styles.kicker}>Valeria Score</Text>
+            <Text style={styles.title}>Track Every Final Score</Text>
+            <Text style={styles.subtitle}>
+              A cleaner, faster scoring table for Valeria sessions, duke selection, and live comparison.
+            </Text>
           </View>
 
-          <Text style={styles.kicker}>Valeria Score</Text>
-          <Text style={styles.title}>Track Every Final Score</Text>
-          <Text style={styles.subtitle}>
-            A cleaner, faster scoring table for Valeria sessions, duke selection, and live comparison.
+          <View style={styles.actionsCard}>
+            <Pressable
+              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+              onPress={() => router.push('/login')}
+            >
+              <Text style={styles.primaryButtonText}>Login</Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+              onPress={() => router.push('/create-user')}
+            >
+              <Text style={styles.secondaryButtonText}>Create User</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.featureRow}>
+            {FEATURES.map((feature) => (
+              <View key={feature.title} style={styles.featureCard}>
+                <MaterialCommunityIcons
+                  name={feature.icon}
+                  size={20}
+                  color={theme.colors.primaryLight}
+                />
+                <Text style={styles.featureTitle}>{feature.title}</Text>
+                <Text style={styles.featureBody}>{feature.body}</Text>
+              </View>
+            ))}
+          </View>
+
+          <Text style={styles.footerText}>
+            A fan-made companion for Valeria: Card Kingdoms
           </Text>
         </View>
-
-        <View style={styles.actionsCard}>
-          <Pressable
-            style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-            onPress={() => router.push('/login')}
-          >
-            <Text style={styles.primaryButtonText}>Login</Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-            onPress={() => router.push('/create-user')}
-          >
-            <Text style={styles.secondaryButtonText}>Create User</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.featureRow}>
-          {FEATURES.map((feature) => (
-            <View key={feature.title} style={styles.featureCard}>
-              <MaterialCommunityIcons
-                name={feature.icon}
-                size={20}
-                color={theme.colors.primaryLight}
-              />
-              <Text style={styles.featureTitle}>{feature.title}</Text>
-              <Text style={styles.featureBody}>{feature.body}</Text>
-            </View>
-          ))}
-        </View>
-
-        <Text style={styles.footerText}>
-          A fan-made companion for Valeria: Card Kingdoms
-        </Text>
-      </View>
-    </SafeAreaView>
+      </SafeAreaView>
+    </ArtBackdrop>
   )
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.background,
   },
   content: {
     flex: 1,
@@ -212,10 +214,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   title: {
-    color: theme.colors.text,
-    fontFamily: theme.fonts.display,
+    ...theme.typography.headline,
     fontSize: 30,
-    fontWeight: '900',
     textAlign: 'center',
     marginBottom: 8,
   },

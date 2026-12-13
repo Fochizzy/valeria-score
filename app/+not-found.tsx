@@ -92,9 +92,8 @@ const styles = StyleSheet.create({
     ...theme.shadow.glow,
   },
   title: {
-    color: theme.colors.text,
+    ...theme.typography.headline,
     fontSize: 24,
-    fontWeight: '900',
     textAlign: 'center',
   },
   body: {

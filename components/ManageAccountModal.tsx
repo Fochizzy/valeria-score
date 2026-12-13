@@ -138,9 +138,9 @@ const styles = StyleSheet.create({
   },
 
   title: {
+    ...theme.typography.headline,
     color: '#FFFFFF',
     fontSize: 22,
-    fontWeight: '900',
     marginBottom: 6,
     paddingRight: 36,
   },

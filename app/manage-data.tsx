@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFocusEffect } from '@react-navigation/native'
 import {
   Image,
-  ImageBackground,
   Platform,
   Pressable,
   RefreshControl,
@@ -61,9 +60,9 @@ import {
 } from '../lib/solo-stats'
 import { supabase } from '../lib/supabase'
 import { Alert } from '../lib/themed-alert'
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 
 const logo = require('../assets/valeria_logo.png')
-const accountBackdrop = require('../assets/Deletion Page.png')
 const DISPLAY_FONT = Platform.select({
   ios: 'Georgia',
   android: 'serif',
@@ -700,288 +699,281 @@ export default function ManageDataScreen() {
 
   return (
     <View style={styles.screen}>
-      <ImageBackground
-        source={accountBackdrop}
-        style={styles.backdrop}
-        imageStyle={styles.backdropImage}
-        resizeMode="cover"
-      >
-        <View style={styles.backdropTint}>
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.content}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={theme.colors.accent}
-              />
-            }
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.heroSection}>
-              <View style={styles.logoCrop}>
-                <Image source={logo} style={styles.logo} resizeMode="contain" />
-              </View>
-              <Text style={styles.brandWord}>Account</Text>
-              <Text style={styles.heroSubtitle}>
-                Review guest profiles, finished games, and the account data tied to your
-                scoring history.
+      <ArtBackdrop source={backdropArt.account}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.colors.accent}
+            />
+          }
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.heroSection}>
+            <View style={styles.logoCrop}>
+              <Image source={logo} style={styles.logo} resizeMode="contain" />
+            </View>
+            <Text style={styles.brandWord}>Account</Text>
+            <Text style={styles.heroSubtitle}>
+              Review guest profiles, finished games, and the account data tied to your
+              scoring history.
+            </Text>
+          </View>
+
+          <View style={styles.cardsStack}>
+            <View style={styles.summaryCard}>
+              <Text style={styles.summaryLabel}>Manage Your Account</Text>
+              <Text style={styles.summaryBody}>
+                Keep cleanup tools in one place without breaking the visual language of the
+                rest of the app.
               </Text>
+
+              <View style={styles.summaryStats}>
+                <View style={styles.summaryPill}>
+                  <Text style={styles.summaryValue}>{guestCount}</Text>
+                  <Text style={styles.summaryPillLabel}>Guests</Text>
+                </View>
+
+                <View style={styles.summaryPill}>
+                  <Text style={styles.summaryValue}>{sessionCount}</Text>
+                  <Text style={styles.summaryPillLabel}>Games</Text>
+                </View>
+              </View>
             </View>
 
-            <View style={styles.cardsStack}>
-              <View style={styles.summaryCard}>
-                <Text style={styles.summaryLabel}>Manage Your Account</Text>
-                <Text style={styles.summaryBody}>
-                  Keep cleanup tools in one place without breaking the visual language of the
-                  rest of the app.
-                </Text>
-
-                <View style={styles.summaryStats}>
-                  <View style={styles.summaryPill}>
-                    <Text style={styles.summaryValue}>{guestCount}</Text>
-                    <Text style={styles.summaryPillLabel}>Guests</Text>
-                  </View>
-
-                  <View style={styles.summaryPill}>
-                    <Text style={styles.summaryValue}>{sessionCount}</Text>
-                    <Text style={styles.summaryPillLabel}>Games</Text>
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.sectionsColumn}>
-                <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <View style={styles.sectionIconWrap}>
-                    <MaterialCommunityIcons
-                      name="account-group"
-                      size={18}
-                      color={theme.colors.accent}
-                    />
-                  </View>
-
-                  <View style={styles.sectionHeaderCopy}>
-                    <Text style={styles.sectionTitle}>Guest Profiles</Text>
-                    <Text style={styles.sectionSubtitle}>
-                      Guest profiles you created. Shared viewers can open them on Profile, but only you can delete them here.
-                    </Text>
-                  </View>
-                </View>
-
-                {guestProfiles.length === 0 ? (
-                  <View style={styles.emptyPanel}>
-                    <Text style={styles.emptyTitle}>No guest profiles yet</Text>
-                    <Text style={styles.emptyText}>
-                      Guest profiles you create during sessions will show up here for owner-only cleanup.
-                    </Text>
-                  </View>
-                ) : (
-                  guestProfiles.map((guest) => {
-                    const labels = getGuestProfileLabels(guest.display_name, guest.public_player_id)
-
-                    return (
-                      <View key={guest.id} style={styles.entryPanel}>
-                        <View style={styles.entryMetaCard}>
-                          <Text style={styles.entryLabel}>Guest Profile</Text>
-                          <Text style={styles.entryTitle}>{labels.title}</Text>
-                          {labels.subtitle ? (
-                            <Text style={styles.entrySub}>{labels.subtitle}</Text>
-                          ) : null}
-                        </View>
-
-                        <Pressable
-                          style={({ pressed }) => [
-                            styles.utilityButton,
-                            styles.utilityButtonDanger,
-                            pressed && styles.buttonPressed,
-                            working && styles.buttonDisabled,
-                          ]}
-                          onPress={() => handleDeleteGuestProfile(guest.id, labels.title)}
-                          disabled={working}
-                        >
-                          <Text style={styles.utilityButtonText}>Delete</Text>
-                        </Pressable>
-                      </View>
-                    )
-                  })
-                )}
-              </View>
-
+            <View style={styles.sectionsColumn}>
               <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <View style={styles.sectionIconWrap}>
-                    <MaterialCommunityIcons
-                      name="sword-cross"
-                      size={18}
-                      color={theme.colors.accent}
-                    />
-                  </View>
-
-                  <View style={styles.sectionHeaderCopy}>
-                    <Text style={styles.sectionTitle}>Completed Games</Text>
-                    <Text style={styles.sectionSubtitle}>
-                      Finished games and solo runs tied to your account. Tap to open or hold for actions.
-                    </Text>
-                  </View>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionIconWrap}>
+                  <MaterialCommunityIcons
+                    name="account-group"
+                    size={18}
+                    color={theme.colors.accent}
+                  />
                 </View>
 
-                {historyItems.length > 0 ? (
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.exportCsvButton,
-                      pressed && styles.buttonPressed,
-                      exportingCsv && styles.exportCsvButtonBusy,
-                    ]}
-                    onPress={() => void handleExportHistoryCsv()}
-                    disabled={exportingCsv}
-                    accessibilityRole="button"
-                    accessibilityLabel="Export game history as CSV"
-                  >
-                    <MaterialCommunityIcons
-                      name="file-delimited-outline"
-                      size={16}
-                      color={theme.colors.accent}
-                    />
-                    <Text style={styles.exportCsvButtonText}>
-                      {exportingCsv ? 'Exporting...' : 'Export CSV'}
-                    </Text>
-                  </Pressable>
-                ) : null}
+                <View style={styles.sectionHeaderCopy}>
+                  <Text style={styles.sectionTitle}>Guest Profiles</Text>
+                  <Text style={styles.sectionSubtitle}>
+                    Guest profiles you created. Shared viewers can open them on Profile, but only you can delete them here.
+                  </Text>
+                </View>
+              </View>
 
-                {historyItems.length === 0 ? (
-                  <View style={styles.emptyPanel}>
-                    <Text style={styles.emptyTitle}>No finished games yet</Text>
-                    <Text style={styles.emptyText}>
-                      Completed multiplayer games and saved solo runs will appear here.
-                    </Text>
-                  </View>
-                ) : (
-                  historyItems.slice(0, visibleHistoryCount).map((item) => {
-                    const copy = buildHistoryCardCopy(item)
-                    const pressKey = `${item.kind}:${item.id}`
+              {guestProfiles.length === 0 ? (
+                <View style={styles.emptyPanel}>
+                  <Text style={styles.emptyTitle}>No guest profiles yet</Text>
+                  <Text style={styles.emptyText}>
+                    Guest profiles you create during sessions will show up here for owner-only cleanup.
+                  </Text>
+                </View>
+              ) : (
+                guestProfiles.map((guest) => {
+                  const labels = getGuestProfileLabels(guest.display_name, guest.public_player_id)
 
-                    return (
-                    <View key={pressKey} style={styles.entryPanel}>
+                  return (
+                    <View key={guest.id} style={styles.entryPanel}>
+                      <View style={styles.entryMetaCard}>
+                        <Text style={styles.entryLabel}>Guest Profile</Text>
+                        <Text style={styles.entryTitle}>{labels.title}</Text>
+                        {labels.subtitle ? (
+                          <Text style={styles.entrySub}>{labels.subtitle}</Text>
+                        ) : null}
+                      </View>
+
                       <Pressable
                         style={({ pressed }) => [
-                          styles.entryMetaCard,
-                          styles.completedGameSurface,
+                          styles.utilityButton,
+                          styles.utilityButtonDanger,
                           pressed && styles.buttonPressed,
+                          working && styles.buttonDisabled,
                         ]}
-                        onPress={() => {
-                          if (longPressHistoryIdRef.current === pressKey) {
-                            longPressHistoryIdRef.current = null
-                            return
-                          }
-
-                          handleOpenHistoryItem(item)
-                        }}
-                        onLongPress={() => {
-                          longPressHistoryIdRef.current = pressKey
-                          setSelectedHistoryItem(item)
-                        }}
-                        delayLongPress={350}
+                        onPress={() => handleDeleteGuestProfile(guest.id, labels.title)}
+                        disabled={working}
                       >
-                        <Text style={styles.entryLabel}>{copy.label}</Text>
-                        <Text style={styles.entryTitle}>{copy.title}</Text>
-                        <Text style={styles.entrySub}>{copy.subtitle}</Text>
+                        <Text style={styles.utilityButtonText}>Delete</Text>
                       </Pressable>
-
-                      <View style={styles.utilityHint}>
-                        <Text style={styles.utilityHintText}>Hold</Text>
-                        <Text style={styles.utilityHintSub}>Menu</Text>
-                      </View>
                     </View>
-                    )
-                  })
-                )}
+                  )
+                })
+              )}
+            </View>
 
-                {historyItems.length > visibleHistoryCount ? (
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.showMoreButton,
-                      pressed && styles.buttonPressed,
-                    ]}
-                    onPress={() => setVisibleHistoryCount((count) => count + 20)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Show more completed games"
-                  >
-                    <Text style={styles.showMoreButtonText}>
-                      Show more ({historyItems.length - visibleHistoryCount} remaining)
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionIconWrap}>
+                  <MaterialCommunityIcons
+                    name="sword-cross"
+                    size={18}
+                    color={theme.colors.accent}
+                  />
+                </View>
 
-                <View style={[styles.sectionCard, styles.dangerCard]}>
-                  <View style={styles.sectionHeader}>
-                    <View style={[styles.sectionIconWrap, styles.dangerIconWrap]}>
-                      <MaterialCommunityIcons name="alert" size={18} color="#FFD0D8" />
-                    </View>
-
-                    <View style={styles.sectionHeaderCopy}>
-                      <Text style={[styles.sectionTitle, styles.dangerTitle]}>Danger Zone</Text>
-                      <Text style={[styles.sectionSubtitle, styles.dangerSubtitle]}>
-                        Permanent actions that remove history or the full account.
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.dangerAction,
-                      pressed && styles.buttonPressed,
-                      working && styles.buttonDisabled,
-                    ]}
-                    onPress={removeMyHistory}
-                    disabled={working}
-                  >
-                    <View style={[styles.actionBadge, styles.actionBadgeMuted]}>
-                      <MaterialCommunityIcons name="history" size={18} color="#FFC4D0" />
-                    </View>
-
-                    <View style={styles.actionCopy}>
-                      <Text style={styles.actionTitle}>Remove Me From All Games</Text>
-                      <Text style={styles.actionText}>
-                        Completed recaps stay shared, but your player ID becomes Mx. Doe and
-                        unfinished participation is removed.
-                      </Text>
-                    </View>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.dangerAction,
-                      styles.dangerActionStrong,
-                      pressed && styles.buttonPressed,
-                      working && styles.buttonDisabled,
-                    ]}
-                    onPress={deleteMyAccount}
-                    disabled={working}
-                  >
-                    <View style={[styles.actionBadge, styles.actionBadgeStrong]}>
-                      <MaterialCommunityIcons
-                        name="trash-can-outline"
-                        size={18}
-                        color="#FFE3E8"
-                      />
-                    </View>
-
-                    <View style={styles.actionCopy}>
-                      <Text style={styles.actionTitle}>Delete My Account & Data</Text>
-                      <Text style={styles.actionText}>
-                        Permanently remove your profile, sessions, and linked records.
-                      </Text>
-                    </View>
-                  </Pressable>
+                <View style={styles.sectionHeaderCopy}>
+                  <Text style={styles.sectionTitle}>Completed Games</Text>
+                  <Text style={styles.sectionSubtitle}>
+                    Finished games and solo runs tied to your account. Tap to open or hold for actions.
+                  </Text>
                 </View>
               </View>
+
+              {historyItems.length > 0 ? (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.exportCsvButton,
+                    pressed && styles.buttonPressed,
+                    exportingCsv && styles.exportCsvButtonBusy,
+                  ]}
+                  onPress={() => void handleExportHistoryCsv()}
+                  disabled={exportingCsv}
+                  accessibilityRole="button"
+                  accessibilityLabel="Export game history as CSV"
+                >
+                  <MaterialCommunityIcons
+                    name="file-delimited-outline"
+                    size={16}
+                    color={theme.colors.accent}
+                  />
+                  <Text style={styles.exportCsvButtonText}>
+                    {exportingCsv ? 'Exporting...' : 'Export CSV'}
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              {historyItems.length === 0 ? (
+                <View style={styles.emptyPanel}>
+                  <Text style={styles.emptyTitle}>No finished games yet</Text>
+                  <Text style={styles.emptyText}>
+                    Completed multiplayer games and saved solo runs will appear here.
+                  </Text>
+                </View>
+              ) : (
+                historyItems.slice(0, visibleHistoryCount).map((item) => {
+                  const copy = buildHistoryCardCopy(item)
+                  const pressKey = `${item.kind}:${item.id}`
+
+                  return (
+                  <View key={pressKey} style={styles.entryPanel}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.entryMetaCard,
+                        styles.completedGameSurface,
+                        pressed && styles.buttonPressed,
+                      ]}
+                      onPress={() => {
+                        if (longPressHistoryIdRef.current === pressKey) {
+                          longPressHistoryIdRef.current = null
+                          return
+                        }
+
+                        handleOpenHistoryItem(item)
+                      }}
+                      onLongPress={() => {
+                        longPressHistoryIdRef.current = pressKey
+                        setSelectedHistoryItem(item)
+                      }}
+                      delayLongPress={350}
+                    >
+                      <Text style={styles.entryLabel}>{copy.label}</Text>
+                      <Text style={styles.entryTitle}>{copy.title}</Text>
+                      <Text style={styles.entrySub}>{copy.subtitle}</Text>
+                    </Pressable>
+
+                    <View style={styles.utilityHint}>
+                      <Text style={styles.utilityHintText}>Hold</Text>
+                      <Text style={styles.utilityHintSub}>Menu</Text>
+                    </View>
+                  </View>
+                  )
+                })
+              )}
+
+              {historyItems.length > visibleHistoryCount ? (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.showMoreButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={() => setVisibleHistoryCount((count) => count + 20)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Show more completed games"
+                >
+                  <Text style={styles.showMoreButtonText}>
+                    Show more ({historyItems.length - visibleHistoryCount} remaining)
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
-          </ScrollView>
-        </View>
-      </ImageBackground>
+
+              <View style={[styles.sectionCard, styles.dangerCard]}>
+                <View style={styles.sectionHeader}>
+                  <View style={[styles.sectionIconWrap, styles.dangerIconWrap]}>
+                    <MaterialCommunityIcons name="alert" size={18} color="#FFD0D8" />
+                  </View>
+
+                  <View style={styles.sectionHeaderCopy}>
+                    <Text style={[styles.sectionTitle, styles.dangerTitle]}>Danger Zone</Text>
+                    <Text style={[styles.sectionSubtitle, styles.dangerSubtitle]}>
+                      Permanent actions that remove history or the full account.
+                    </Text>
+                  </View>
+                </View>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.dangerAction,
+                    pressed && styles.buttonPressed,
+                    working && styles.buttonDisabled,
+                  ]}
+                  onPress={removeMyHistory}
+                  disabled={working}
+                >
+                  <View style={[styles.actionBadge, styles.actionBadgeMuted]}>
+                    <MaterialCommunityIcons name="history" size={18} color="#FFC4D0" />
+                  </View>
+
+                  <View style={styles.actionCopy}>
+                    <Text style={styles.actionTitle}>Remove Me From All Games</Text>
+                    <Text style={styles.actionText}>
+                      Completed recaps stay shared, but your player ID becomes Mx. Doe and
+                      unfinished participation is removed.
+                    </Text>
+                  </View>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.dangerAction,
+                    styles.dangerActionStrong,
+                    pressed && styles.buttonPressed,
+                    working && styles.buttonDisabled,
+                  ]}
+                  onPress={deleteMyAccount}
+                  disabled={working}
+                >
+                  <View style={[styles.actionBadge, styles.actionBadgeStrong]}>
+                    <MaterialCommunityIcons
+                      name="trash-can-outline"
+                      size={18}
+                      color="#FFE3E8"
+                    />
+                  </View>
+
+                  <View style={styles.actionCopy}>
+                    <Text style={styles.actionTitle}>Delete My Account & Data</Text>
+                    <Text style={styles.actionText}>
+                      Permanently remove your profile, sessions, and linked records.
+                    </Text>
+                  </View>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </ArtBackdrop>
 
       <ActionDialogModal
         visible={Boolean(selectedHistoryItem)}
@@ -1009,19 +1001,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.background,
-  },
-
-  backdrop: {
-    flex: 1,
-  },
-
-  backdropImage: {
-    opacity: 0.98,
-  },
-
-  backdropTint: {
-    flex: 1,
-    backgroundColor: 'rgba(10, 15, 30, 0.7)',
   },
 
   scroll: {

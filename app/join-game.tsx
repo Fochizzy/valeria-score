@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react'
 import {
-  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,9 +11,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 
 import ValeriaHeader from '../components/ValeriaHeader'
 import { joinSessionByCode } from '../lib/sessions'
+import { theme } from '../constants/theme'
 import { Alert } from '../lib/themed-alert'
-
-const citizenBackdrop = require('../assets/Citizen Backdrop.png')
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 
 export default function JoinGameScreen() {
   const router = useRouter()
@@ -66,104 +65,86 @@ export default function JoinGameScreen() {
   }
 
   return (
-    <ImageBackground
-      source={citizenBackdrop}
-      style={styles.pageBackground}
-      imageStyle={styles.pageBackgroundImage}
-      resizeMode="cover"
-    >
-      <View style={styles.pageScrim}>
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <ValeriaHeader
-            compact
-            showBack
-            title="Join Game"
-            subtitle="Paste a 6-character code"
+    <ArtBackdrop source={backdropArt.citizen}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <ValeriaHeader
+          compact
+          showBack
+          title="Join Game"
+          subtitle="Paste a 6-character code"
+        />
+
+        <View style={styles.heroCard}>
+          <Text style={styles.kicker}>Session Entry</Text>
+          <Text style={styles.heroTitle}>Reconnect To A Table</Text>
+          <Text style={styles.heroSubtitle}>
+            Paste the 6-character code from your message to jump back into a live Valeria session.
+          </Text>
+        </View>
+
+        <View style={styles.formCard}>
+          <Text style={styles.label}>Join Code</Text>
+
+          <TextInput
+            value={normalizedCode}
+            onChangeText={handlePasteClean}
+            placeholder="Enter 6-character code"
+            placeholderTextColor="#8E7FA8"
+            autoCapitalize="characters"
+            autoCorrect={false}
+            textContentType="oneTimeCode"
+            autoComplete="sms-otp"
+            importantForAutofill="yes"
+            maxLength={6}
+            style={styles.input}
+            returnKeyType="done"
+            onSubmitEditing={handleJoin}
           />
 
-          <View style={styles.heroCard}>
-            <Text style={styles.kicker}>Session Entry</Text>
-            <Text style={styles.heroTitle}>Reconnect To A Table</Text>
-            <Text style={styles.heroSubtitle}>
-              Paste the 6-character code from your message to jump back into a live Valeria session.
-            </Text>
-          </View>
+          <Text style={styles.qrHint}>
+            Got a table QR code? Scan it with your camera to join instantly.
+          </Text>
 
-          <View style={styles.formCard}>
-            <Text style={styles.label}>Join Code</Text>
+          <View style={styles.buttonRow}>
+            <Pressable
+              style={[styles.secondaryButton]}
+              onPress={() => setJoinCode('')}
+              disabled={loading}
+            >
+              <Text style={styles.secondaryButtonText}>Clear</Text>
+            </Pressable>
 
-            <TextInput
-              value={normalizedCode}
-              onChangeText={handlePasteClean}
-              placeholder="Enter 6-character code"
-              placeholderTextColor="#8E7FA8"
-              autoCapitalize="characters"
-              autoCorrect={false}
-              textContentType="oneTimeCode"
-              autoComplete="sms-otp"
-              importantForAutofill="yes"
-              maxLength={6}
-              style={styles.input}
-              returnKeyType="done"
-              onSubmitEditing={handleJoin}
-            />
-
-            <Text style={styles.qrHint}>
-              Got a table QR code? Scan it with your camera to join instantly.
-            </Text>
-
-            <View style={styles.buttonRow}>
-              <Pressable
-                style={[styles.secondaryButton]}
-                onPress={() => setJoinCode('')}
-                disabled={loading}
-              >
-                <Text style={styles.secondaryButtonText}>Clear</Text>
-              </Pressable>
-
-              <Pressable
+            <Pressable
+              style={[
+                styles.primaryButton,
+                (loading || normalizedCode.length !== 6) && styles.primaryButtonDisabled,
+              ]}
+              onPress={handleJoin}
+              disabled={loading || normalizedCode.length !== 6}
+            >
+              <Text
                 style={[
-                  styles.primaryButton,
-                  (loading || normalizedCode.length !== 6) && styles.primaryButtonDisabled,
+                  styles.primaryButtonText,
+                  (loading || normalizedCode.length !== 6) &&
+                    styles.primaryButtonTextDisabled,
                 ]}
-                onPress={handleJoin}
-                disabled={loading || normalizedCode.length !== 6}
               >
-                <Text
-                  style={[
-                    styles.primaryButtonText,
-                    (loading || normalizedCode.length !== 6) &&
-                      styles.primaryButtonTextDisabled,
-                  ]}
-                >
-                  {loading ? 'Joining...' : 'Join Game'}
-                </Text>
-              </Pressable>
-            </View>
+                {loading ? 'Joining...' : 'Join Game'}
+              </Text>
+            </Pressable>
           </View>
-        </ScrollView>
-      </View>
-    </ImageBackground>
+        </View>
+      </ScrollView>
+    </ArtBackdrop>
   )
 }
 
 const styles = StyleSheet.create({
-  pageBackground: {
-    flex: 1,
-    backgroundColor: '#120F1C',
-  },
-  pageBackgroundImage: {
-    opacity: 1,
-  },
-  pageScrim: {
-    flex: 1,
-    backgroundColor: 'rgba(10, 15, 30, 0.76)',
-  },
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -189,9 +170,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   heroTitle: {
-    color: '#FFF8FF',
+    ...theme.typography.headline,
     fontSize: 24,
-    fontWeight: '900',
     marginBottom: 6,
   },
   heroSubtitle: {

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ValeriaHeader from '../components/ValeriaHeader'
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 import { theme } from '../constants/theme'
 import {
   SOLO_VICTORY_CONDITION_OPTIONS,
@@ -30,57 +31,58 @@ export default function SoloVictoryConditionScreen() {
   }
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: insets.top + 12,
-          paddingBottom: insets.bottom + 24,
-        },
-      ]}
-      showsVerticalScrollIndicator={false}
-    >
-      <ValeriaHeader
-        compact
-        title="Victory Condition"
-        subtitle="Choose how this solo game ended before saving the result."
-      />
+    <ArtBackdrop source={backdropArt.citizen}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: insets.top + 12,
+            paddingBottom: insets.bottom + 24,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <ValeriaHeader
+          compact
+          title="Victory Condition"
+          subtitle="Choose how this solo game ended before saving the result."
+        />
 
-      {SOLO_VICTORY_CONDITION_OPTIONS.map((option) => {
-        const active = option.id === selectedCondition
-        return (
-          <Pressable
-            key={option.id}
-            style={({ pressed }) => [
-              styles.optionCard,
-              active && styles.optionCardActive,
-              pressed && styles.optionCardPressed,
-            ]}
-            onPress={() => chooseVictoryCondition(option.id)}
-          >
-            <View style={styles.optionTopRow}>
-              <Text style={styles.optionLabel}>{active ? 'Selected' : 'Solo Finish'}</Text>
-              {active ? (
-                <View style={styles.activeChip}>
-                  <Text style={styles.activeChipText}>Active</Text>
-                </View>
-              ) : null}
-            </View>
+        {SOLO_VICTORY_CONDITION_OPTIONS.map((option) => {
+          const active = option.id === selectedCondition
+          return (
+            <Pressable
+              key={option.id}
+              style={({ pressed }) => [
+                styles.optionCard,
+                active && styles.optionCardActive,
+                pressed && styles.optionCardPressed,
+              ]}
+              onPress={() => chooseVictoryCondition(option.id)}
+            >
+              <View style={styles.optionTopRow}>
+                <Text style={styles.optionLabel}>{active ? 'Selected' : 'Solo Finish'}</Text>
+                {active ? (
+                  <View style={styles.activeChip}>
+                    <Text style={styles.activeChipText}>Active</Text>
+                  </View>
+                ) : null}
+              </View>
 
-            <Text style={styles.optionTitle}>{option.title}</Text>
-            <Text style={styles.optionDescription}>{option.description}</Text>
-          </Pressable>
-        )
-      })}
-    </ScrollView>
+              <Text style={styles.optionTitle}>{option.title}</Text>
+              <Text style={styles.optionDescription}>{option.description}</Text>
+            </Pressable>
+          )
+        })}
+      </ScrollView>
+    </ArtBackdrop>
   )
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.background,
   },
 
   content: {

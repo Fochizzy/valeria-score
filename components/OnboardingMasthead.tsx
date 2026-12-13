@@ -59,7 +59,7 @@ const styles = StyleSheet.create({
   scrim: {
     flex: 1,
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(10, 15, 30, 0.62)',
+    backgroundColor: theme.colors.backdropScrim,
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 30,
@@ -97,9 +97,8 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    color: theme.colors.text,
+    ...theme.typography.headline,
     fontSize: 30,
-    fontWeight: '900',
     textAlign: 'center',
     marginBottom: 8,
   },

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Dimensions,
   Image,
-  ImageBackground,
   KeyboardAvoidingView,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -38,9 +37,9 @@ import {
   REMEMBERED_PASSWORD_KEY,
 } from '../lib/remembered-credentials'
 import { supabase } from '../lib/supabase'
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 
 const logo = require('../assets/valeria_wordmark.png')
-const backdrop = require('../assets/Citizen Backdrop.png')
 const DISPLAY_FONT = Platform.select({
   ios: 'Georgia',
   android: 'serif',
@@ -271,133 +270,126 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ImageBackground
-        source={backdrop}
-        style={styles.background}
-        imageStyle={styles.backgroundImage}
-        resizeMode="cover"
-      >
-        <View style={styles.scrim}>
-          <KeyboardAvoidingView
-            style={styles.flex}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <ArtBackdrop source={backdropArt.citizen}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={false}
+            automaticallyAdjustKeyboardInsets
+            onScroll={handleScroll}
+            scrollEventThrottle={16}
           >
-            <ScrollView
-              ref={scrollRef}
-              contentContainerStyle={styles.scrollContent}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
-              showsVerticalScrollIndicator={false}
-              automaticallyAdjustKeyboardInsets
-              onScroll={handleScroll}
-              scrollEventThrottle={16}
-            >
-              <View style={styles.content}>
-                <View style={styles.heroSection}>
-                  <View style={styles.logoCrop}>
-                    <Image source={logo} style={styles.logo} resizeMode="contain" />
-                  </View>
-                  <Text style={styles.brandWord}>Scoring</Text>
-                  <Text style={styles.heroSubtitle}>
-                    Sign in to continue to your sessions and scores.
-                  </Text>
+            <View style={styles.content}>
+              <View style={styles.heroSection}>
+                <View style={styles.logoCrop}>
+                  <Image source={logo} style={styles.logo} resizeMode="contain" />
                 </View>
-
-                <View style={styles.formCard}>
-                  <View ref={setFieldRef('email')} collapsable={false}>
-                    <Text style={styles.label}>Email</Text>
-                    <TextInput
-                      value={email}
-                      onChangeText={setEmail}
-                      onFocus={() => scrollFieldIntoView('email')}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      autoComplete="email"
-                      keyboardType="email-address"
-                      placeholder="you@example.com"
-                      placeholderTextColor="#A79BC9"
-                      style={styles.input}
-                      editable={!hydrating && !loading}
-                    />
-                  </View>
-
-                  <View ref={setFieldRef('password')} collapsable={false}>
-                    <Text style={styles.label}>Password</Text>
-                    <TextInput
-                      value={password}
-                      onChangeText={setPassword}
-                      onFocus={() => scrollFieldIntoView('password')}
-                      secureTextEntry={!passwordVisible}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      autoComplete="current-password"
-                      placeholder="Password"
-                      placeholderTextColor="#A79BC9"
-                      style={[styles.input, styles.passwordInput]}
-                      editable={!hydrating && !loading}
-                    />
-                    <PasswordVisibilityToggle
-                      visible={passwordVisible}
-                      onPress={() => setPasswordVisible((prev) => !prev)}
-                      disabled={hydrating || loading}
-                    />
-                  </View>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.linkButton,
-                      pressed && styles.pressed,
-                    ]}
-                    onPress={handleForgotPassword}
-                    disabled={loading || hydrating}
-                  >
-                    <Text style={styles.linkButtonText}>Forgot password?</Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.rememberRow,
-                      pressed && styles.pressed,
-                    ]}
-                    onPress={handleToggleRememberMe}
-                    disabled={loading}
-                  >
-                    <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
-                      {rememberMe ? <Text style={styles.checkmark}>{'\u2713'}</Text> : null}
-                    </View>
-                    <Text style={styles.rememberText}>Remember Me</Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.primaryButton,
-                      pressed && styles.pressed,
-                      (loading || hydrating) && styles.buttonDisabled,
-                    ]}
-                    onPress={handleLogin}
-                    disabled={loading || hydrating}
-                  >
-                    <Text style={styles.primaryButtonText}>
-                      {loading ? 'Logging In...' : 'Login'}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.secondaryButton,
-                      pressed && styles.pressed,
-                    ]}
-                    onPress={() => router.replace('/')}
-                    disabled={loading}
-                  >
-                    <Text style={styles.secondaryButtonText}>Back</Text>
-                  </Pressable>
-                </View>
+                <Text style={styles.brandWord}>Scoring</Text>
+                <Text style={styles.heroSubtitle}>
+                  Sign in to continue to your sessions and scores.
+                </Text>
               </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </View>
-      </ImageBackground>
+
+              <View style={styles.formCard}>
+                <View ref={setFieldRef('email')} collapsable={false}>
+                  <Text style={styles.label}>Email</Text>
+                  <TextInput
+                    value={email}
+                    onChangeText={setEmail}
+                    onFocus={() => scrollFieldIntoView('email')}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="email"
+                    keyboardType="email-address"
+                    placeholder="you@example.com"
+                    placeholderTextColor="#A79BC9"
+                    style={styles.input}
+                    editable={!hydrating && !loading}
+                  />
+                </View>
+
+                <View ref={setFieldRef('password')} collapsable={false}>
+                  <Text style={styles.label}>Password</Text>
+                  <TextInput
+                    value={password}
+                    onChangeText={setPassword}
+                    onFocus={() => scrollFieldIntoView('password')}
+                    secureTextEntry={!passwordVisible}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="current-password"
+                    placeholder="Password"
+                    placeholderTextColor="#A79BC9"
+                    style={[styles.input, styles.passwordInput]}
+                    editable={!hydrating && !loading}
+                  />
+                  <PasswordVisibilityToggle
+                    visible={passwordVisible}
+                    onPress={() => setPasswordVisible((prev) => !prev)}
+                    disabled={hydrating || loading}
+                  />
+                </View>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.linkButton,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={handleForgotPassword}
+                  disabled={loading || hydrating}
+                >
+                  <Text style={styles.linkButtonText}>Forgot password?</Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.rememberRow,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={handleToggleRememberMe}
+                  disabled={loading}
+                >
+                  <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
+                    {rememberMe ? <Text style={styles.checkmark}>{'\u2713'}</Text> : null}
+                  </View>
+                  <Text style={styles.rememberText}>Remember Me</Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.primaryButton,
+                    pressed && styles.pressed,
+                    (loading || hydrating) && styles.buttonDisabled,
+                  ]}
+                  onPress={handleLogin}
+                  disabled={loading || hydrating}
+                >
+                  <Text style={styles.primaryButtonText}>
+                    {loading ? 'Logging In...' : 'Login'}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.secondaryButton,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={() => router.replace('/')}
+                  disabled={loading}
+                >
+                  <Text style={styles.secondaryButtonText}>Back</Text>
+                </Pressable>
+              </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </ArtBackdrop>
     </SafeAreaView>
   )
 }
@@ -409,16 +401,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#141012',
-  },
-  background: {
-    flex: 1,
-  },
-  backgroundImage: {
-    opacity: 0.98,
-  },
-  scrim: {
-    flex: 1,
-    backgroundColor: 'rgba(10, 15, 30, 0.7)',
   },
   scrollContent: {
     flexGrow: 1,

@@ -39,6 +39,17 @@ export const theme = {
     magic: '#64A8FF',
     fight: '#FF7A7A',
     holy: '#F3E7A1',
+
+    // Silver accents, matched to the silver frames on the nav icons.
+    silver: '#C9CDD8',
+    silverBright: '#ECEEF4',
+    silverSoft: 'rgba(201, 205, 216, 0.42)',
+    silverFaint: 'rgba(201, 205, 216, 0.18)',
+
+    // One scrim over every piece of backdrop art so text reads the same on
+    // every screen. "dense" is for data-heavy screens.
+    backdropScrim: 'rgba(10, 12, 28, 0.78)',
+    backdropScrimDense: 'rgba(10, 12, 28, 0.9)',
   },
 
   spacing: {
@@ -67,6 +78,18 @@ export const theme = {
   },
 
   typography: {
+    // Serif headline used for screen and hero titles across the app. The
+    // landing screen's "Track Every Final Score" is the reference.
+    headline: {
+      fontFamily: Platform.select({
+        ios: 'Georgia',
+        android: 'serif',
+        default: "Georgia, 'Times New Roman', serif",
+      }),
+      fontWeight: '700' as const,
+      letterSpacing: 0.2,
+      color: '#F8F7FF',
+    },
     title: {
       fontSize: 30,
       fontWeight: '900' as const,

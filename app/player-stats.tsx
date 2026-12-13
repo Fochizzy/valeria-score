@@ -74,6 +74,7 @@ import {
 import { clearActiveSessionState } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
 import ValeriaHeader from '../components/ValeriaHeader'
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 
 type TimeWindow = PlayerStatsTimeWindow
 
@@ -550,183 +551,170 @@ export default function PlayerStatsScreen() {
   )
 
   return (
-    // Card-art ImageBackground was removed from this data-dense screen so
-    // the leaderboard and percentile cards render against a clean dark
-    // backdrop instead of competing with a textured underlay.
-    <View style={styles.pageBackground}>
-      <View style={styles.pageScrim}>
-        <ScrollView
-          ref={screenScrollRef}
-          style={styles.container}
-          contentContainerStyle={[styles.content, { paddingBottom: getBottomNavClearance(insets.bottom) }]}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.colors.accent}
-            />
-          }
-          showsVerticalScrollIndicator={false}
-        >
-          <ValeriaHeader
-            compact
-            showBack
-            title="Player Stats"
-            subtitle="Global leaderboard + duke breakdown"
-            {...manageAccountHeaderProps}
-            onRightPress={openAccountActions}
-            rightDisabled={loggingOut}
+    // Data-dense screen: the heavier "dense" scrim keeps the art subtle
+    // so the cards stay easy to read.
+    <ArtBackdrop source={backdropArt.stats} dense>
+      <ScrollView
+        ref={screenScrollRef}
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingBottom: getBottomNavClearance(insets.bottom) }]}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.colors.accent}
           />
-
-          <AnalyticsSegmentedControl
-            segments={analyticsRouteSegments}
-            activeKey="players"
-            onChange={handleAnalyticsRouteChange}
-          />
-
-          <PlayerStatsHeroCard
-            query={query}
-            timeWindow={timeWindow}
-            dukeQuery={dukeQuery}
-            activeDukeName={activeDukeName}
-            dukeResults={dukeSearchResults}
-            onQueryChange={setQuery}
-            onTimeWindowChange={setTimeWindow}
-            onDukeQueryChange={handleDukeQueryChange}
-            onSubmitDukeSearch={handleSubmitDukeSearch}
-            onApplyDukeFilter={handleApplyDukeFilter}
-            onClearDukeFilter={handleClearDukeFilter}
-          />
-
-          {accessState && !accessState.canLoad ? (
-            <View style={styles.accessCard}>
-              <Text style={styles.accessTitle}>{accessState.title}</Text>
-              <Text style={styles.accessText}>{accessState.body}</Text>
-
-              <Pressable
-                style={({ pressed }) => [styles.accessButton, pressed && styles.buttonPressed]}
-                onPress={() => router.push(accessState.actionPath)}
-              >
-                <Text style={styles.accessButtonText}>{accessState.actionLabel}</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <>
-              <PlayerCountFilterChips
-                value={playerCountFilter}
-                onChange={setPlayerCountFilter}
-                label="Filter your stats by player count"
-              />
-
-              <FrequentOpponentsCard
-                opponents={frequentOpponents}
-                loading={frequentOpponentsLoading}
-                onSelect={handleFrequentOpponentTap}
-                onLongPress={handleFrequentOpponentLongPress}
-              />
-
-              {loadError ? (
-                <View style={styles.errorCard}>
-                  <Text style={styles.errorTitle}>Unable to refresh player analytics</Text>
-                  <Text style={styles.errorText}>
-                    {loadError}
-                    {didLoadOnceRef.current && allPlayers.length > 0
-                      ? ' Showing the last successful leaderboard below.'
-                      : ''}
-                  </Text>
-
-                  <Pressable
-                    style={({ pressed }) => [styles.errorButton, pressed && styles.buttonPressed]}
-                    onPress={() => {
-                      void retryAll()
-                    }}
-                  >
-                    <Text style={styles.errorButtonText}>Retry</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-
-              <PlayerLeaderboardSection
-                leaderboard={leaderboard}
-                loading={loading}
-                stackedLayout={useStackedLeaderboardCards}
-                selectedPlayerKey={selectedPlayerKey}
-                onSelect={setSelectedPlayerKey}
-                onLongPress={handleLeaderboardLongPress}
-              />
-
-              {viewerUserId ? (
-                <>
-                  <HeadToHeadCard
-                    records={playerExtras?.headToHead ?? []}
-                    loading={playerExtrasLoading}
-                  />
-                  <FinishDistributionCard distribution={finishDistribution} />
-                  <PercentileGroupCard
-                    winRate={winRatePercentile}
-                    avgScore={avgScorePercentile}
-                    podiumRate={podiumPercentile}
-                    totalPlayers={allPlayers.length}
-                  />
-                </>
-              ) : null}
-
-              <View
-                onLayout={(event) =>
-                  setSelectedStatsAnchorY(event.nativeEvent.layout.y)
-                }
-              >
-                <PlayerSelectedStatsSection
-                  player={selectedPlayer}
-                  summaryItems={selectedSummaryItems}
-                  insights={selectedPlayerInsights}
-                  loading={selectedStatsLoading}
-                  dukeRows={playerDukeStats}
-                />
-
-                {selectedPlayer && isViewerSelected ? (
-                  <DukeVsGlobalCard rows={dukeVsGlobalRows} />
-                ) : null}
-
-                {selectedPlayer ? (
-                  <PlayerCategoryBreakdownCard
-                    stats={playerCategoryStats}
-                    loading={categoryStatsLoading}
-                    emptyHint={
-                      selectedPlayer.player_type === 'guest'
-                        ? "No locked games where you've shared this guest's data."
-                        : 'No locked games visible for this player yet.'
-                    }
-                  />
-                ) : null}
-              </View>
-            </>
-          )}
-        </ScrollView>
-
-        <ManageAccountModal
-          visible={accountMenuVisible}
-          title={manageAccountAlertCopy.title}
-          message={manageAccountAlertCopy.message}
-          actions={accountMenuActions}
-          onRequestClose={() => setAccountMenuVisible(false)}
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        <ValeriaHeader
+          compact
+          showBack
+          title="Player Stats"
+          subtitle="Global leaderboard + duke breakdown"
+          {...manageAccountHeaderProps}
+          onRightPress={openAccountActions}
+          rightDisabled={loggingOut}
         />
-      </View>
-    </View>
+
+        <AnalyticsSegmentedControl
+          segments={analyticsRouteSegments}
+          activeKey="players"
+          onChange={handleAnalyticsRouteChange}
+        />
+
+        <PlayerStatsHeroCard
+          query={query}
+          timeWindow={timeWindow}
+          dukeQuery={dukeQuery}
+          activeDukeName={activeDukeName}
+          dukeResults={dukeSearchResults}
+          onQueryChange={setQuery}
+          onTimeWindowChange={setTimeWindow}
+          onDukeQueryChange={handleDukeQueryChange}
+          onSubmitDukeSearch={handleSubmitDukeSearch}
+          onApplyDukeFilter={handleApplyDukeFilter}
+          onClearDukeFilter={handleClearDukeFilter}
+        />
+
+        {accessState && !accessState.canLoad ? (
+          <View style={styles.accessCard}>
+            <Text style={styles.accessTitle}>{accessState.title}</Text>
+            <Text style={styles.accessText}>{accessState.body}</Text>
+
+            <Pressable
+              style={({ pressed }) => [styles.accessButton, pressed && styles.buttonPressed]}
+              onPress={() => router.push(accessState.actionPath)}
+            >
+              <Text style={styles.accessButtonText}>{accessState.actionLabel}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <PlayerCountFilterChips
+              value={playerCountFilter}
+              onChange={setPlayerCountFilter}
+              label="Filter your stats by player count"
+            />
+
+            <FrequentOpponentsCard
+              opponents={frequentOpponents}
+              loading={frequentOpponentsLoading}
+              onSelect={handleFrequentOpponentTap}
+              onLongPress={handleFrequentOpponentLongPress}
+            />
+
+            {loadError ? (
+              <View style={styles.errorCard}>
+                <Text style={styles.errorTitle}>Unable to refresh player analytics</Text>
+                <Text style={styles.errorText}>
+                  {loadError}
+                  {didLoadOnceRef.current && allPlayers.length > 0
+                    ? ' Showing the last successful leaderboard below.'
+                    : ''}
+                </Text>
+
+                <Pressable
+                  style={({ pressed }) => [styles.errorButton, pressed && styles.buttonPressed]}
+                  onPress={() => {
+                    void retryAll()
+                  }}
+                >
+                  <Text style={styles.errorButtonText}>Retry</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            <PlayerLeaderboardSection
+              leaderboard={leaderboard}
+              loading={loading}
+              stackedLayout={useStackedLeaderboardCards}
+              selectedPlayerKey={selectedPlayerKey}
+              onSelect={setSelectedPlayerKey}
+              onLongPress={handleLeaderboardLongPress}
+            />
+
+            {viewerUserId ? (
+              <>
+                <HeadToHeadCard
+                  records={playerExtras?.headToHead ?? []}
+                  loading={playerExtrasLoading}
+                />
+                <FinishDistributionCard distribution={finishDistribution} />
+                <PercentileGroupCard
+                  winRate={winRatePercentile}
+                  avgScore={avgScorePercentile}
+                  podiumRate={podiumPercentile}
+                  totalPlayers={allPlayers.length}
+                />
+              </>
+            ) : null}
+
+            <View
+              onLayout={(event) =>
+                setSelectedStatsAnchorY(event.nativeEvent.layout.y)
+              }
+            >
+              <PlayerSelectedStatsSection
+                player={selectedPlayer}
+                summaryItems={selectedSummaryItems}
+                insights={selectedPlayerInsights}
+                loading={selectedStatsLoading}
+                dukeRows={playerDukeStats}
+              />
+
+              {selectedPlayer && isViewerSelected ? (
+                <DukeVsGlobalCard rows={dukeVsGlobalRows} />
+              ) : null}
+
+              {selectedPlayer ? (
+                <PlayerCategoryBreakdownCard
+                  stats={playerCategoryStats}
+                  loading={categoryStatsLoading}
+                  emptyHint={
+                    selectedPlayer.player_type === 'guest'
+                      ? "No locked games where you've shared this guest's data."
+                      : 'No locked games visible for this player yet.'
+                  }
+                />
+              ) : null}
+            </View>
+          </>
+        )}
+      </ScrollView>
+
+      <ManageAccountModal
+        visible={accountMenuVisible}
+        title={manageAccountAlertCopy.title}
+        message={manageAccountAlertCopy.message}
+        actions={accountMenuActions}
+        onRequestClose={() => setAccountMenuVisible(false)}
+      />
+    </ArtBackdrop>
   )
 }
 
 const styles = StyleSheet.create({
-  pageBackground: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-
-  pageScrim: {
-    flex: 1,
-    backgroundColor: 'rgba(10, 15, 30, 0.83)',
-  },
-
   container: {
     flex: 1,
     backgroundColor: 'transparent',

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, ImageBackground, ScrollView, Share, View } from 'react-native'
+import { AppState, ScrollView, Share } from 'react-native'
 import { useLocalSearchParams, router } from 'expo-router'
 import { useFocusEffect } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -67,8 +67,7 @@ import { Alert } from '../lib/themed-alert'
 import { buildVictoryRoute } from '../lib/victory-route'
 import { buildResultsShareMessage } from '../lib/victory-results'
 import { didAppBecomeActive } from '../lib/app-state-refresh'
-
-const compareBackdrop = require('../assets/compare.png')
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 
 export default function CompareScreen() {
   const insets = useSafeAreaInsets()
@@ -767,106 +766,99 @@ export default function CompareScreen() {
   )
 
   return (
-    <ImageBackground
-      source={compareBackdrop}
-      style={styles.pageBackground}
-      imageStyle={styles.pageBackgroundImage}
-      resizeMode="cover"
-    >
-      <View style={styles.pageScrim}>
-        <ScrollView
-          style={styles.screen}
-          contentContainerStyle={[
-            styles.content,
-            {
-              paddingBottom: getBottomNavClearance(insets.bottom),
-            },
-          ]}
-          showsVerticalScrollIndicator={false}
-        >
-          <ValeriaHeader
-            compact
-            showBack
-            title="Compare Scores"
-            subtitle="Live session standings"
-            {...manageAccountHeaderProps}
-            onRightPress={openAccountActions}
-            rightDisabled={loggingOut || deleting}
-          />
-
-          <SessionContextStrip items={contextItems} />
-
-          <CompareStatusStack
-            leader={leader}
-            loadNotice={loadNotice}
-            loadError={loadError}
-            hasScores={scores.length > 0}
-            loading={loading}
-            didLoadOnce={didLoadOnceRef.current}
-            deleting={deleting}
-            onRetry={() => fetchScores(true)}
-          />
-
-          <CompareScoresCard
-            scores={scores}
-            loading={loading}
-            sessionId={effectiveSessionId}
-            joinCode={effectiveJoinCode}
-            currentUserId={currentUserId}
-            viewerCanRemoveGuestSeats={isCreator}
-            expectedPlayerCount={expectedPlayerCount}
-            minimumPlayerCount={minimumPlayerCount}
-            onOpenScoreEntry={openScoreEntry}
-            onRemoveGuestEntry={removeGuestEntry}
-          />
-
-          <CompareHeroCard
-            isCreator={isCreator}
-            livePulse={livePulse}
-            canShare={canShare}
-            sharing={sharing}
-            canAddGuest={canAddGuest}
-            canFinish={canFinish}
-            finishing={finishing}
-            expectedPlayerCount={expectedPlayerCount}
-            savingPlayerTarget={savingPlayerTarget}
-            progressLabel={progress.progressLabel}
-            guestParticipants={progress.guestParticipants}
-            statusLabel={progress.statusLabel}
-            playerCountChoices={playerCountChoices}
-            onShare={shareResults}
-            onAddGuest={addGuest}
-            onFinishGame={handleFinishGame}
-            onUpdateExpectedPlayerCount={updateExpectedPlayerCount}
-          />
-
-          <CompareStatsRow
-            onPressPlayerStats={goToPlayerStats}
-            onPressDukeStats={goToDukeStats}
-            onPressGlobalTrends={goToGlobalTrends}
-            onPressSoloStats={goToSoloStats}
-          />
-        </ScrollView>
-
-        <ManageAccountModal
-          visible={accountMenuVisible}
-          title={manageAccountAlertCopy.title}
-          message={manageAccountAlertCopy.message}
-          actions={accountMenuActions}
-          onRequestClose={() => setAccountMenuVisible(false)}
+    <ArtBackdrop source={backdropArt.compare}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingBottom: getBottomNavClearance(insets.bottom),
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <ValeriaHeader
+          compact
+          showBack
+          title="Compare Scores"
+          subtitle="Live session standings"
+          {...manageAccountHeaderProps}
+          onRightPress={openAccountActions}
+          rightDisabled={loggingOut || deleting}
         />
 
-        <FinishTiebreakModal
-          visible={tiebreakVisible}
-          entries={topTiedEntries}
-          placements={tiebreakPlacements}
-          canSave={canSaveTiebreak}
-          saving={finishing}
-          onSelectPlacement={handleSelectTiebreakPlacement}
-          onCancel={closeTiebreakModal}
-          onSave={handleSaveTiebreak}
+        <SessionContextStrip items={contextItems} />
+
+        <CompareStatusStack
+          leader={leader}
+          loadNotice={loadNotice}
+          loadError={loadError}
+          hasScores={scores.length > 0}
+          loading={loading}
+          didLoadOnce={didLoadOnceRef.current}
+          deleting={deleting}
+          onRetry={() => fetchScores(true)}
         />
-      </View>
-    </ImageBackground>
+
+        <CompareScoresCard
+          scores={scores}
+          loading={loading}
+          sessionId={effectiveSessionId}
+          joinCode={effectiveJoinCode}
+          currentUserId={currentUserId}
+          viewerCanRemoveGuestSeats={isCreator}
+          expectedPlayerCount={expectedPlayerCount}
+          minimumPlayerCount={minimumPlayerCount}
+          onOpenScoreEntry={openScoreEntry}
+          onRemoveGuestEntry={removeGuestEntry}
+        />
+
+        <CompareHeroCard
+          isCreator={isCreator}
+          livePulse={livePulse}
+          canShare={canShare}
+          sharing={sharing}
+          canAddGuest={canAddGuest}
+          canFinish={canFinish}
+          finishing={finishing}
+          expectedPlayerCount={expectedPlayerCount}
+          savingPlayerTarget={savingPlayerTarget}
+          progressLabel={progress.progressLabel}
+          guestParticipants={progress.guestParticipants}
+          statusLabel={progress.statusLabel}
+          playerCountChoices={playerCountChoices}
+          onShare={shareResults}
+          onAddGuest={addGuest}
+          onFinishGame={handleFinishGame}
+          onUpdateExpectedPlayerCount={updateExpectedPlayerCount}
+        />
+
+        <CompareStatsRow
+          onPressPlayerStats={goToPlayerStats}
+          onPressDukeStats={goToDukeStats}
+          onPressGlobalTrends={goToGlobalTrends}
+          onPressSoloStats={goToSoloStats}
+        />
+      </ScrollView>
+
+      <ManageAccountModal
+        visible={accountMenuVisible}
+        title={manageAccountAlertCopy.title}
+        message={manageAccountAlertCopy.message}
+        actions={accountMenuActions}
+        onRequestClose={() => setAccountMenuVisible(false)}
+      />
+
+      <FinishTiebreakModal
+        visible={tiebreakVisible}
+        entries={topTiedEntries}
+        placements={tiebreakPlacements}
+        canSave={canSaveTiebreak}
+        saving={finishing}
+        onSelectPlacement={handleSelectTiebreakPlacement}
+        onCancel={closeTiebreakModal}
+        onSave={handleSaveTiebreak}
+      />
+    </ArtBackdrop>
   )
 }

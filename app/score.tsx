@@ -1702,9 +1702,8 @@ const styles = StyleSheet.create({
   },
 
   titleText: {
-    color: theme.colors.text,
+    ...theme.typography.headline,
     fontSize: 26,
-    fontWeight: '900',
   },
 
   titleSubtitle: {

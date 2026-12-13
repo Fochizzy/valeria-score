@@ -38,6 +38,7 @@ import {
 import { clearActiveSessionState } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
 import { Alert } from '../lib/themed-alert'
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 
 export default function GlobalTrendsScreen() {
   const insets = useSafeAreaInsets()
@@ -149,135 +150,120 @@ export default function GlobalTrendsScreen() {
   )
 
   return (
-    <View style={styles.pageBackground}>
-      <View style={styles.pageScrim}>
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={[
-            styles.content,
-            {
-              paddingBottom: getBottomNavClearance(insets.bottom),
-            },
-          ]}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.colors.accent}
-            />
-          }
-          showsVerticalScrollIndicator={false}
-        >
-          <ValeriaHeader
-            compact
-            showBack
-            title="Global Trends"
-            subtitle="Meta snapshot, tier list, and game shape"
-            {...manageAccountHeaderProps}
-            onRightPress={openAccountActions}
-            rightDisabled={loggingOut}
+    <ArtBackdrop source={backdropArt.stats} dense>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingBottom: getBottomNavClearance(insets.bottom),
+          },
+        ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.colors.accent}
           />
-
-          <AnalyticsSegmentedControl
-            segments={analyticsRouteSegments}
-            activeKey="trends"
-            onChange={handleAnalyticsRouteChange}
-          />
-
-          {accessState && !accessState.canLoad ? (
-            <View style={styles.accessCard}>
-              <Text style={styles.accessTitle}>{accessState.title}</Text>
-              <Text style={styles.accessText}>{accessState.body}</Text>
-              <Pressable
-                style={({ pressed }) => [styles.accessButton, pressed && styles.buttonPressed]}
-                onPress={() => router.push(accessState.actionPath)}
-              >
-                <Text style={styles.accessButtonText}>{accessState.actionLabel}</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <>
-              {loadError ? (
-                <View style={styles.errorCard}>
-                  <Text style={styles.errorTitle}>Could not refresh global trends</Text>
-                  <Text style={styles.errorText}>{loadError}</Text>
-                  <Pressable
-                    style={({ pressed }) => [styles.errorButton, pressed && styles.buttonPressed]}
-                    onPress={() => {
-                      void load()
-                    }}
-                  >
-                    <Text style={styles.errorButtonText}>Retry</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-
-              {bundle ? (
-                <>
-                  {(() => {
-                    // Replaces the previous prose insights block — now a 2x2
-                    // stat tile grid summarising lifetime activity.
-                    const tiles = buildGlobalTrendsStatTiles({
-                      tierList: bundle.tierList,
-                      shapeOverTime: bundle.shapeOverTime,
-                    })
-                    if (tiles.length === 0) return null
-                    return (
-                      <View style={styles.statGridCard}>
-                        <Text style={styles.statGridKicker}>Across All Tracked Games</Text>
-                        <View style={styles.statGrid}>
-                          {tiles.map((tile) => (
-                            <View key={tile.label} style={styles.statTile}>
-                              <Text style={styles.statTileLabel}>{tile.label}</Text>
-                              <Text style={styles.statTileValue}>{tile.value}</Text>
-                              {tile.helper ? (
-                                <Text style={styles.statTileHelper} numberOfLines={1}>
-                                  {tile.helper}
-                                </Text>
-                              ) : null}
-                            </View>
-                          ))}
-                        </View>
-                      </View>
-                    )
-                  })()}
-                  <MetaSnapshotCard snapshot={bundle.meta} />
-                  <TierListCard entries={bundle.tierList} />
-                  <AverageGameShapeCard months={bundle.shapeOverTime} />
-                </>
-              ) : !loadError && !loading ? (
-                <Text style={styles.helperText}>No data yet — start tracking sessions to populate trends.</Text>
-              ) : null}
-            </>
-          )}
-        </ScrollView>
-
-        <ManageAccountModal
-          visible={accountMenuVisible}
-          title={manageAccountAlertCopy.title}
-          message={manageAccountAlertCopy.message}
-          actions={accountMenuActions}
-          onRequestClose={() => setAccountMenuVisible(false)}
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        <ValeriaHeader
+          compact
+          showBack
+          title="Global Trends"
+          subtitle="Meta snapshot, tier list, and game shape"
+          {...manageAccountHeaderProps}
+          onRightPress={openAccountActions}
+          rightDisabled={loggingOut}
         />
-      </View>
-    </View>
+
+        <AnalyticsSegmentedControl
+          segments={analyticsRouteSegments}
+          activeKey="trends"
+          onChange={handleAnalyticsRouteChange}
+        />
+
+        {accessState && !accessState.canLoad ? (
+          <View style={styles.accessCard}>
+            <Text style={styles.accessTitle}>{accessState.title}</Text>
+            <Text style={styles.accessText}>{accessState.body}</Text>
+            <Pressable
+              style={({ pressed }) => [styles.accessButton, pressed && styles.buttonPressed]}
+              onPress={() => router.push(accessState.actionPath)}
+            >
+              <Text style={styles.accessButtonText}>{accessState.actionLabel}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            {loadError ? (
+              <View style={styles.errorCard}>
+                <Text style={styles.errorTitle}>Could not refresh global trends</Text>
+                <Text style={styles.errorText}>{loadError}</Text>
+                <Pressable
+                  style={({ pressed }) => [styles.errorButton, pressed && styles.buttonPressed]}
+                  onPress={() => {
+                    void load()
+                  }}
+                >
+                  <Text style={styles.errorButtonText}>Retry</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {bundle ? (
+              <>
+                {(() => {
+                  // Replaces the previous prose insights block — now a 2x2
+                  // stat tile grid summarising lifetime activity.
+                  const tiles = buildGlobalTrendsStatTiles({
+                    tierList: bundle.tierList,
+                    shapeOverTime: bundle.shapeOverTime,
+                  })
+                  if (tiles.length === 0) return null
+                  return (
+                    <View style={styles.statGridCard}>
+                      <Text style={styles.statGridKicker}>Across All Tracked Games</Text>
+                      <View style={styles.statGrid}>
+                        {tiles.map((tile) => (
+                          <View key={tile.label} style={styles.statTile}>
+                            <Text style={styles.statTileLabel}>{tile.label}</Text>
+                            <Text style={styles.statTileValue}>{tile.value}</Text>
+                            {tile.helper ? (
+                              <Text style={styles.statTileHelper} numberOfLines={1}>
+                                {tile.helper}
+                              </Text>
+                            ) : null}
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  )
+                })()}
+                <MetaSnapshotCard snapshot={bundle.meta} />
+                <TierListCard entries={bundle.tierList} />
+                <AverageGameShapeCard months={bundle.shapeOverTime} />
+              </>
+            ) : !loadError && !loading ? (
+              <Text style={styles.helperText}>No data yet — start tracking sessions to populate trends.</Text>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+
+      <ManageAccountModal
+        visible={accountMenuVisible}
+        title={manageAccountAlertCopy.title}
+        message={manageAccountAlertCopy.message}
+        actions={accountMenuActions}
+        onRequestClose={() => setAccountMenuVisible(false)}
+      />
+    </ArtBackdrop>
   )
 }
 
 const styles = StyleSheet.create({
-  pageBackground: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-
-  // The card-art ImageBackground was removed from this data-dense screen so
-  // the foreground stat tiles, tier list, and chart aren't competing with a
-  // textured underlay.
-  pageScrim: {
-    flex: 1,
-    backgroundColor: 'rgba(10, 15, 30, 0.74)',
-  },
-
   container: { flex: 1, backgroundColor: 'transparent' },
 
   content: { padding: 10, paddingTop: 4 },

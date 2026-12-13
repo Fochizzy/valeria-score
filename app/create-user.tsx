@@ -17,6 +17,7 @@ import * as Linking from 'expo-linking'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import OnboardingMasthead from '../components/OnboardingMasthead'
 import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle'
+import ArtBackdrop, { backdropArt } from '../components/ArtBackdrop'
 import { theme } from '../constants/theme'
 import { supabase } from '../lib/supabase'
 import { Alert } from '../lib/themed-alert'
@@ -150,135 +151,137 @@ export default function CreateUserScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          showsVerticalScrollIndicator={false}
-          automaticallyAdjustKeyboardInsets
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
+    <ArtBackdrop source={backdropArt.citizen}>
+      <SafeAreaView style={styles.container}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <View style={styles.content}>
-            <OnboardingMasthead {...masthead} />
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={false}
+            automaticallyAdjustKeyboardInsets
+            onScroll={handleScroll}
+            scrollEventThrottle={16}
+          >
+            <View style={styles.content}>
+              <OnboardingMasthead {...masthead} />
 
-            <View style={styles.formCard}>
-              <View ref={setFieldRef('displayName')} collapsable={false}>
-                <Text style={styles.label}>Display Name</Text>
-                <TextInput
-                  value={displayName}
-                  onChangeText={setDisplayName}
-                  onFocus={() => scrollFieldIntoView('displayName')}
-                  autoCapitalize="words"
-                  autoCorrect={false}
-                  placeholder="Example: Izzy"
-                  placeholderTextColor="#A79BC9"
-                  style={styles.input}
-                />
-              </View>
-
-              <View ref={setFieldRef('email')} collapsable={false}>
-                <Text style={styles.label}>Email</Text>
-                <TextInput
-                  value={email}
-                  onChangeText={setEmail}
-                  onFocus={() => scrollFieldIntoView('email')}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="email-address"
-                  placeholder="you@example.com"
-                  placeholderTextColor="#A79BC9"
-                  style={styles.input}
-                />
-              </View>
-
-              <View ref={setFieldRef('password')} collapsable={false}>
-                <Text style={styles.label}>Password</Text>
-                <TextInput
-                  value={password}
-                  onChangeText={setPassword}
-                  onFocus={() => scrollFieldIntoView('password')}
-                  secureTextEntry={!passwordVisible}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  placeholder="At least 6 characters"
-                  placeholderTextColor="#A79BC9"
-                  style={[styles.input, styles.passwordInput]}
-                />
-                <PasswordVisibilityToggle
-                  visible={passwordVisible}
-                  onPress={() => setPasswordVisible((prev) => !prev)}
-                  disabled={loading}
-                />
-              </View>
-
-              <Pressable
-                style={({ pressed }) => [styles.claimToggle, pressed && styles.pressed]}
-                onPress={() => setClaimGuestExpanded((prev) => !prev)}
-                disabled={loading}
-              >
-                <Text style={styles.claimToggleText}>
-                  {claimGuestExpanded
-                    ? '— Hide Guest Account Claim'
-                    : '+ I previously played as a guest'}
-                </Text>
-              </Pressable>
-
-              {claimGuestExpanded ? (
-                <View style={styles.claimSection}>
-                  <Text style={styles.claimHelper}>
-                    Enter the guest Player ID you previously used. We will verify that guest
-                    the same way the app reuses guest profiles for a game, then move those
-                    stats onto this account after you confirm your email.
-                  </Text>
-
-                  <View ref={setFieldRef('guestPlayerId')} collapsable={false}>
-                    <Text style={styles.label}>Guest Player ID</Text>
-                    <TextInput
-                      value={guestPlayerId}
-                      onChangeText={(text) => setGuestPlayerId(normalizePlayerId(text))}
-                      onFocus={() => scrollFieldIntoView('guestPlayerId')}
-                      autoCapitalize="characters"
-                      autoCorrect={false}
-                      placeholder="Example: MARY42"
-                      placeholderTextColor="#A79BC9"
-                      style={styles.input}
-                    />
-                  </View>
+              <View style={styles.formCard}>
+                <View ref={setFieldRef('displayName')} collapsable={false}>
+                  <Text style={styles.label}>Display Name</Text>
+                  <TextInput
+                    value={displayName}
+                    onChangeText={setDisplayName}
+                    onFocus={() => scrollFieldIntoView('displayName')}
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    placeholder="Example: Izzy"
+                    placeholderTextColor="#A79BC9"
+                    style={styles.input}
+                  />
                 </View>
-              ) : null}
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  pressed && styles.pressed,
-                  loading && styles.buttonDisabled,
-                ]}
-                onPress={handleCreateUser}
-                disabled={loading}
-              >
-                <Text style={styles.primaryButtonText}>
-                  {loading ? 'Creating User...' : 'Create User'}
-                </Text>
-              </Pressable>
+                <View ref={setFieldRef('email')} collapsable={false}>
+                  <Text style={styles.label}>Email</Text>
+                  <TextInput
+                    value={email}
+                    onChangeText={setEmail}
+                    onFocus={() => scrollFieldIntoView('email')}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    placeholder="you@example.com"
+                    placeholderTextColor="#A79BC9"
+                    style={styles.input}
+                  />
+                </View>
 
-              <Pressable
-                style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-                onPress={() => router.replace('/')}
-              >
-                <Text style={styles.secondaryButtonText}>Back</Text>
-              </Pressable>
+                <View ref={setFieldRef('password')} collapsable={false}>
+                  <Text style={styles.label}>Password</Text>
+                  <TextInput
+                    value={password}
+                    onChangeText={setPassword}
+                    onFocus={() => scrollFieldIntoView('password')}
+                    secureTextEntry={!passwordVisible}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    placeholder="At least 6 characters"
+                    placeholderTextColor="#A79BC9"
+                    style={[styles.input, styles.passwordInput]}
+                  />
+                  <PasswordVisibilityToggle
+                    visible={passwordVisible}
+                    onPress={() => setPasswordVisible((prev) => !prev)}
+                    disabled={loading}
+                  />
+                </View>
+
+                <Pressable
+                  style={({ pressed }) => [styles.claimToggle, pressed && styles.pressed]}
+                  onPress={() => setClaimGuestExpanded((prev) => !prev)}
+                  disabled={loading}
+                >
+                  <Text style={styles.claimToggleText}>
+                    {claimGuestExpanded
+                      ? '— Hide Guest Account Claim'
+                      : '+ I previously played as a guest'}
+                  </Text>
+                </Pressable>
+
+                {claimGuestExpanded ? (
+                  <View style={styles.claimSection}>
+                    <Text style={styles.claimHelper}>
+                      Enter the guest Player ID you previously used. We will verify that guest
+                      the same way the app reuses guest profiles for a game, then move those
+                      stats onto this account after you confirm your email.
+                    </Text>
+
+                    <View ref={setFieldRef('guestPlayerId')} collapsable={false}>
+                      <Text style={styles.label}>Guest Player ID</Text>
+                      <TextInput
+                        value={guestPlayerId}
+                        onChangeText={(text) => setGuestPlayerId(normalizePlayerId(text))}
+                        onFocus={() => scrollFieldIntoView('guestPlayerId')}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                        placeholder="Example: MARY42"
+                        placeholderTextColor="#A79BC9"
+                        style={styles.input}
+                      />
+                    </View>
+                  </View>
+                ) : null}
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.primaryButton,
+                    pressed && styles.pressed,
+                    loading && styles.buttonDisabled,
+                  ]}
+                  onPress={handleCreateUser}
+                  disabled={loading}
+                >
+                  <Text style={styles.primaryButtonText}>
+                    {loading ? 'Creating User...' : 'Create User'}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+                  onPress={() => router.replace('/')}
+                >
+                  <Text style={styles.secondaryButtonText}>Back</Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </ArtBackdrop>
   )
 }
 
@@ -288,7 +291,6 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
   },
   scrollContent: {
     flexGrow: 1,
