@@ -53,10 +53,59 @@ jobs:
       # tests and tsc cannot see. Dummy env values are enough — nothing
       # makes network calls during static render.
       - name: Web export
-        run: npx expo export --platform web
+        run: npm run web:export
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+
+  # Publishes the companion website (the web build of this same app) to
+  # Cloudflare once the tests pass on main, so the site tracks main. Skips
+  # with a notice until the Cloudflare secrets and the publishable-key
+  # variable are set in the repository settings.
+  deploy-web:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      EXPO_PUBLIC_SUPABASE_URL: https://zyoqrknojxoqwqftsrab.supabase.co
+      # The publishable key ships inside every app and site bundle by design
+      # (row-level security protects the data); a variable, not a secret.
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+
+    steps:
+      - name: Check deploy settings
+        id: settings
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::notice title=Website deploy skipped::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets and the EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY variable to deploy the website from CI."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repo
+        if: steps.settings.outputs.ready == 'true'
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        if: steps.settings.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.settings.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Build and deploy the website
+        if: steps.settings.outputs.ready == 'true'
+        run: npm run deploy:web
 
   migration-drift:
     runs-on: ubuntu-latest

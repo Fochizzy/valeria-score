@@ -7,6 +7,9 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "web:export": "expo export --platform web && node scripts/prepare-web-dist.js",
+    "web:preview": "npm run web:export && wrangler dev",
+    "deploy:web": "npm run web:export && wrangler deploy",
     "lint": "expo lint",
     "check:build-env": "node scripts/verify-build-env.js",
     "check:play-creds": "node scripts/verify-play-credentials.js",
@@ -72,7 +75,8 @@
     "eslint-config-expo": "~10.0.0",
     "pg": "8.23.1",
     "supabase": "^2.93.0",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "wrangler": "^4.173.1"
   },
   "private": true
 }

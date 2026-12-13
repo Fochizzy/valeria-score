@@ -1,0 +1,17 @@
+# Cloudflare static-asset headers for the companion website (wrangler.jsonc).
+# This file is read by Cloudflare at deploy time and is never served.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
+# Bundles and fonts have content hashes in their names, so a new deploy
+# always has new names: cache them for a year. HTML keeps Cloudflare's
+# default revalidation, so a deploy reaches open phones on the next load.
+/_expo/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

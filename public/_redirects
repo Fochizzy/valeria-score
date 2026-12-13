@@ -1,0 +1,9 @@
+# Cloudflare static-asset rules for the companion website (wrangler.jsonc).
+# This file is read by Cloudflare at deploy time and is never served.
+
+# Table QR codes on the website point at /join/ABC123. The static export has
+# one page for that dynamic route, join/[code].html, which
+# scripts/prepare-web-dist.js copies to join/code-link.html (Cloudflare can't
+# serve names with brackets). Serve it for every code: 200 is a rewrite, so
+# the address bar keeps the code for the router to read.
+/join/:code  /join/code-link  200

@@ -1,0 +1,26 @@
+{
+  "name": "Valeria Score",
+  "short_name": "Valeria Score",
+  "description": "A fan-made score keeper for Valeria: Card Kingdoms. Live table sessions, duke picks, solo mode, and stats for every game night.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0F1E",
+  "theme_color": "#0A0F1E",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

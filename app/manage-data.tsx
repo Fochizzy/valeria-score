@@ -21,6 +21,7 @@ import ActionDialogModal, {
   type ActionDialogModalAction,
 } from '../components/ActionDialogModal'
 import { theme } from '../constants/theme'
+import { downloadTextFileInBrowser } from '../lib/browser-download'
 import { buildGuestClaimCodeCopy } from '../lib/guest-claim-code'
 import { getGuestProfileLabels } from '../lib/guest-profile-identity'
 import { issueGuestClaimCode } from '../lib/guestProfiles'
@@ -303,10 +304,15 @@ export default function ManageDataScreen() {
         soloGames: soloResults,
       })
 
-      const file = new File(
-        Paths.cache,
-        buildHistoryExportFileName(new Date().toISOString())
-      )
+      const fileName = buildHistoryExportFileName(new Date().toISOString())
+
+      // The website has no file system or share sheet: download it instead.
+      if (Platform.OS === 'web') {
+        downloadTextFileInBrowser(fileName, csv, 'text/csv')
+        return
+      }
+
+      const file = new File(Paths.cache, fileName)
       file.write(csv)
 
       if (await Sharing.isAvailableAsync()) {

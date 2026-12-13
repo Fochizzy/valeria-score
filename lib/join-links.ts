@@ -11,14 +11,22 @@ export function isCompleteJoinCode(code: string | null | undefined): boolean {
 }
 
 /**
- * Deep link encoded into the table QR code. Scanning it (or tapping it in a
- * message) opens the app straight into the join flow for this session.
+ * Link encoded into the table QR code. Scanning it (or tapping it in a
+ * message) opens straight into the join flow for this session.
+ *
+ * In the app this is the app-scheme deep link. On the companion website pass
+ * the site's origin: the QR then holds a plain https address, which any phone
+ * camera opens in the browser, so players without the app (iPhone) can join.
  */
-export function buildJoinUrl(joinCode: string): string {
+export function buildJoinUrl(joinCode: string, webOrigin?: string | null): string {
   const normalized = normalizeJoinCode(joinCode)
 
   if (normalized.length !== 6) {
     return ''
+  }
+
+  if (webOrigin) {
+    return `${webOrigin.replace(/\/+$/, '')}/join/${normalized}`
   }
 
   return `${JOIN_LINK_SCHEME}://join/${normalized}`

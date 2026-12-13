@@ -64,3 +64,6 @@ tmp-*
 .superpowers/
 skills-lock.json
 /eas
+
+# Cloudflare local dev state
+.wrangler/

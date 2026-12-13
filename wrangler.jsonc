@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Companion website: the Expo web export of this same app (`npm run
+  // web:export` writes ./dist), served as static files by Cloudflare. It signs
+  // in to the same Supabase project as the phone app, so accounts, live games
+  // and stats are shared, and realtime updates reach both.
+  //
+  // Deploy with `npm run deploy:web`, or let CI deploy on pushes to main.
+  "name": "valeria-score",
+  "compatibility_date": "2026-12-13",
+  "assets": {
+    "directory": "./dist",
+    // /login serves login.html, and so on for every exported route.
+    "html_handling": "auto-trailing-slash",
+    // Any other path loads the app shell and the router takes over (it shows
+    // its own "page not found" screen). Rules in public/_redirects and
+    // public/_headers are applied on top.
+    "not_found_handling": "single-page-application"
+  }
+}
