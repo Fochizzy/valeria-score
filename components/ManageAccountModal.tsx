@@ -1,7 +1,11 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Fragment } from 'react'
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { usePathname, useRouter } from 'expo-router'
 
 import { theme } from '../constants/theme'
 import {
+  isCurrentManageAccountRoute,
+  manageAccountMenuSectionLabels,
   manageAccountModalPalette,
   type ManageAccountModalAction,
 } from '../lib/manage-account-menu'
@@ -25,9 +29,19 @@ export default function ManageAccountModal({
   actions,
   onRequestClose,
 }: Props) {
+  const router = useRouter()
+  const pathname = usePathname()
+
   const handleAction = (action: ManageAccountModalAction) => {
     onRequestClose()
-    action.onPress?.()
+    if (action.onPress) {
+      action.onPress()
+      return
+    }
+    if (action.route) {
+      if (action.route === '/create-session') router.replace(action.route)
+      else router.push(action.route)
+    }
   }
 
   return (
@@ -55,33 +69,55 @@ export default function ManageAccountModal({
             <Text style={styles.title}>{title}</Text>
             {message ? <Text style={styles.message}>{message}</Text> : null}
 
-            <View style={styles.actions}>
-              {actions.map((action) => {
+            <ScrollView
+              style={styles.actionsScroll}
+              contentContainerStyle={styles.actions}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+            >
+              {actions.map((action, index) => {
                 const isDestructive = action.style === 'destructive'
+                const isCurrent = isCurrentManageAccountRoute(pathname, action.route)
+                const previousSection = index > 0 ? actions[index - 1].section : undefined
+                const showHeading = action.section && action.section !== previousSection
+                const disabled = action.disabled || isCurrent
+
                 return (
-                  <Pressable
-                    key={action.id}
-                    style={({ pressed }) => [
-                      styles.actionButton,
-                      isDestructive && styles.destructiveButton,
-                      pressed && !action.disabled && styles.pressed,
-                      action.disabled && styles.disabled,
-                    ]}
-                    onPress={() => handleAction(action)}
-                    disabled={action.disabled}
-                  >
-                    <Text
-                      style={[
-                        styles.actionText,
-                        isDestructive && styles.destructiveText,
+                  <Fragment key={action.id}>
+                    {showHeading ? (
+                      <Text
+                        style={[styles.sectionHeading, index > 0 && styles.sectionHeadingSpaced]}
+                        accessibilityRole="header"
+                      >
+                        {manageAccountMenuSectionLabels[action.section!]}
+                      </Text>
+                    ) : null}
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.actionButton,
+                        isDestructive && styles.destructiveButton,
+                        isCurrent && styles.currentButton,
+                        pressed && !disabled && styles.pressed,
+                        action.disabled && styles.disabled,
                       ]}
+                      onPress={() => handleAction(action)}
+                      disabled={disabled}
+                      accessibilityState={{ disabled, selected: isCurrent }}
                     >
-                      {action.text}
-                    </Text>
-                  </Pressable>
+                      <Text
+                        style={[
+                          styles.actionText,
+                          isDestructive && styles.destructiveText,
+                        ]}
+                      >
+                        {action.text}
+                      </Text>
+                      {isCurrent ? <Text style={styles.currentTag}>You're here</Text> : null}
+                    </Pressable>
+                  </Fragment>
                 )
               })}
-            </View>
+            </ScrollView>
           </View>
         </View>
       </View>
@@ -105,9 +141,11 @@ const styles = StyleSheet.create({
   dialogWrap: {
     width: '100%',
     maxWidth: 380,
+    maxHeight: '90%',
   },
 
   dialog: {
+    flexShrink: 1,
     backgroundColor: manageAccountModalPalette.surface,
     borderRadius: theme.radius.xl,
     borderWidth: 1,
@@ -155,12 +193,40 @@ const styles = StyleSheet.create({
     paddingRight: 36,
   },
 
+  actionsScroll: {
+    flexGrow: 0,
+  },
+
   actions: {
-    gap: 10,
+    gap: 8,
+  },
+
+  sectionHeading: {
+    color: manageAccountModalPalette.text,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+
+  sectionHeadingSpaced: {
+    marginTop: 8,
+  },
+
+  currentButton: {
+    borderColor: manageAccountModalPalette.text,
+    borderWidth: 2,
+  },
+
+  currentTag: {
+    color: manageAccountModalPalette.text,
+    fontSize: 11,
+    fontWeight: '800',
+    marginTop: 2,
   },
 
   actionButton: {
-    minHeight: 52,
+    minHeight: 48,
     backgroundColor: manageAccountModalPalette.surfaceRaised,
     borderRadius: theme.radius.lg,
     borderWidth: 1,

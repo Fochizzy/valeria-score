@@ -9,11 +9,34 @@ export type ManageAccountMenuActionId =
   | 'deleteSession'
   | 'cancel'
 
+export type ManageAccountMenuSection = 'play' | 'stats' | 'table' | 'account'
+
+export type ManageAccountMenuRoute =
+  | '/create-session'
+  | '/manage-data'
+  | '/duke-stats'
+  | '/player-stats'
+  | '/global-trends'
+  | '/solo-stats'
+
 export type ManageAccountMenuAction = {
   id: ManageAccountMenuActionId
   text: string
   style?: 'default' | 'cancel' | 'destructive'
+  section?: ManageAccountMenuSection
+  // Destination for navigation actions. The modal falls back to pushing this
+  // route when a caller did not wire its own onPress, and uses it to mark the
+  // page the user is already on.
+  route?: ManageAccountMenuRoute
 }
+
+export const manageAccountMenuSectionLabels: Record<ManageAccountMenuSection, string> =
+  Object.freeze({
+    play: 'Play',
+    stats: 'Stats',
+    table: 'This Table',
+    account: 'Account',
+  })
 
 export type ManageAccountModalAction = ManageAccountMenuAction & {
   onPress?: () => void
@@ -51,31 +74,48 @@ export const manageAccountHeaderProps = Object.freeze({
   rightButtonVariant: 'tall' as const,
 })
 
+export function isCurrentManageAccountRoute(
+  pathname: string | null | undefined,
+  route: ManageAccountMenuRoute | undefined
+) {
+  if (!pathname || !route) return false
+  return pathname === route || pathname.startsWith(`${route}/`)
+}
+
 export function buildManageAccountMenuActions(
   options: { includeDeleteSession?: boolean } = {}
 ): ManageAccountMenuAction[] {
-  // Logout is intentionally last so the destructive action sits at the bottom
-  // of the modal, separated from the navigation actions above it.
+  // Grouped so the modal can render a heading per section: where to play,
+  // where to read stats, then account-level actions with Logout last so the
+  // destructive action sits at the bottom.
   const actions: ManageAccountMenuAction[] = [
-    { id: 'newSession', text: 'Game Hub' },
-    { id: 'manageData', text: 'Manage Data' },
-    { id: 'dukeStatistics', text: 'Duke Statistics' },
-    { id: 'playerStatistics', text: 'Player Statistics' },
-    { id: 'globalTrends', text: 'Global Trends' },
-    { id: 'soloStatistics', text: 'Solo Statistics' },
+    { id: 'newSession', text: 'Game Hub', section: 'play', route: '/create-session' },
+    { id: 'playerStatistics', text: 'Player Stats', section: 'stats', route: '/player-stats' },
+    { id: 'dukeStatistics', text: 'Duke Stats', section: 'stats', route: '/duke-stats' },
+    { id: 'soloStatistics', text: 'Solo Stats', section: 'stats', route: '/solo-stats' },
+    { id: 'globalTrends', text: 'Global Trends', section: 'stats', route: '/global-trends' },
   ]
 
   if (options.includeDeleteSession) {
     actions.push({
       id: 'deleteSession',
-      text: 'Delete Session',
+      text: 'Delete This Table',
       style: 'destructive',
+      section: 'table',
     })
   }
 
-  // Logout uses the destructive style so the modal renders it with the red
-  // outline treatment defined in the modal component.
-  actions.push({ id: 'logout', text: 'Logout', style: 'destructive' })
+  actions.push(
+    {
+      id: 'manageData',
+      text: 'Game History & Guests',
+      section: 'account',
+      route: '/manage-data',
+    },
+    // Logout uses the destructive style so the modal renders it with the red
+    // outline treatment defined in the modal component.
+    { id: 'logout', text: 'Logout', style: 'destructive', section: 'account' }
+  )
 
   return actions
 }
@@ -95,24 +135,24 @@ export function buildBoundManageAccountMenuActions(
         actions.push({ ...action, onPress: handlers.onNewSession })
         break
       case 'dukeStatistics':
-        if (handlers.onDukeStatistics) {
-          actions.push({ ...action, onPress: handlers.onDukeStatistics })
-        }
+        actions.push(
+          handlers.onDukeStatistics ? { ...action, onPress: handlers.onDukeStatistics } : action
+        )
         break
       case 'playerStatistics':
-        if (handlers.onPlayerStatistics) {
-          actions.push({ ...action, onPress: handlers.onPlayerStatistics })
-        }
+        actions.push(
+          handlers.onPlayerStatistics ? { ...action, onPress: handlers.onPlayerStatistics } : action
+        )
         break
       case 'globalTrends':
-        if (handlers.onGlobalTrends) {
-          actions.push({ ...action, onPress: handlers.onGlobalTrends })
-        }
+        actions.push(
+          handlers.onGlobalTrends ? { ...action, onPress: handlers.onGlobalTrends } : action
+        )
         break
       case 'soloStatistics':
-        if (handlers.onSoloStatistics) {
-          actions.push({ ...action, onPress: handlers.onSoloStatistics })
-        }
+        actions.push(
+          handlers.onSoloStatistics ? { ...action, onPress: handlers.onSoloStatistics } : action
+        )
         break
       case 'logout':
         actions.push({ ...action, onPress: handlers.onLogout })
