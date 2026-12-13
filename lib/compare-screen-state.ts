@@ -20,7 +20,7 @@ type ShouldAutoRouteCompareViewerToVictoryInput = {
   alreadyRouted?: boolean
 }
 
-export type CompareEntryStatusTone = 'pending' | 'locked' | 'open'
+export type CompareEntryStatusTone = 'pending' | 'locked' | 'open' | 'resave'
 export type CompareSessionContextTone = 'accent' | 'default' | 'warning' | 'success'
 
 type CompareSessionContextItem = {
@@ -272,6 +272,7 @@ export function getCompareEntryStatusTone(
 ): CompareEntryStatusTone {
   if (!entry.hasScore) return 'pending'
   if (entry.locked) return 'locked'
+  if (entry.confirmedForCurrentRevision === false) return 'resave'
   return 'open'
 }
 

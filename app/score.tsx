@@ -16,7 +16,8 @@ import { useFocusEffect } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Haptics from 'expo-haptics'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
-import { ScoreRow } from '../components/ScoreRow'
+import { ResourceFormulaChip, ScoreRow } from '../components/ScoreRow'
+import { getScoreRowLayout } from '../lib/score-row-layout'
 import DukePicker from '../components/DukePicker'
 import TurnTrackerCard from '../components/TurnTrackerCard'
 import { ScoreTotal } from '../components/ScoreTotal'
@@ -1220,6 +1221,8 @@ export default function ScoreScreen() {
 
     const accent = getSectionAccent(title)
     const sectionHeaderMeta = getScoreSectionHeaderMeta({ isLocked })
+    // Gold, fight and mana share one rule, shown once in the header.
+    const isResourceSection = items.every((stat) => getScoreRowLayout(stat.label).resourceFormula)
 
     return (
       <View
@@ -1254,6 +1257,15 @@ export default function ScoreScreen() {
           </View>
         </View>
 
+        {isResourceSection && items[0] ? (
+          <View style={styles.sectionFormula}>
+            <Text style={styles.sectionFormulaLabel}>Points</Text>
+            <ResourceFormulaChip
+              ruleText={getRuleText(items[0].key, selectedDuke.multipliers[items[0].key] ?? 0)}
+            />
+          </View>
+        ) : null}
+
         <View style={styles.sectionRows}>
           {items.map((stat) => (
             <ScoreRow
@@ -1264,6 +1276,7 @@ export default function ScoreScreen() {
               onChange={(value) => updateInput(stat.key, value)}
               icon={stat.icon}
               disabled={isInteractionBlocked}
+              hideRule={isResourceSection}
             />
           ))}
         </View>
@@ -2022,6 +2035,21 @@ const styles = StyleSheet.create({
 
   sectionRows: {
     gap: 8,
+  },
+
+  sectionFormula: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+
+  sectionFormulaLabel: {
+    color: theme.colors.textMuted,
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
 
   selectedDukeCard: {

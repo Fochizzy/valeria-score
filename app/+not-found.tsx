@@ -8,7 +8,6 @@ import {
 } from 'react-native'
 import * as Linking from 'expo-linking'
 import { router } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { theme } from '../constants/theme'
 import { getAuthLinkFallbackRoute } from '../lib/auth-link-session'
 
@@ -42,7 +41,7 @@ export default function NotFoundScreen() {
 
   if (checkingAuthLink) {
     return (
-      <SafeAreaView style={styles.screen}>
+      <View style={styles.screen}>
         <View style={styles.card}>
           <ActivityIndicator color={theme.colors.accent} size="large" />
           <Text style={styles.title}>Opening your link</Text>
@@ -51,12 +50,12 @@ export default function NotFoundScreen() {
             recovery link.
           </Text>
         </View>
-      </SafeAreaView>
+      </View>
     )
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={styles.screen}>
       <View style={styles.card}>
         <Text style={styles.title}>Page not found</Text>
         <Text style={styles.body}>
@@ -70,7 +69,7 @@ export default function NotFoundScreen() {
           <Text style={styles.buttonText}>Go to login</Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </View>
   )
 }
 

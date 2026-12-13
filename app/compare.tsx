@@ -5,7 +5,6 @@ import { useFocusEffect } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import CompareHeroCard from '../components/CompareHeroCard'
 import CompareScoresCard from '../components/CompareScoresCard'
-import CompareStatsRow from '../components/CompareStatsRow'
 import CompareStatusStack from '../components/CompareStatusStack'
 import FinishTiebreakModal from '../components/FinishTiebreakModal'
 import ManageAccountModal from '../components/ManageAccountModal'
@@ -247,22 +246,6 @@ export default function CompareScreen() {
 
   const handleCreateSession = useCallback(() => {
     router.replace('/create-session')
-  }, [])
-
-  const goToPlayerStats = useCallback(() => {
-    router.push('/player-stats')
-  }, [])
-
-  const goToDukeStats = useCallback(() => {
-    router.push('/duke-stats')
-  }, [])
-
-  const goToGlobalTrends = useCallback(() => {
-    router.push('/global-trends')
-  }, [])
-
-  const goToSoloStats = useCallback(() => {
-    router.push('/solo-stats' as never)
   }, [])
 
   const goToManageData = useCallback(() => {
@@ -797,7 +780,8 @@ export default function CompareScreen() {
           <SessionContextStrip items={contextItems} />
 
           <CompareStatusStack
-            leader={leader}
+            // With only one or two players the banner just repeats the top Standings row.
+            leader={scores.length >= 3 ? leader : null}
             loadNotice={loadNotice}
             loadError={loadError}
             hasScores={scores.length > 0}
@@ -838,13 +822,6 @@ export default function CompareScreen() {
             onAddGuest={addGuest}
             onFinishGame={handleFinishGame}
             onUpdateExpectedPlayerCount={updateExpectedPlayerCount}
-          />
-
-          <CompareStatsRow
-            onPressPlayerStats={goToPlayerStats}
-            onPressDukeStats={goToDukeStats}
-            onPressGlobalTrends={goToGlobalTrends}
-            onPressSoloStats={goToSoloStats}
           />
         </ScrollView>
 

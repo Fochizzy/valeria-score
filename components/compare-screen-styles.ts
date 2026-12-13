@@ -580,12 +580,14 @@ export const compareScreenStyles = StyleSheet.create({
     marginRight: 6,
   },
 
-  statusDotLocked: {
+  // Saved scores (open or locked) read as done; a score that must be
+  // re-saved after the table changed reads as a warning, not an error.
+  statusDotSaved: {
     backgroundColor: theme.colors.success,
   },
 
-  statusDotOpen: {
-    backgroundColor: theme.colors.error,
+  statusDotResave: {
+    backgroundColor: theme.colors.gold,
   },
 
   statusDotPending: {

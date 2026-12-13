@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native'
 import { router } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import OnboardingMasthead from '../components/OnboardingMasthead'
 import { Alert } from '../lib/themed-alert'
 import { normalizePlayerId, setMyPlayerId } from '../lib/profile'
@@ -44,7 +43,7 @@ export default function ChoosePlayerIdScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={styles.screen}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -93,7 +92,7 @@ export default function ChoosePlayerIdScreen() {
           </View>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   )
 }
 

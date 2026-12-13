@@ -14,7 +14,6 @@ import {
 } from 'react-native'
 import { router } from 'expo-router'
 import * as Linking from 'expo-linking'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import OnboardingMasthead from '../components/OnboardingMasthead'
 import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle'
 import { theme } from '../constants/theme'
@@ -150,7 +149,7 @@ export default function CreateUserScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -278,7 +277,7 @@ export default function CreateUserScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   )
 }
 

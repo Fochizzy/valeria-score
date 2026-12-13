@@ -9,7 +9,6 @@ import {
 } from 'react-native'
 import { router, useNavigation } from 'expo-router'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '../lib/supabase'
 import { ensureProfileRow, getMyProfile } from '../lib/profile'
 import { discardCurrentTrackedRoute } from '../lib/route-history'
@@ -94,17 +93,17 @@ export default function IndexScreen() {
 
   if (checkingAuth) {
     return (
-      <SafeAreaView style={styles.screen}>
+      <View style={styles.screen}>
         <View style={styles.loadingCard}>
           <ActivityIndicator color={theme.colors.accent} size="large" />
           <Text style={styles.loadingText}>Loading Valeria Score...</Text>
         </View>
-      </SafeAreaView>
+      </View>
     )
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={styles.screen}>
       <View style={styles.content}>
         <View style={styles.heroCard}>
           <View style={styles.logoWrap}>
@@ -152,7 +151,7 @@ export default function IndexScreen() {
           A fan-made companion for Valeria: Card Kingdoms
         </Text>
       </View>
-    </SafeAreaView>
+    </View>
   )
 }
 

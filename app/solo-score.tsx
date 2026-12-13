@@ -11,7 +11,8 @@ import {
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { ScoreRow } from '../components/ScoreRow'
+import { ResourceFormulaChip, ScoreRow } from '../components/ScoreRow'
+import { getScoreRowLayout } from '../lib/score-row-layout'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { theme } from '../constants/theme'
 import { cards, type DukeCard } from '../data/cards'
@@ -245,12 +246,26 @@ function SoloSideCard({
           </Text>
         </View>
       ) : (
-        groupedSections.map((group) => (
+        groupedSections.map((group) => {
+          // Gold, fight and mana share one rule, shown once in the header.
+          const isResourceGroup =
+            group.items.length > 0 &&
+            group.items.every((stat) => getScoreRowLayout(stat.label).resourceFormula)
+
+          return (
           <View key={group.title} style={styles.groupCard}>
             <View style={styles.groupHeader}>
               <Text style={styles.groupTitle}>{group.title}</Text>
               <Text style={styles.groupCount}>{group.items.length}</Text>
             </View>
+
+            {isResourceGroup ? (
+              <View style={styles.groupFormula}>
+                <ResourceFormulaChip
+                  ruleText={getRuleText(group.items[0].key, duke.multipliers[group.items[0].key] ?? 0)}
+                />
+              </View>
+            ) : null}
 
             <View style={styles.groupRows}>
               {group.items.map((stat) => (
@@ -261,11 +276,13 @@ function SoloSideCard({
                   value={scopedInputs[stat.key]}
                   onChange={(value) => onChangeInput(stat.key, value)}
                   icon={stat.icon}
+                  hideRule={isResourceGroup}
                 />
               ))}
             </View>
           </View>
-        ))
+          )
+        })
       )}
     </View>
   )
@@ -535,7 +552,7 @@ export default function SoloScoreScreen() {
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: insets.top + 12,
+          paddingTop: 12,
           paddingBottom: insets.bottom + 28,
         },
       ]}
@@ -1002,6 +1019,10 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
 
+  groupFormula: {
+    flexDirection: 'row',
+    marginBottom: 10,
+  },
   groupRows: {
     gap: 10,
   },

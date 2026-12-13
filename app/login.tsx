@@ -18,7 +18,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Linking from 'expo-linking'
 import * as SecureStore from 'expo-secure-store'
 import { router } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle'
 import { theme } from '../constants/theme'
 import {
@@ -270,14 +269,16 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ImageBackground
-        source={backdrop}
-        style={styles.background}
-        imageStyle={styles.backgroundImage}
-        resizeMode="cover"
-      >
-        <View style={styles.scrim}>
+    // The art fills the whole screen, edge to edge; only the content
+    // respects the safe area, so no bands show above or below it.
+    <ImageBackground
+      source={backdrop}
+      style={styles.background}
+      imageStyle={styles.backgroundImage}
+      resizeMode="cover"
+    >
+      <View style={styles.scrim}>
+        <View style={styles.container}>
           <KeyboardAvoidingView
             style={styles.flex}
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -397,8 +398,8 @@ export default function LoginScreen() {
             </ScrollView>
           </KeyboardAvoidingView>
         </View>
-      </ImageBackground>
-    </SafeAreaView>
+      </View>
+    </ImageBackground>
   )
 }
 
@@ -408,10 +409,10 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    backgroundColor: '#141012',
   },
   background: {
     flex: 1,
+    backgroundColor: theme.colors.background,
   },
   backgroundImage: {
     opacity: 0.98,

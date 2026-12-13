@@ -8,7 +8,6 @@ import {
 } from 'react-native'
 import * as Linking from 'expo-linking'
 import { router } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { theme } from '../constants/theme'
 import { Alert } from '../lib/themed-alert'
 import { extractSessionTokensFromUrl } from '../lib/auth-link-session'
@@ -96,7 +95,7 @@ export default function AuthCallbackScreen() {
   }, [linkingUrl])
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={styles.screen}>
       <View style={styles.card}>
         {errorMessage ? (
           <>
@@ -119,7 +118,7 @@ export default function AuthCallbackScreen() {
           </>
         )}
       </View>
-    </SafeAreaView>
+    </View>
   )
 }
 

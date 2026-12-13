@@ -50,16 +50,6 @@ const pageSurface = {
   inset: 'rgba(18, 24, 43, 0.66)',
 }
 
-const GAME_HUB_LINKS: readonly {
-  label: string
-  route: '/player-stats' | '/duke-stats' | '/manage-data' | '/solo-stats'
-}[] = [
-  { label: 'Player Stats', route: '/player-stats' as const },
-  { label: 'Duke Stats', route: '/duke-stats' as const },
-  { label: 'Recent Recaps', route: '/manage-data' as const },
-  { label: 'Solo Stats', route: '/solo-stats' as const },
-] as const
-
 function formatDate(value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Recently'
@@ -87,6 +77,9 @@ function getSavedSeatCount(session: InProgressSession) {
 
 export default function CreateSessionScreen() {
   const [creating, setCreating] = useState(false)
+  // While a table is active the new-table setup stays tucked away until the
+  // person taps Create Game, so the player count isn't asked for twice.
+  const [newTableSetupOpen, setNewTableSetupOpen] = useState(false)
   const [loadingSessions, setLoadingSessions] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [sessions, setSessions] = useState<InProgressSession[]>([])
@@ -156,10 +149,6 @@ export default function CreateSessionScreen() {
   const handleCopyJoinCode = useCallback(async (joinCode: string | null) => {
     await copyJoinCodeWithFeedback(joinCode)
   }, [])
-
-  function handleRoutePress(route: (typeof GAME_HUB_LINKS)[number]['route'] | '/profile') {
-    router.push(route)
-  }
 
   function handleNestedPress(event: GestureResponderEvent) {
     event.stopPropagation()
@@ -315,6 +304,7 @@ export default function CreateSessionScreen() {
 
   const featuredSession = sessions[0] ?? null
   const additionalSessions = sessions.slice(1)
+  const showNewTableSetup = !featuredSession || newTableSetupOpen
   const canCreateGame = selectedGameMode === 'solo' ? !creating : isExpectedPlayerOption(pendingExpectedPlayers) && !creating
 
   const featuredMeta = featuredSession
@@ -378,14 +368,16 @@ export default function CreateSessionScreen() {
                 styles.quickActionCard,
                 styles.quickActionCardPrimary,
                 pressed && styles.pressed,
-                !canCreateGame && styles.disabled,
+                showNewTableSetup && !canCreateGame && styles.disabled,
               ]}
-              onPress={handleCreateSession}
-              disabled={!canCreateGame}
+              onPress={showNewTableSetup ? handleCreateSession : () => setNewTableSetupOpen(true)}
+              disabled={showNewTableSetup && !canCreateGame}
             >
               <Text style={styles.quickActionTitle}>{creating ? 'Creating...' : 'Create Game'}</Text>
               <Text style={styles.quickActionBody}>
-                {selectedGameMode === 'solo'
+                {!showNewTableSetup
+                  ? 'Start another table.'
+                  : selectedGameMode === 'solo'
                   ? 'Solo mode selected. Tap to begin your solo game.'
                   : isExpectedPlayerOption(pendingExpectedPlayers)
                   ? `New ${pendingExpectedPlayers}-player table as host.`
@@ -404,6 +396,7 @@ export default function CreateSessionScreen() {
             </Pressable>
           </View>
 
+          {showNewTableSetup ? (
           <View style={styles.preStartCard}>
             <Text style={styles.sectionCaption}>Before You Start</Text>
             <Text style={styles.preStartTitle}>Expected Players</Text>
@@ -452,29 +445,8 @@ export default function CreateSessionScreen() {
               <Text style={styles.soloModeButtonText}>Solo Mode</Text>
             </Pressable>
           </View>
+          ) : null}
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.quickActionCard,
-              styles.quickActionCardWide,
-              styles.resumeActionCard,
-              pressed && featuredSession && styles.pressed,
-              !featuredSession && styles.disabled,
-            ]}
-            onPress={() => {
-              if (featuredSession) {
-                void handleResumeSession(featuredSession)
-              }
-            }}
-            disabled={!featuredSession}
-          >
-            <Text style={styles.quickActionTitle}>Resume Active Table</Text>
-            <Text style={styles.quickActionBody}>
-              {featuredSession
-                ? 'Continue scoring where you left off.'
-                : 'Appears when you create or join a table.'}
-            </Text>
-          </Pressable>
 
           <View style={styles.currentTableCard}>
             {loadingSessions ? (
@@ -634,15 +606,15 @@ export default function CreateSessionScreen() {
 
                   <Pressable
                     style={({ pressed }) => [
-                      styles.tableActionButton,
-                      styles.tableActionButtonDestructive,
+                      styles.tableDeleteLink,
                       pressed && styles.pressed,
                       deletingId === featuredSession.id && styles.disabled,
                     ]}
                     onPress={() => handleDeleteSession(featuredSession)}
                     disabled={deletingId === featuredSession.id}
+                    accessibilityRole="button"
                   >
-                    <Text style={styles.tableActionButtonText}>
+                    <Text style={styles.tableDeleteLinkText}>
                       {deletingId === featuredSession.id
                         ? featuredSession.is_host
                           ? 'Deleting...'
@@ -762,33 +734,6 @@ export default function CreateSessionScreen() {
             </View>
           ) : null}
 
-          <Pressable
-            style={({ pressed }) => [styles.profileRibbon, pressed && styles.pressed]}
-            onPress={() => handleRoutePress('/profile')}
-          >
-            <View style={styles.profileRibbonCopy}>
-              <Text style={styles.profileRibbonTitle}>Profile</Text>
-              <Text style={styles.profileRibbonBody}>
-                Recent recaps, personal history, and your player snapshot live here.
-              </Text>
-            </View>
-            <Text style={styles.profileRibbonCta}>Open Profile</Text>
-          </Pressable>
-
-          <View style={styles.routeLinkGrid}>
-            {GAME_HUB_LINKS.map((link) => (
-              <Pressable
-                key={link.route}
-                style={({ pressed }) => [
-                  styles.routeLinkButton,
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => handleRoutePress(link.route)}
-              >
-                <Text style={styles.routeLinkButtonText}>{link.label}</Text>
-              </Pressable>
-            ))}
-          </View>
         </ScrollView>
       </View>
 
@@ -822,8 +767,8 @@ const styles = StyleSheet.create({
   },
 
   content: {
-    padding: 6,
-    paddingTop: 2,
+    paddingHorizontal: 14,
+    paddingTop: 14,
     paddingBottom: 20,
   },
 
@@ -1036,26 +981,32 @@ const styles = StyleSheet.create({
   },
 
   tableActionRow: {
-    flexDirection: 'row',
-    gap: 10,
+    gap: 6,
   },
 
+  // Resume is the main action; delete/leave is a small link below it.
   tableActionButton: {
-    flex: 1,
     minHeight: 52,
-    backgroundColor: pageSurface.panelRaised,
+    backgroundColor: theme.colors.primary,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.borderAccent,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 12,
   },
 
-  tableActionButtonDestructive: {
-    backgroundColor: 'rgba(77, 25, 38, 0.78)',
-    borderColor: 'rgba(255, 151, 178, 0.22)',
+  tableDeleteLink: {
+    alignSelf: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+
+  tableDeleteLinkText: {
+    color: theme.colors.error,
+    fontSize: 14,
+    fontWeight: '700',
   },
 
   tableActionButtonText: {
@@ -1067,7 +1018,7 @@ const styles = StyleSheet.create({
 
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
@@ -1086,7 +1037,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    marginBottom: theme.spacing.md,
   },
 
   logoutButtonText: {
@@ -1120,14 +1071,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(194, 170, 255, 0.24)',
   },
 
-  quickActionCardWide: {
-    flexBasis: '100%',
-    minHeight: 76,
-  },
 
-  resumeActionCard: {
-    marginBottom: 12,
-  },
 
   quickActionTitle: {
     color: theme.colors.text,
@@ -1286,73 +1230,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 
-  profileRibbon: {
-    backgroundColor: pageSurface.panelAlt,
-    borderRadius: theme.radius.xl,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 14,
-    marginBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    ...theme.shadow.card,
-  },
 
-  profileRibbonCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
 
-  profileRibbonTitle: {
-    color: theme.colors.text,
-    fontSize: 16,
-    fontWeight: '900',
-    marginBottom: 6,
-  },
 
-  profileRibbonBody: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: '700',
-  },
 
-  profileRibbonCta: {
-    color: theme.colors.accent,
-    fontSize: 12,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
 
-  routeLinkGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
 
-  routeLinkButton: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    minHeight: 58,
-    backgroundColor: pageSurface.panelRaised,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 
-  routeLinkButtonText: {
-    color: theme.colors.text,
-    fontSize: 14,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
 
   statePill: {
     borderWidth: 1,

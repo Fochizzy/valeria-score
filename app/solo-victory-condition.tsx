@@ -35,7 +35,7 @@ export default function SoloVictoryConditionScreen() {
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: insets.top + 12,
+          paddingTop: 12,
           paddingBottom: insets.bottom + 24,
         },
       ]}

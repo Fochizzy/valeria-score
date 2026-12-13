@@ -16,7 +16,6 @@ import {
 } from 'react-native'
 import * as Linking from 'expo-linking'
 import { router } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle'
 import { theme } from '../constants/theme'
 import { Alert } from '../lib/themed-alert'
@@ -160,7 +159,7 @@ export default function ResetPasswordScreen() {
   const formDisabled = checkingLink || saving || !recoveryReady
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -267,7 +266,7 @@ export default function ResetPasswordScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   )
 }
 

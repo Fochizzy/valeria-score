@@ -20,14 +20,6 @@ import { parseSoloSideRole } from '../lib/solo-mode'
 
 const logo = require('../assets/Valeria_Only.png')
 
-const portraitDukeSlugs = new Set([
-  'cornelius_the_dreamer',
-  'mulholland_the_brave',
-  'sir_gustavo_the_wrathborn',
-  'sir_roberts_of_stoneblood',
-  'tsoukalos_the_conspirator',
-])
-
 export default function DukeSelectScreen() {
   const insets = useSafeAreaInsets()
   const params = useLocalSearchParams<{
@@ -57,11 +49,15 @@ export default function DukeSelectScreen() {
     if (!selectedSlug) return null
     return dukeCards.find((card) => card.slug === selectedSlug) ?? null
   }, [dukeCards, selectedSlug])
-  const selectedPreviewIsPortrait = selectedCard ? portraitDukeSlugs.has(selectedCard.slug) : false
+  // Duke art is square: show the largest square that fits the space left on
+  // screen so the whole card, scoring text included, is always visible.
+  const [previewFrame, setPreviewFrame] = useState({ width: 0, height: 0 })
+  const previewSide = Math.floor(Math.min(previewFrame.width, previewFrame.height))
   const isSoloSelection = returnTo === '/solo-score' || Boolean(soloRole)
   const showJoinCode = Boolean(currentJoinCode) && !isSoloSelection
-  const heroTitleText =
-    soloRole === 'dark_lord'
+  const heroTitleText = selectedCard
+    ? 'Confirm Your Duke'
+    : soloRole === 'dark_lord'
       ? 'Pick the Dark Lord Duke'
       : soloRole === 'player'
         ? 'Pick Your Solo Duke'
@@ -133,8 +129,8 @@ export default function DukeSelectScreen() {
             styles.content,
             styles.selectedContent,
             {
-              paddingTop: insets.top + 6,
-              paddingBottom: insets.bottom + 8,
+              paddingTop: 6,
+              paddingBottom: 8,
             },
           ]}
         >
@@ -142,17 +138,21 @@ export default function DukeSelectScreen() {
 
           <View style={styles.selectedCard}>
             <View
-              style={[
-                styles.selectedImageWrap,
-                selectedPreviewIsPortrait && styles.selectedImageWrapPortrait,
-              ]}
+              style={styles.selectedImageWrap}
+              onLayout={(event) => {
+                const { width, height } = event.nativeEvent.layout
+                setPreviewFrame({ width, height })
+              }}
             >
               {cardImages[selectedCard.slug] ? (
-                <Image
-                  source={cardImages[selectedCard.slug]}
-                  style={styles.selectedImage}
-                  resizeMode={selectedPreviewIsPortrait ? 'contain' : 'cover'}
-                />
+                previewSide > 0 ? (
+                  <Image
+                    source={cardImages[selectedCard.slug]}
+                    style={[styles.selectedImage, { width: previewSide, height: previewSide }]}
+                    resizeMode="cover"
+                    accessibilityLabel={selectedCard.name}
+                  />
+                ) : null
               ) : (
                 <View style={styles.noImageState}>
                   <Text style={styles.noImageTitle}>Image Not Found</Text>
@@ -192,7 +192,7 @@ export default function DukeSelectScreen() {
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
+    <View style={[styles.screen, { paddingTop: 12 }]}>
       {heroCard}
 
       <View style={styles.searchWrap}>
@@ -393,25 +393,16 @@ const styles = StyleSheet.create({
     width: '100%',
     flex: 1,
     minHeight: 0,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: theme.colors.silverSoft,
-    overflow: 'hidden',
-    backgroundColor: theme.colors.backgroundAlt,
     marginBottom: 10,
+    alignItems: 'center',
     justifyContent: 'center',
   },
 
-  selectedImageWrapPortrait: {
-    flex: 0,
-    width: '74%',
-    alignSelf: 'center',
-    aspectRatio: 1061 / 1482,
-  },
-
   selectedImage: {
-    width: '100%',
-    height: '100%',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: theme.colors.silverSoft,
+    backgroundColor: theme.colors.backgroundAlt,
   },
 
   noImageState: {

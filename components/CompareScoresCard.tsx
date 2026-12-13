@@ -136,9 +136,9 @@ export default function CompareScoresCard({
                       styles.statusDot,
                       rowStatusTone === 'pending'
                         ? styles.statusDotPending
-                        : rowStatusTone === 'locked'
-                        ? styles.statusDotLocked
-                        : styles.statusDotOpen,
+                        : rowStatusTone === 'resave'
+                        ? styles.statusDotResave
+                        : styles.statusDotSaved,
                     ]}
                   />
                   <Text style={styles.scoreSubtext} numberOfLines={2}>
