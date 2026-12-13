@@ -9,6 +9,10 @@
  *
  * Then check every rewrite in dist/_redirects lands on a page that exists,
  * so a renamed route fails the build instead of breaking the live site.
+ *
+ * Finally check the Android App Links file made it into the export: without
+ * it, Android stops opening table QR links in the app, and nothing else
+ * would notice.
  */
 const fs = require('fs');
 const path = require('path');
@@ -57,4 +61,10 @@ for (const rule of rules) {
   }
 }
 
-console.log('[web-dist] dynamic routes ready for Cloudflare');
+// Android verifies App Links against https://<site>/.well-known/assetlinks.json
+// (app.json intentFilters). It comes from public/.well-known/.
+if (!fs.existsSync(path.join(distDir, '.well-known', 'assetlinks.json'))) {
+  fail('dist/.well-known/assetlinks.json is missing. It is copied from public/.well-known/ by the export.');
+}
+
+console.log('[web-dist] dynamic routes and App Links file ready for Cloudflare');

@@ -10,8 +10,10 @@ import { supabase } from '../../lib/supabase'
 import { Alert } from '../../lib/themed-alert'
 
 /**
- * Deep-link target for valeriascore://join/ABC123 (the table QR code).
- * Auto-joins the session and drops the player straight onto the score screen.
+ * Target of the table QR code: https://<site>/join/ABC123 on the website and,
+ * through Android App Links, in the app; older QR codes use
+ * valeriascore://join/ABC123. Auto-joins the session and drops the player
+ * straight onto the score screen.
  */
 export default function JoinByLinkScreen() {
   const params = useLocalSearchParams<{ code?: string }>()

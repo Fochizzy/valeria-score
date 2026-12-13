@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.fochizzy87.valeriascore",
+      "sha256_cert_fingerprints": [
+        "09:D4:47:2F:1B:51:30:06:75:30:FD:31:54:5F:CB:D3:DB:31:6D:B9:F2:F1:C2:A5:7A:79:B5:34:B3:3A:A3:ED",
+        "2E:A2:FE:DF:19:BC:18:81:39:4B:AB:A0:2A:DD:C3:78:C7:F4:02:5F:79:D1:35:15:1D:37:FF:9D:72:35:66:4B"
+      ]
+    }
+  }
+]

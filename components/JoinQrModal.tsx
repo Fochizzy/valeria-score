@@ -2,7 +2,7 @@ import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 import QRCode from 'react-native-qrcode-svg'
 
 import { theme } from '../constants/theme'
-import { buildJoinUrl } from '../lib/join-links'
+import { buildJoinUrl, joinQrOrigin } from '../lib/join-links'
 
 type JoinQrModalProps = {
   visible: boolean
@@ -15,11 +15,13 @@ type JoinQrModalProps = {
  * it with their camera and lands directly in the join flow — no code typing.
  */
 export default function JoinQrModal({ visible, joinCode, onClose }: JoinQrModalProps) {
-  // On the website, point the QR at this site so phones without the app
-  // (iPhone) can scan straight into the browser join flow.
-  const webOrigin =
+  // Always an https link to the website, never the app scheme: an iPhone
+  // camera opens it in the browser, and an Android phone with the app
+  // installed opens the app (App Links, app.json). The website links to
+  // itself; the phone app links to the live site.
+  const pageOrigin =
     Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : null
-  const joinUrl = joinCode ? buildJoinUrl(joinCode, webOrigin) : ''
+  const joinUrl = joinCode ? buildJoinUrl(joinCode, joinQrOrigin(pageOrigin)) : ''
 
   if (!joinUrl) {
     return null
