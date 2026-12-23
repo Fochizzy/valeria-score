@@ -27,12 +27,15 @@ export default function DukeSelectScreen() {
     joinCode?: string
     returnTo?: string
     soloRole?: string
+    excludedSoloDukeSlug?: string
     soloGameId?: string
     returnToken?: string
   }>()
   const currentJoinCode = typeof params.joinCode === 'string' ? params.joinCode : ''
   const returnTo = typeof params.returnTo === 'string' ? params.returnTo : ''
   const soloRole = parseSoloSideRole(params.soloRole)
+  const excludedSoloDukeSlug =
+    returnTo === '/solo-score' && soloRole ? params.excludedSoloDukeSlug : undefined
   const soloGameId = typeof params.soloGameId === 'string' ? params.soloGameId : undefined
   const returnToken = typeof params.returnToken === 'string' ? params.returnToken : ''
 
@@ -40,8 +43,8 @@ export default function DukeSelectScreen() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null)
 
   const dukeCards = useMemo(() => {
-    return cards.filter((card) => card.slug !== '00_duke')
-  }, [])
+    return cards.filter((card) => card.slug !== '00_duke' && card.slug !== excludedSoloDukeSlug)
+  }, [excludedSoloDukeSlug])
 
   const filteredDukes = useMemo(() => {
     return filterDukesByQuery(dukeCards, query)
@@ -60,7 +63,7 @@ export default function DukeSelectScreen() {
   const heroTitleText = selectedCard
     ? 'Confirm Your Duke'
     : soloRole === 'dark_lord'
-      ? 'Pick the Dark Lord Duke'
+      ? 'Record the Dark Lord Duke'
       : soloRole === 'player'
         ? 'Pick Your Solo Duke'
         : 'Pick Your Duke'
