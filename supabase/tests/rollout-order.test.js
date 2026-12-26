@@ -1,11 +1,12 @@
 // The rollout in docs/database-hardening-2026-12.md, one stage at a time:
-// production today, then the two waiting migrations, then the ones for
-// anonymous sign-in. Each stage runs the calls the released app makes.
+// production before 2026-12-26, then the two session access migrations, then
+// the ones for anonymous sign-in. Each stage runs the calls the app released
+// at that time makes.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { openDatabase } from './database.js'
-import { LAST_IN_PRODUCTION, productionOrder } from './replay-score-migrations.js'
+import { LAST_BEFORE_ANONYMOUS_PLAYERS, productionOrder } from './replay-score-migrations.js'
 
 /** Create, join, add a guest, score, finish, reopen: what the app sends. */
 async function playAGame(world) {
@@ -48,26 +49,26 @@ async function playAGame(world) {
   return { host, player, game }
 }
 
-test('the waiting migrations go on after everything production has, and the app works at each stage', async () => {
-  const world = await openDatabase({ through: LAST_IN_PRODUCTION })
+test('the 2026-12-26 migrations apply in order, and the app works at each stage', async () => {
+  const world = await openDatabase({ through: LAST_BEFORE_ANONYMOUS_PLAYERS })
   try {
     const before = await playAGame(world)
     const outsider = await world.person('Olivia')
-    // The gap the first waiting migration closes.
+    // The gap the first of them closes.
     assert.ok((await world.as(outsider, 'select id from public.game_sessions')).length > 0)
 
     const order = await productionOrder()
-    const waiting = order.slice(order.findIndex((name) => name.endsWith(LAST_IN_PRODUCTION)) + 1)
-    assert.match(waiting[0], /scope_session_rls_to_members/)
-    assert.match(waiting[1], /require_guest_claim_code/)
+    const added = order.slice(order.findIndex((name) => name.endsWith(LAST_BEFORE_ANONYMOUS_PLAYERS)) + 1)
+    assert.match(added[0], /scope_session_rls_to_members/)
+    assert.match(added[1], /require_guest_claim_code/)
 
-    await world.apply(waiting[0])
-    await world.apply(waiting[1])
+    await world.apply(added[0])
+    await world.apply(added[1])
     await playAGame(world)
     assert.deepEqual(await world.as(outsider, 'select id from public.game_sessions'), [])
     assert.equal((await world.as(before.host, 'select id from public.game_sessions where id = $1', [before.game.id])).length, 1)
 
-    for (const name of waiting.slice(2)) {
+    for (const name of added.slice(2)) {
       await world.apply(name)
       await playAGame(world)
     }
@@ -76,8 +77,8 @@ test('the waiting migrations go on after everything production has, and the app 
   }
 })
 
-test('the anonymous-user migration refuses to run before the two waiting ones', async () => {
-  const world = await openDatabase({ through: LAST_IN_PRODUCTION })
+test('the anonymous-user migration refuses to run before the two access ones', async () => {
+  const world = await openDatabase({ through: LAST_BEFORE_ANONYMOUS_PLAYERS })
   try {
     const order = await productionOrder()
     const find = (suffix) => order.find((name) => name.endsWith(suffix))

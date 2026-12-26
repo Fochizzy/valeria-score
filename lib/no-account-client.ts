@@ -47,7 +47,7 @@ const signInAsGuest = singleFlight(async (name: string): Promise<JoinIdentity> =
   return { name }
 })
 
-/** One request for the profile and the seat (20261226110100). */
+/** One request for the profile and the seat (20261226104459). */
 async function seat(joinCode: string, name: string | null): Promise<Seat | null> {
   const { data, error } = await supabase.rpc('seat_me_at_table', {
     p_join_code: joinCode,
@@ -68,7 +68,7 @@ async function seat(joinCode: string, name: string | null): Promise<Seat | null>
   return session ? { session, joined: (data as { joined?: unknown }).joined === true } : null
 }
 
-/** Makes this player the one who scores that guest's seat (20261226150000). */
+/** Makes this player the one who scores that guest's seat (20261226105154). */
 async function openGuestSeat(joinCode: string, guestEntryId: string): Promise<Seat | null> {
   const { data, error } = await supabase.rpc('open_guest_seat', {
     p_join_code: joinCode,

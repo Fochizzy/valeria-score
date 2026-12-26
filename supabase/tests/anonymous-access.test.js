@@ -71,6 +71,8 @@ test('every table and function a signed-in user can reach has been reviewed for 
     'open_guest_seat', // needs the join code and the guest's id; the row's guest cannot change
     'remove_player_from_session', // host only
     'respond_to_session_invite', // needs an invitation, and they cannot be invited
+    // Two Chairs: private.two_chairs_me() refuses anyone without an account
+    'two_chairs_create', 'two_chairs_join', 'two_chairs_list', 'two_chairs_open', 'two_chairs_save',
   ]
   assert.deepEqual(functions.map((row) => row.name).sort(), reviewed.sort())
 })

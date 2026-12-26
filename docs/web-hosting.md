@@ -24,9 +24,9 @@ without them.
 
 Someone who joins without an account is a real Supabase user, so the rules for
 signed-in people apply to them. **Do not turn on anonymous sign-ins until
-migration `20261210120100_scope_session_rls_to_members` and the anonymous-player
+migration `20261226103916_scope_session_rls_to_members` and the anonymous-player
 migrations after it are live.** Without them a guest could read and change other
-tables' games. The order and the commands are in
+tables' games. They have been live since 2026-12-26. The order and the commands are in
 [database-hardening-2026-12.md](database-hardening-2026-12.md), under "Landing
 the anonymous-player release".
 

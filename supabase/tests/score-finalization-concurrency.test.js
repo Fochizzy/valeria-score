@@ -238,7 +238,7 @@ describe('first-time seat inserts and game finalization', {
     await assertPlacements(game.id, [game.hostSeat, game.playerSeat])
   })
 
-  // Joining takes the same lock (20261226110100).
+  // Joining takes the same lock (20261226104459).
   async function newPerson() {
     const id = randomUUID()
     await observer.query('insert into auth.users (id, is_anonymous) values ($1, true)', [id])

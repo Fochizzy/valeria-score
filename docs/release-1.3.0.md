@@ -1,7 +1,7 @@
 # Release 1.3.0: joining by link and guest codes
 
-Prepared December 26, 2026. **None of these steps has been done.** Each step
-that changes something live needs the maker's go-ahead. Details are in
+Prepared December 26, 2026. **Step 1 is done; the rest
+is not.** Each step that changes something live needs the maker's go-ahead. Details are in
 [database-hardening-2026-12.md](database-hardening-2026-12.md) (database) and
 [web-hosting.md](web-hosting.md) (web address).
 
@@ -18,9 +18,9 @@ ask for the camera. Turning it on later needs a new store build.
 
 ## Order
 
-1. **Database.** Apply the files in the order of the table in
-   database-hardening-2026-12.md. The released app keeps working after each one.
-2. **Code.** Push, then update main. This also deploys the server functions.
+1. **Database.** Done December 26, 2026: all nine changes in the table in
+   database-hardening-2026-12.md are live.
+2. **Code.** The working branch is pushed. Update main. This also deploys the server functions.
    `read-tableau` is one of them; without its Anthropic key it reads nothing.
 3. **Web address.** Pick a name for `<name>.expo.app`, then build and deploy as
    in web-hosting.md, step 3.

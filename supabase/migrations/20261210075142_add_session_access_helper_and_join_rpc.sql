@@ -1,6 +1,6 @@
 -- Additive groundwork for scoping game_sessions and session_players reads to
 -- the people at the table (the policies themselves change in the next
--- migration, 20261210120100). Nothing here changes existing access, so this
+-- migration, 20261226103916). Nothing here changes existing access, so this
 -- file can be applied before the app update that calls join_session_by_code.
 --
 --   1. can_access_game_session(session_id): true when the caller created the

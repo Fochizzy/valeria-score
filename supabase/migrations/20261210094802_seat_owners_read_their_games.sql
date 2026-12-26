@@ -8,7 +8,7 @@
 -- leaderboard counted the whole table.
 --
 -- The policy now uses can_access_game_session (20261210075142), which the
--- game_sessions and session_players read policies use from 20261210120100:
+-- game_sessions and session_players read policies use from 20261226103916:
 -- the creator, a member, or anyone who owns or entered a seat in the game.
 -- Members, creators and owners keep the access they had.
 

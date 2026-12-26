@@ -27,7 +27,7 @@ The duke in the photo is only a suggestion. The player confirms it.
 
 Nothing here is live until these are done, in this order:
 
-1. Apply `supabase/migrations/20261226100000_add_tableau_scan_usage.sql`.
+1. Apply `supabase/migrations/20261226104107_add_tableau_scan_usage.sql`. Done 2026-12-26.
 2. Set the secret `ANTHROPIC_API_KEY`: `supabase secrets set ANTHROPIC_API_KEY=...`. Set a monthly spend limit in the Claude Console as well.
 3. Deploy. CI deploys all functions when a change under `supabase/functions` is merged to `main`.
 

@@ -12,7 +12,7 @@
 --   * joining by code,
 --   * their own seat's score at a table they joined,
 --   * reading that table: session, players, scores, the players' names, and
---     live updates of those, through the policies from 20261210120100.
+--     live updates of those, through the policies from 20261226103916.
 --
 -- An anonymous user loses:
 --   * guest_profiles, player_scores, solo_game_results, push_tokens and every
@@ -204,7 +204,7 @@ begin
   end loop;
 
   -- Hosting needs an account. Everything else on game_sessions stays with
-  -- the member policies from 20261210120100; this only narrows inserts.
+  -- the member policies from 20261226103916; this only narrows inserts.
   drop policy if exists game_sessions_insert_accounts_only on public.game_sessions;
   execute format(
     'create policy %I on public.%I as restrictive for insert to authenticated

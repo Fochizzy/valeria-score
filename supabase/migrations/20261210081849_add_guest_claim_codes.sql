@@ -21,7 +21,7 @@
 --     reused by the new two-argument function. No released build calls it.
 --
 -- The one-argument claim_guest_profile(public_player_id), which released
--- builds call, is left as it is here. 20261210120300 narrows it once the app
+-- builds call, is left as it is here. 20261226104052 narrows it once the app
 -- update that sends claim codes is out.
 
 create table if not exists private.guest_claim_codes (

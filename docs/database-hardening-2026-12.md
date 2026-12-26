@@ -7,9 +7,9 @@ builds tolerate (Phase A) were applied to production on 2026-12-10, and the
 additive claim-code file (`20261210081849`, which the app update needs)
 followed the same day, as did the four finished-seat fixes
 (`20261210094612` to `20261210094802`), which older builds also tolerate.
-Not applied yet: the two that need the app update (`20261210120100`,
-`20261210120300`). See "Applying" for where things stand, and "Landing the
-anonymous-player release" for the order they go in now.
+The two that needed the app update (`20261226103916`, `20261226104052`) were
+applied on 2026-12-26 with the anonymous-player migrations; see "Landing the
+anonymous-player release".
 
 On 2026-12-12 the release branch's own migrations followed:
 `20261212062752_serialize_seat_insert_and_finish` first, then
@@ -26,10 +26,10 @@ afterwards would bring back the score-rank winner.
 | File | What it changes | Breaks older app builds? |
 | --- | --- | --- |
 | `20261210075142_add_session_access_helper_and_join_rpc.sql` | Adds `can_access_game_session(session_id)` (creator, seated player, or score-row owner/editor) and `join_session_by_code(code)`, which looks a code up and seats the caller in one step. Additive. | No |
-| `20261210120100_scope_session_rls_to_members.sql` | Replaces every policy on `game_sessions` and `session_players`. Reads are limited to people at the table; only the creator can insert their own `session_players` row (everyone else joins through the RPC); no updates. Turns RLS on for both tables and adds a unique index on `join_code`. | **Yes**: older builds look join codes up directly and can no longer join. |
+| `20261226103916_scope_session_rls_to_members.sql` | Replaces every policy on `game_sessions` and `session_players`. Reads are limited to people at the table; only the creator can insert their own `session_players` row (everyone else joins through the RPC); no updates. Turns RLS on for both tables and adds a unique index on `join_code`. | **Yes**: older builds look join codes up directly and can no longer join. |
 | `20261210075246_guard_session_score_writes.sql` | New `session_scores` insert policy (own seat or a guest seat you enter, in a session you belong to, unlocked). Unique indexes for one row per player seat and per guest entry. A write guard trigger: no inserts into finished games; a locked row keeps its score, draft and result (placement, winner, stats flag, confirmed revision, recap name) unless `reopen_finished_game` unlocks it; rows cannot move between games or be re-pointed at another player. `reopen_finished_game` sets the flag the guard checks, and keeps seats with no owner (the player left or deleted their account) ready for the new revision. | No. Late saves now fail with "This game is finished" instead of reopening the game. |
 | `20261210081849_add_guest_claim_codes.sql` | Claiming a guest with a one-time code from the guest's host: new `issue_guest_claim_code` (7-day expiry, only a hash stored in `private.guest_claim_codes`) and `claim_guest_profile(p_public_player_id, p_claim_code)`. Guests already linked to the caller need no code. Drops the older `claim_guest_profile(p_display_name, p_public_player_id)` overload, which no migration had removed and no released build calls. Leaves the one-argument form alone. | No. Released builds only call the one-argument form. The app update needs this file. |
-| `20261210120300_require_guest_claim_code.sql` | The one-argument `claim_guest_profile(p_public_player_id)` runs the two-argument checks with no code, so only guests already linked to the caller can be claimed through it. | **Yes**: older builds cannot send a code, so their claims of unlinked guests fail with an "ask the host for a claim code" message. |
+| `20261226104052_require_guest_claim_code.sql` | The one-argument `claim_guest_profile(p_public_player_id)` runs the two-argument checks with no code, so only guests already linked to the caller can be claimed through it. | **Yes**: older builds cannot send a code, so their claims of unlinked guests fail with an "ask the host for a claim code" message. |
 | `20261210075335_add_player_checks_membership_first.sql` | `add_player_to_session_verified` checks that the caller is at the table before it compares the password, and gives one message for a wrong password, a missing session or a session the caller is not in. Refuses to add players to a finished game. | No |
 | `20261210075404_profile_dashboard_guest_avg_score.sql` | `get_profile_dashboard` returns `avgScore` for each shared guest profile (null when the guest has no finished games). | No |
 | `20261210075503_finish_game_keeps_departed_seats.sql` | `finish_game` and `finish_game_with_tiebreak` leave a game that already has locked rows alone (a second finish used to re-rank it and could undo a tiebreak). A seat with no owner keeps its recap name and stays out of stats when a reopened game is finished again. Brings ownerless rows in already-reopened games up to the current revision, so those games can be finished. | No |
@@ -40,13 +40,13 @@ afterwards would bring back the score-rank winner.
 | `20261210094716_keep_finished_seats_when_a_guest_is_deleted.sql` | `session_scores_delete_scored_by` only covers unfinished games. A trigger on `guest_profiles` detaches a deleted guest's finished seats (kept under the guest's name, out of stats) and removes its unfinished ones, before any key on `guest_profile_id` acts. Finished seats that already point at a deleted guest are detached the same way. | No. Manage Data's "Delete guest" now leaves finished seats in place. |
 | `20261210094802_seat_owners_read_their_games.sql` | `session_scores`' read policy uses `can_access_game_session`, so anyone who owns or entered a seat in a game reads the whole table (a guest claimed after their games finished). | No. |
 
-`20261210120100` needs `20261210075142` applied first, `20261210120300`
+`20261226103916` needs `20261210075142` applied first, `20261226104052`
 needs `20261210081849`, and `20261210075503` should follow `20261210075246` (reopen keeps departed seats ready, finish
 relies on it). `20261210094612` redefines functions from `20261210075246`,
 `20261210075503` and `20261210075548`, so it goes after them;
 `20261210094716` relies on `20261210075222` (on `main`) for the finished-game
 condition on the host delete policies. The four finished-seat fixes sort
-before `20261210120100` and `20261210120300`, which touch none of the same
+before `20261226103916` and `20261226104052`, which touch none of the same
 functions or policies. The others are independent of each other. None of
 `20261210094612` to `20261210094802` touches
 `private.rebuild_public_analytics_base`, `private.refresh_duke_input_analytics`
@@ -83,7 +83,7 @@ holds this).
 Run these in the SQL editor before applying anything. None of them writes.
 
 ```sql
--- 1. Every policy on the affected tables. 20261210120100 drops all of them
+-- 1. Every policy on the affected tables. 20261226103916 drops all of them
 --    on game_sessions and session_players, so look for any you want to keep.
 --    20261210075246 stops if session_scores has a permissive FOR ALL policy.
 select tablename, policyname, permissive, cmd, roles, qual, with_check
@@ -256,7 +256,7 @@ updated app calls `issue_guest_claim_code` and the two-argument
 migration also narrowed the one-argument form older builds rely on. Either
 order broke guest claims for someone. The migration is now two files: the
 additive `20261210081849` goes in before the app update, and
-`20261210120300` (the one-argument change alone) stays in Phase B. A local
+`20261226104052` (the one-argument change alone) stays in Phase B. A local
 check of production as it will be between the two confirmed that the
 updated app's claim and join calls work, and that the one-argument claim
 behaves as it does today.
@@ -293,7 +293,7 @@ other function calls it, so a rollback does not need it.
    background on launch and runs it on the next cold start, so each device
    needs two launches. Check adoption on the update's EAS dashboard page
    before step 5.
-5. Apply `20261210120100` and `20261210120300`.
+5. Apply `20261226103916` and `20261226104052`. **Done 2026-12-26.**
 6. Run the read-only check under "Finished-seat fixes", then apply the four
    finished-seat fixes in order. They are safe for older builds, so this
    step does not wait for step 5. **Done 2026-12-10**, recorded as
@@ -457,53 +457,43 @@ Players without an account join through Supabase anonymous sign-in. They get
 the same `authenticated` role as everyone else, so the order below matters:
 **anonymous sign-in goes on after every migration here, never before.**
 
-Nothing in this section has been applied. It was tested by replay only
-(`supabase/tests/`, PGlite, plus the concurrency tests on PostgreSQL 16):
-`rollout-order.test.js` starts from what production has today, applies the
-files in this order, and plays a full game with the released app's calls
-after each one.
+**The nine migrations below were applied to production on 2026-12-26.** The
+files are named after the versions production recorded. Anonymous sign-in is
+still off. `rollout-order.test.js` replays them from what production had before
+and plays a full game with the released app's calls after each one.
 
-### What is waiting
+After applying, every function and policy they add or change matched the local
+replay, all game, seat and account counts were unchanged, and the category
+points of every finished score came out the same. A trial in a transaction that
+was undone showed the busiest host still reading all their games, and an
+anonymous player joining one table, scoring a guest by link, reading no other
+table and unable to host.
+
+### What was applied
 
 | Order | File | Safe for the released app? |
 | --- | --- | --- |
-| 1 | `20261210120100_scope_session_rls_to_members` | Yes, from the 2026-12-10 update on. Builds older than that can no longer join by code. |
-| 2 | `20261210120300_require_guest_claim_code` | Yes, from the 2026-12-10 update on. Older builds can no longer claim an unlinked guest. |
-| 3 | `20261226100000_add_tableau_scan_usage` | Yes. Photo limits, needed before the `read-tableau` function runs. |
-| 4 | `20261226110000_restrict_anonymous_users` | Yes. Stops with a message if 1 or 2 is missing. After five wrong passwords in an hour, Add Player refuses; a wrong password shows "Add player returned no payload" on old builds. |
-| 5 | `20261226110100_seat_at_table_rpc_and_join_limits` | Yes. Joining a finished or full (five-seat) table is now refused. |
-| 6 | `20261226110200_session_invites` | Yes. The app update calls it. |
-| 7 | `20261226110300_purge_stale_anonymous_users` | Yes. |
-| 8 | `20261226150000_open_guest_seat_by_link` | Yes. A guest's own QR code, needed before the app update that shows it. |
-| 9 | `20261226140000_add_tsoukalos_duke` | Yes. The app update can pick this duke. |
+| 1 | `20261226103916_scope_session_rls_to_members` | Yes, from the 2026-12-10 update on. Builds older than that can no longer join by code. |
+| 2 | `20261226104052_require_guest_claim_code` | Yes, from the 2026-12-10 update on. Older builds can no longer claim an unlinked guest. |
+| 3 | `20261226104107_add_tableau_scan_usage` | Yes. Photo limits, needed before the `read-tableau` function runs. |
+| 4 | `20261226104319_restrict_anonymous_users` | Yes. Stops with a message if 1 or 2 is missing. After five wrong passwords in an hour, Add Player refuses; a wrong password shows "Add player returned no payload" on old builds. |
+| 5 | `20261226104459_seat_at_table_rpc_and_join_limits` | Yes. Joining a finished or full (five-seat) table is now refused. |
+| 6 | `20261226104639_session_invites` | Yes. The app update calls it. |
+| 7 | `20261226104920_purge_stale_anonymous_users` | Yes. |
+| 8 | `20261226105154_open_guest_seat_by_link` | Yes. A guest's own QR code, needed before the app update that shows it. |
+| 9 | `20261226105220_add_tsoukalos_duke` | Yes. The app update can pick this duke. |
 | later | `supabase/migrations-later/retire_add_player_password.sql` | No: turns off adding by password in old builds. |
 
-1 and 2 have older version numbers than migrations production already has.
-That is harmless: they share no function or policy with the `20261212` files.
-Other files dated `20261226` that are not listed here are independent of these.
+`20261226104541_two_chairs_campaigns` belongs to the Two Chairs website and is
+independent of these.
 
 ### Steps
 
-**On hold: the maker previews the app before any of this starts.** No push,
-commit, database change or release until then.
+Steps 1 to 4 (checks, applying, recording the versions, renaming the files)
+are **done, 2026-12-26**. Each step left needs the maker's go-ahead.
 
-1. On the EAS dashboard, check that nearly every device runs the 2026-12-10
-   update or a newer build (step 4 of "Applying" above).
-2. Rerun the read-only checks above. Also check that `auth.users` has no
-   anonymous users yet: `select count(*) from auth.users where is_anonymous;`
-3. From this branch, before merging, apply files 1 to 9 in order with the
-   Supabase MCP `apply_migration` tool or the SQL editor. With the CLI, use
-   `supabase db push --include-all`: without the flag it refuses 1 and 2,
-   which sort before migrations already applied. Do 1 and 2 first and use the
-   app for a few minutes before going on.
-4. Read the versions production recorded (`list_migrations`). The MCP tool
-   records the time of applying, so rename the local files to match; the CLI
-   keeps the filenames. The SQL editor records nothing, so avoid it unless
-   you add the history rows with `supabase migration repair`.
-5. Push. The `migration-drift` check compares both ways, so it is red from
-   the moment these files are in the repo until step 4 is pushed. It is a red
-   check, not a lock: it stops nothing being applied. Merge when it is green.
-   Merging also deploys the edge functions.
+5. Merge to `main`. The `migration-drift` check is red on `main` until these
+   files are there. Merging also deploys the edge functions.
 6. Publish the app update and the web build. The app needs file 6 for
    invitations; without it the inbox stays empty and Invite shows an error.
 7. Last, turn on **Authentication > Sign In / Providers > Allow anonymous
@@ -600,8 +590,8 @@ since the inputs come from the client too.
 ## Not covered here
 
 - `add_player_to_session_verified` compares a password on the server. Its
-  attempt limit and its replacement are in `20261226110000` and
-  `20261226110200`.
+  attempt limit and its replacement are in `20261226104319` and
+  `20261226104639`.
 - Scores stay self-reported: each player writes their own row, and can
   still set `game_locked` or `included_in_stats` on their own unlocked row
   with a direct update.

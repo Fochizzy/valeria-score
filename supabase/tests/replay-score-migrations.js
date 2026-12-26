@@ -4,22 +4,13 @@ import { readdir, readFile } from 'node:fs/promises'
 const LEGACY_VIEW_MIGRATION = '20260422_make_duke_stats_global_from_session_scores.sql'
 const migrations = new URL('../migrations/', import.meta.url)
 
-// Production already has every migration up to this one except the two named
-// below, which were held back for the app update. They sort before it by
-// filename but run after it (docs/database-hardening-2026-12.md).
-export const LAST_IN_PRODUCTION = '_rollup_tables_read_only.sql'
-const HELD_BACK = ['_scope_session_rls_to_members.sql', '_require_guest_claim_code.sql']
+// Where production stood before the anonymous-player migrations of 2026-12-26
+// (docs/database-hardening-2026-12.md).
+export const LAST_BEFORE_ANONYMOUS_PLAYERS = '_rollup_tables_read_only.sql'
 
-/** Migration filenames in the order production runs them. */
+/** Migration filenames in the order production ran them. */
 export async function productionOrder() {
-  const names = (await readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()
-  const heldBack = names.filter((name) => HELD_BACK.some((suffix) => name.endsWith(suffix)))
-  assert.equal(heldBack.length, HELD_BACK.length)
-
-  const rest = names.filter((name) => !heldBack.includes(name))
-  const boundary = rest.findIndex((name) => name.endsWith(LAST_IN_PRODUCTION)) + 1
-  assert.ok(boundary > 0)
-  return [...rest.slice(0, boundary), ...heldBack, ...rest.slice(boundary)]
+  return (await readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()
 }
 
 export async function applyMigration(name, inTransaction) {
