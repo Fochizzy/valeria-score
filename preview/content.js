@@ -1,6 +1,6 @@
 // Words on the page that change as the work moves on.
 window.CONTENT = {
-  updated: 'December 26, 2026. Eighth version: joining without an account works at valeria-score.expo.app. Real phones are next.',
+  updated: 'December 26, 2026. Ninth version: 1.3.0 went to your closed testers on Google Play. Real phones are next.',
   screens: [
     ['1-entry', 'One new card on the score screen: photograph your cards.'],
     ['2-send', 'It asks once before a photo is sent. Typing always works too.'],
@@ -31,7 +31,6 @@ window.CONTENT = {
     {"id": "pascal", "slug": "pascal_the_gray_hunter", "name": "Pas'cal the Gray Hunter", "ask": "Soldier symbol redrawn; blurred before.", "options": ["Looks right", "Needs work"]},
   ],
   needs: [
-    { id: 'go', title: 'Your OK before this goes out', why: 'Joining by link, guest codes and invitations are prepared as version 1.3.0, with photo scoring switched off. Nothing is released. Your live database, the web address and joining without an account are ready. A try on real phones comes first.' },
     { id: 'photos', title: '100 photos of finished tables, with counts', why: 'This is the only way to prove 98%. People who did not build this should take them, in ordinary and poor light, with cards overlapping. Keep them away from Claude: do not upload them here or to the project.', steps: ['Make a folder on your own computer.', 'For each photo, one person writes down the counts from the real cards.', 'Tell me here when you have them. You will run one command that prints only the final percentages.'] },
     { id: 'phones', title: 'Try joining on real phones', why: 'Joining without an account is on at https://valeria-score.expo.app. Simulated phones took a seat in 2 to 3 seconds there. A real iPhone and a real Android phone come next.', steps: ['Log in at https://valeria-score.expo.app and start a table.', 'Scan its code with a phone that is logged out.', 'Tell me here how long it took and anything that looked wrong.'] },
     { id: 'claude', title: 'A Claude API key for reading photos', why: 'The live app needs its own key, saved in Supabase as a secret named ANTHROPIC_API_KEY. I estimate 10 to 22 cents per photo. Set a monthly spending limit on it. Never paste it here.' },
@@ -47,6 +46,6 @@ window.CONTENT = {
     ['Under 10 taps per player', 'Built. 4 to 5 taps when everything is in the photo, 9 if the tokens are missing, 10 if the duke is missing too, 13 to 15 by hand. One phone scoring four players takes 23. It was 67.', 'A real 4-player game under 60 seconds'],
     ['Every duke checked', 'Done. All 25 dukes score as printed. The 18 repaired pictures are live for testers, and version 1.2.3 with them went to closed testing.', 'A look at your own cards, since I used scans'],
     ['Never lose a score', 'A lost signal and a closed browser are tested: the score stays on the phone and sends itself later. A full phone, or the phone closing the app while the camera is open, can still lose an entry.', 'Those two cases'],
-    ['iPhone and Android releases', 'Listings, privacy page and settings are written. Version 1.3.0 is ready to build for closed testing. The public release is not submitted.', 'Your accounts, then your go-ahead'],
+    ['iPhone and Android releases', 'Listings, privacy page and settings are written. Version 1.3.0 was sent to closed testing on Google Play. The public release is not submitted.', 'Your accounts, then your go-ahead'],
   ],
 }

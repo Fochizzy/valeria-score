@@ -1,7 +1,8 @@
 # Release 1.3.0: joining by link and guest codes
 
 Prepared December 26, 2026. **Steps 1 to 4 are
-done; the rest are not.** Each step that changes something live needs the maker's go-ahead. Details are in
+done. Build 55 (commit `3a03a5b`) went to "Test 2.0" the same day. Left: step 5 on
+real phones, and the Play signing SHA-256 in step 6.** Each step that changes something live needs the maker's go-ahead. Details are in
 [database-hardening-2026-12.md](database-hardening-2026-12.md) (database) and
 [web-hosting.md](web-hosting.md) (web address).
 
