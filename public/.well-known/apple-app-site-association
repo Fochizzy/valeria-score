@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["APPLE_TEAM_ID.com.fochizzy.valeriascore"],
+        "components": [{ "/": "/join/*", "comment": "Table QR codes" }]
+      }
+    ]
+  }
+}

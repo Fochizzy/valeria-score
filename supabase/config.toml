@@ -1,2 +1,7 @@
 [functions.delete-account]
 verify_jwt = false
+
+# The function checks the caller itself, so that a missing or expired sign-in
+# gets an error code the app understands.
+[functions.read-tableau]
+verify_jwt = false

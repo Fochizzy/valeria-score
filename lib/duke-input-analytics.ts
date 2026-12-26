@@ -8,7 +8,7 @@ const profileLabelByKey: Record<StatKey, string> = {
   fight: 'Fight',
   vp: 'Victory Points',
   hammer: 'Worker Symbols',
-  helmet: 'Solider Symbols',
+  helmet: 'Soldier Symbols',
   key: 'Shadow Symbols',
   holy: 'Holy Symbols',
   citizenCount: 'Citizens',

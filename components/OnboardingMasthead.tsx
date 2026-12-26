@@ -2,7 +2,7 @@ import { Image, ImageBackground, StyleSheet, Text, View } from 'react-native'
 import { theme } from '../constants/theme'
 
 const logo = require('../assets/valeria_logo.png')
-const backdrop = require('../assets/Citizen Backdrop.png')
+const backdrop = require('../assets/Citizen Backdrop.webp')
 
 type Props = {
   kicker: string

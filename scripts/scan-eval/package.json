@@ -1,0 +1,10 @@
+{
+  "name": "scan-eval",
+  "private": true,
+  "type": "module",
+  "description": "Measures photo scoring on labeled photos. Not part of the app.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "sharp": "^0.34.0"
+  }
+}

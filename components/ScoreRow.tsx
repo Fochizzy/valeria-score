@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import {
   Image,
   Pressable,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -11,6 +12,8 @@ import {
 import * as Haptics from 'expo-haptics'
 import { theme } from '../constants/theme'
 import { scoreIcons } from '../data/scoreIcons'
+import { joinResourceNames } from '../lib/duke-rule-text'
+import type { ResourceGroup } from '../lib/scoring'
 import {
   RESOURCE_FORMULA_DIVIDER,
   RESOURCE_FORMULA_ICON_SIZE,
@@ -32,6 +35,16 @@ type Props = {
    * rows, whose shared formula is shown once in the section header.
    */
   hideRule?: boolean
+  /** The resources that are added up together with this one. */
+  resourceGroup?: ResourceGroup
+  /** The keyboard's Next was pressed. */
+  onSubmit?: () => void
+  /** Hands over a function that starts typing in this row. */
+  registerFocus?: (focus: (() => void) | null) => void
+  /** Why this number is not settled, in the photo review. */
+  openReason?: string
+  /** No number yet: shown as a dash rather than a zero. */
+  isMissing?: boolean
 }
 
 const HOLD_START_DELAY = 350
@@ -100,6 +113,11 @@ export function ScoreRow({
   icon,
   disabled = false,
   hideRule = false,
+  resourceGroup,
+  onSubmit,
+  registerFocus,
+  openReason,
+  isMissing = false,
 }: Props) {
   const startTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const repeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -116,6 +134,8 @@ export function ScoreRow({
     : ruleText
   const [editText, setEditText] = useState<string>(String(value))
   const [editing, setEditing] = useState<boolean>(false)
+  const hasTypedRef = useRef(false)
+  const editingRef = useRef(false)
 
   useEffect(() => {
     if (!editing) setEditText(String(value))
@@ -185,10 +205,18 @@ export function ScoreRow({
   function handleValueChangeText(next: string) {
     const sanitized = next.replace(/[^0-9]/g, '').slice(0, 4)
     setEditText(sanitized)
+    hasTypedRef.current = true
+    editingRef.current = true
+    setEditing(true)
   }
 
   function commitValueEdit() {
+    editingRef.current = false
     setEditing(false)
+
+    // Looking at an open number is not an answer: only typing one is.
+    if (openReason !== undefined && !hasTypedRef.current) return
+    hasTypedRef.current = false
 
     if (editText === '') {
       onChange(0)
@@ -205,23 +233,46 @@ export function ScoreRow({
     }
   }
 
+  // One tap can arrive here twice: as the field's focus and as the press on
+  // the cell around it. The second must not clear a digit typed in between.
   function focusValueInput() {
     if (disabled) return
 
-    setEditing(true)
-
-    if (value === 0) {
-      setEditText('')
+    if (!editingRef.current) {
+      editingRef.current = true
+      hasTypedRef.current = false
+      setEditText(value === 0 ? '' : String(value))
+      setEditing(true)
     }
 
     requestAnimationFrame(() => {
-      inputRef.current?.focus()
+      if (!inputRef.current?.isFocused()) inputRef.current?.focus()
     })
   }
 
-  function renderResourceFormula() {
-    return <ResourceFormulaChip ruleText={ruleText} tone={getScoreRowAccentTone(label)} />
+  function handleFocus() {
+    focusValueInput()
+
+    // react-native-web's selectTextOnFocus selects a moment later no matter
+    // what, so a digit typed by then is replaced by the next one.
+    if (Platform.OS === 'web') {
+      const field = inputRef.current as unknown as HTMLInputElement | null
+      field?.select()
+      // Safari only selects after the tap has finished.
+      setTimeout(() => {
+        if (!hasTypedRef.current && document.activeElement === field) field?.select()
+      }, 0)
+    }
   }
+
+  const registerFocusRef = useRef(registerFocus)
+  useEffect(() => {
+    registerFocusRef.current = registerFocus
+  })
+  useEffect(() => {
+    registerFocusRef.current?.(() => inputRef.current?.focus())
+    return () => registerFocusRef.current?.(null)
+  }, [])
 
   function renderStackedMultiplier() {
     return (
@@ -247,7 +298,13 @@ export function ScoreRow({
     !hideRule && !layout.resourceFormula && !layout.plainRuleText
 
   return (
-    <View style={[styles.row, disabled && styles.rowDisabled]}>
+    <View
+      style={[
+        styles.row,
+        openReason !== undefined && styles.rowOpen,
+        disabled && styles.rowDisabled,
+      ]}
+    >
       <View style={styles.left}>
         <View style={styles.iconWrap}>
           <Image source={icon} style={styles.icon} resizeMode="contain" />
@@ -268,11 +325,12 @@ export function ScoreRow({
               </View>
 
               {showStackedMultiplier ? renderStackedMultiplier() : null}
+              {openReason ? <Text style={styles.openReason}>{openReason}</Text> : null}
             </View>
           ) : null}
 
-          {layout.resourceFormula ? (
-            renderResourceFormula()
+          {layout.resourceFormula && resourceGroup ? (
+            <ResourceFormulaChip group={resourceGroup} tone={getScoreRowAccentTone(label)} />
           ) : layout.plainRuleText ? (
             <Text style={[styles.plainRule, { color: accent.ring }]}>
               {displayedRuleText}
@@ -290,7 +348,9 @@ export function ScoreRow({
           onLongPress={() => {}}
           delayLongPress={HOLD_START_DELAY}
           disabled={disabled}
-          hitSlop={4}
+          hitSlop={{ top: 6, bottom: 6, left: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: one less`}
         >
           <Text style={styles.stepperGlyph}>−</Text>
         </Pressable>
@@ -307,15 +367,20 @@ export function ScoreRow({
         >
           <TextInput
             ref={inputRef}
-            value={editing ? editText : String(value)}
+            value={editing ? editText : isMissing ? '–' : String(value)}
             onChangeText={handleValueChangeText}
-            onFocus={focusValueInput}
+            onFocus={handleFocus}
             onBlur={commitValueEdit}
-            onSubmitEditing={commitValueEdit}
+            onSubmitEditing={() => {
+              commitValueEdit()
+              onSubmit?.()
+            }}
+            submitBehavior={onSubmit ? 'submit' : 'blurAndSubmit'}
+            accessibilityLabel={label}
             keyboardType="number-pad"
             inputMode="numeric"
-            returnKeyType="done"
-            selectTextOnFocus
+            returnKeyType={onSubmit ? 'next' : 'done'}
+            selectTextOnFocus={Platform.OS !== 'web'}
             editable={!disabled}
             style={styles.stepperValueText}
             maxLength={4}
@@ -332,7 +397,9 @@ export function ScoreRow({
           onLongPress={() => {}}
           delayLongPress={HOLD_START_DELAY}
           disabled={disabled}
-          hitSlop={4}
+          hitSlop={{ top: 6, bottom: 6, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: one more`}
         >
           <Text style={styles.stepperGlyph}>+</Text>
         </Pressable>
@@ -342,45 +409,39 @@ export function ScoreRow({
 }
 
 /**
- * The resources rule, e.g. "(gold + fight + mana) ÷ 4". It is the same rule
- * for all three resource rows, so the Score screen shows it once.
+ * A resources rule, e.g. "gold + fight + mana ÷ 4". It covers all the rows of
+ * the group, so the Score screens show it once, above them.
  */
 export function ResourceFormulaChip({
-  ruleText,
+  group,
   tone = 'default',
 }: {
-  ruleText: string
+  group: ResourceGroup
   tone?: ScoreRowAccentTone
 }) {
   const accent = getAccentForTone(tone)
-  const modifierText = ruleText.replace(/\D+/g, '') || ruleText.trim()
+  const isDivided = group.divisor > 1
 
   return (
     <View
-      style={[
-        styles.formulaWrap,
-        {
-          borderColor: accent.ring,
-          backgroundColor: accent.tintBg,
-        },
-      ]}
-      accessibilityLabel={`Gold plus fight plus mana, divided by ${modifierText}`}
+      style={[styles.formulaWrap, { borderColor: accent.ring, backgroundColor: accent.tintBg }]}
+      accessible
+      accessibilityLabel={`${joinResourceNames(group.keys).replaceAll('+', 'plus')}, ${
+        isDivided ? `divided by ${group.divisor}` : 'one point each'
+      }`}
     >
-      <View style={styles.formulaLeadingIconSlot}>
-        <Image source={scoreIcons.gold} style={styles.formulaIcon} resizeMode="contain" />
-      </View>
+      {group.keys.map((key, index) => (
+        <Fragment key={key}>
+          {index > 0 ? <Text style={styles.formulaSymbol}>+</Text> : null}
+          <View style={index === 0 ? styles.formulaLeadingIconSlot : undefined}>
+            <Image source={scoreIcons[key]} style={styles.formulaIcon} resizeMode="contain" />
+          </View>
+        </Fragment>
+      ))}
 
-      <Text style={styles.formulaSymbol}>+</Text>
+      <Text style={styles.formulaDivider}>{isDivided ? RESOURCE_FORMULA_DIVIDER : '×'}</Text>
 
-      <Image source={scoreIcons.fight} style={styles.formulaIcon} resizeMode="contain" />
-
-      <Text style={styles.formulaSymbol}>+</Text>
-
-      <Image source={scoreIcons.magic} style={styles.formulaIcon} resizeMode="contain" />
-
-      <Text style={styles.formulaDivider}>{RESOURCE_FORMULA_DIVIDER}</Text>
-
-      <Text style={[styles.formulaModifier, { color: accent.ring }]}>{modifierText}</Text>
+      <Text style={[styles.formulaModifier, { color: accent.ring }]}>{group.divisor}</Text>
     </View>
   )
 }
@@ -397,6 +458,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     minHeight: 64,
+  },
+
+  rowOpen: {
+    borderColor: theme.colors.gold,
+  },
+
+  openReason: {
+    color: theme.colors.gold,
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
   },
 
   rowDisabled: {
@@ -582,6 +654,8 @@ const styles = StyleSheet.create({
     padding: 0,
     margin: 0,
     height: 24,
+    // A browser gives a text field its own width, far wider than the row.
+    ...(Platform.OS === 'web' ? { width: 40 } : null),
   },
 
   disabledButton: {

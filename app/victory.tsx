@@ -39,7 +39,7 @@ import {
   resolveVictoryWinner,
 } from '../lib/victory-results'
 
-const compareBackdrop = require('../assets/compare.png')
+const compareBackdrop = require('../assets/compare.webp')
 
 // ── Entrance animation timing ──────────────────────────────────────────
 const WINNER_CARD_DELAY = 200

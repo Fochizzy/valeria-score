@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Valeria Score preview</title>
+<meta name="claude:search" content="A working preview of a board game score keeper. Photograph your cards and see the score filled in, open a table and join it from another phone by scanning a code, compare repaired duke pictures, and see what is still needed for launch. Styled exactly like the app itself, in dark violet.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <h1>Valeria Score</h1>
+  <p id="lead">A private preview. Nothing has been pushed, released or submitted, and nothing will be until you say so.</p>
+  <nav class="scroll" aria-label="Sections"><a href="#photo">Photo score</a><a href="#join">Join a table</a><a href="#dukes">Duke pictures</a><a href="#needs">Needed from you</a><a href="#progress">Progress</a></nav>
+</header>
+
+<main>
+<section id="photo" class="band tool">
+  <div class="cols">
+    <div>
+      <h2>Photograph your cards</h2>
+      <p>Lay out citizens, monsters, domains and tokens so each edge shows. Pick your duke, take one photo per area, and check only what it asks about.</p>
+      <label for="duke">Your duke</label>
+      <select id="duke"></select>
+      <div class="row">
+        <label class="btn main" for="file" id="fileLabel">Take or choose a photo</label>
+        <input id="file" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hide">
+        <button class="btn" id="clear" hidden>Start over</button>
+      </div>
+      <p id="scanMsg" role="status" class="note">Your photo goes to Claude to be read and is not saved. It uses your own Claude usage here.</p>
+      <div id="thumbs" class="thumbs"></div>
+    </div>
+    <div class="app" aria-live="polite">
+      <div class="card hero">
+        <span class="over">Score entry</span>
+        <div class="heroRow"><img id="dukeImg" alt=""><div class="heroMeta"><strong id="dukeName"></strong><div class="live"><span class="over">Live total</span><b id="live">0</b></div></div></div>
+      </div>
+      <div id="checks"></div>
+      <div id="lines"></div>
+      <div class="totalCard"><span class="over">Total Score</span><strong id="total">0</strong><small id="taps"></small></div>
+    </div>
+  </div>
+</section>
+
+<section id="join" class="band join">
+  <div class="cols">
+    <div>
+      <h2>Join by scanning</h2>
+      <p>Open a table here, then scan the code with your phone. In this preview the phone must be signed in to your Claude account. The finished version has no sign-in: it needs a web address first (see below).</p>
+      <div class="row"><button class="btn main" id="open">Open a table</button><button class="btn" id="copyLink" hidden>Copy link</button></div>
+      <p id="joinMsg" role="status" class="note"></p>
+      <form id="seatForm" hidden>
+        <label for="pname">Your name</label>
+        <div class="row"><input id="pname" maxlength="24" autocomplete="given-name" value="Player"><button class="btn main">Take a seat</button></div>
+      </form>
+    </div>
+    <div class="table">
+      <div id="qr" class="qr"><p>Your code appears here</p></div>
+      <ol id="seats"></ol>
+    </div>
+  </div>
+</section>
+
+<section id="dukes" class="band ask">
+  <h2>Duke pictures: before and after</h2>
+  <p>I compared all 25 pictures with scans of the printed cards. Four showed a wrong rule, six had a misspelled name, and others had blurred symbols: 18 are repaired, and the other seven were already right. The app's scoring was correct all along.</p>
+  <div id="dukeList" class="dukes"></div>
+</section>
+
+<section id="needs" class="band">
+  <h2>Needed from you</h2>
+  <p class="note" id="saveState" role="status">Ticks and notes save here, and Claude can read them. Do not type passwords or keys.</p>
+  <div id="needList"></div>
+</section>
+
+<section id="progress" class="band prog">
+  <h2>Where it stands</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Goal</th><th>Now</th><th>Still to prove</th></tr></thead><tbody id="progRows"></tbody></table></div>
+  <p class="note" id="updated"></p>
+</section>
+</main>
+<script src="logic.js"></script>
+<script src="content.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

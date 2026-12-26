@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import InviteInbox from '../components/InviteInbox'
 import JoinQrModal from '../components/JoinQrModal'
 import { copyJoinCodeWithFeedback } from '../lib/copy-join-code-client'
 import { supabase } from '../lib/supabase'
@@ -48,7 +49,7 @@ import {
   type ExpectedPlayerOption,
 } from '../lib/expected-player-count'
 
-const citizenBackdrop = require('../assets/Citizen Backdrop.png')
+const citizenBackdrop = require('../assets/Citizen Backdrop.webp')
 
 const pageSurface = {
   panel: 'rgba(25, 18, 43, 0.68)',
@@ -236,6 +237,15 @@ export default function CreateSessionScreen() {
 
     try {
       setCreating(true)
+      const { data: { session: authSession } } = await supabase.auth.getSession()
+      if (authSession?.user.is_anonymous) {
+        Alert.alert(
+          'Account needed',
+          'You can join any table without an account. To host one, create an account first.'
+        )
+        return
+      }
+
       const { session } = await createGameSession(pendingExpectedPlayers)
 
       await setActiveSessionId(String(session.id))
@@ -411,6 +421,8 @@ export default function CreateSessionScreen() {
             title="Game Hub"
             subtitle="Create, join, resume, or leave an active table"
           />
+
+          <InviteInbox />
 
           <View style={styles.quickActionGrid}>
             <Pressable

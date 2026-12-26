@@ -1,0 +1,5 @@
+First release.
+
+- Join a table by scanning its code. No account and no install needed.
+- Photograph your cards to fill in your score, then check it before you save.
+- Scoring for 25 dukes, solo games, recaps, and stats.

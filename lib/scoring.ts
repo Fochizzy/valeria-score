@@ -51,47 +51,60 @@ export function normalizeScoreInputs(
 
 export const isDivisionRule = (key: StatKey) => DIVISION_KEYS.has(key)
 
-export function getResourceModifier(card: DukeCard) {
-  return RESOURCE_DIVISION_KEYS.reduce((modifier, key) => {
-    if (modifier > 0) return modifier
+export type ResourceGroup = { divisor: number; keys: StatKey[] }
 
-    const nextModifier = card.multipliers[key] ?? 0
-    return nextModifier > 0 ? nextModifier : modifier
-  }, 0)
+/**
+ * The resources a duke scores, grouped by divisor. Each group is added
+ * together, then divided and rounded down once. Most dukes have one group;
+ * Tsoukalos has two (gold ÷ 1, fight and mana ÷ 2).
+ */
+export function getResourceGroups(card: DukeCard): ResourceGroup[] {
+  const groups: ResourceGroup[] = []
+
+  RESOURCE_DIVISION_KEYS.forEach((key) => {
+    const divisor = card.multipliers[key] ?? 0
+    if (divisor <= 0) return
+
+    const group = groups.find((item) => item.divisor === divisor)
+    if (group) group.keys.push(key)
+    else groups.push({ divisor, keys: [key] })
+  })
+
+  return groups
+}
+
+/**
+ * The first resource divisor of a duke. A duke can have more than one: use
+ * getResourceGroups to score or to describe the rule.
+ */
+export function getResourceModifier(card: DukeCard) {
+  return getResourceGroups(card)[0]?.divisor ?? 0
 }
 
 export function calculateCombinedResourceTotal(
   card: DukeCard,
   inputs: ScoreInputs
 ) {
-  const modifier = getResourceModifier(card)
-  if (modifier <= 0) return 0
-
-  const resourceInputTotal = RESOURCE_DIVISION_KEYS.reduce((sum, key) => {
-    if ((card.multipliers[key] ?? 0) <= 0) return sum
-    return sum + Math.max(0, inputs[key] ?? 0)
+  return getResourceGroups(card).reduce((total, { divisor, keys }) => {
+    const input = keys.reduce(
+      (sum, key) => sum + Math.max(0, inputs[key] ?? 0),
+      0
+    )
+    return total + Math.floor(input / divisor)
   }, 0)
-
-  if (resourceInputTotal <= 0) return 0
-  return Math.floor(resourceInputTotal / modifier)
 }
 
 function calculateResourceLineTotals(card: DukeCard, inputs: ScoreInputs) {
   const totals = new Map<StatKey, number>()
-  const modifier = getResourceModifier(card)
-  let runningInput = 0
 
-  RESOURCE_DIVISION_KEYS.forEach((key) => {
-    if (modifier <= 0 || (card.multipliers[key] ?? 0) <= 0) {
-      totals.set(key, 0)
-      return
-    }
+  getResourceGroups(card).forEach(({ divisor, keys }) => {
+    let runningInput = 0
 
-    const previousTotal = Math.floor(runningInput / modifier)
-    runningInput += Math.max(0, inputs[key] ?? 0)
-    const nextTotal = Math.floor(runningInput / modifier)
-
-    totals.set(key, Math.max(0, nextTotal - previousTotal))
+    keys.forEach((key) => {
+      const previousTotal = Math.floor(runningInput / divisor)
+      runningInput += Math.max(0, inputs[key] ?? 0)
+      totals.set(key, Math.floor(runningInput / divisor) - previousTotal)
+    })
   })
 
   return totals
@@ -146,7 +159,7 @@ export function calculateTotalScore(card: DukeCard, inputs: ScoreInputs) {
 
 export function getRuleText(key: StatKey, multiplier: number) {
   if (multiplier <= 0) return 'Does not score'
-  if (isDivisionRule(key)) return `÷ ${multiplier}`
+  if (isDivisionRule(key) && multiplier > 1) return `÷ ${multiplier}`
   return `× ${multiplier}`
 }
 

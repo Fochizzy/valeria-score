@@ -1,5 +1,5 @@
-export const playerStatsArtwork = require('../assets/Player Stats.png')
-export const dukeStatsArtwork = require('../assets/Purple Player.png')
+export const playerStatsArtwork = require('../assets/Player Stats.webp')
+export const dukeStatsArtwork = require('../assets/Purple Player.webp')
 
 export const playerStatsSurface = {
   panel: 'rgba(25, 18, 43, 0.74)',

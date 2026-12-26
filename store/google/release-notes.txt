@@ -1,0 +1,4 @@
+- Join a table by scanning its code. No account and no install needed.
+- Photograph your cards to fill in your score, then check it before you save.
+- Added Tsoukalos the Conspirator, and corrected names and rules on the duke pictures.
+- Smaller download.

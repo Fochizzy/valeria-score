@@ -1,0 +1,10 @@
+{
+  "WEB_DOMAIN": "the web app's address without https://, for example play.example.com",
+  "SUPPORT_EMAIL": "a public support address; not a personal one",
+  "PUBLISHER_NAME": "your name as it should appear in the copyright line",
+  "CONTACT_FIRST_NAME": "for Apple's reviewers only",
+  "CONTACT_LAST_NAME": "for Apple's reviewers only",
+  "CONTACT_PHONE": "for Apple's reviewers only, with country code, for example +1 555 0100",
+  "DEMO_EMAIL": "email of the demo account you created in the app",
+  "DEMO_PASSWORD": "password of that demo account"
+}

@@ -287,7 +287,11 @@ export function shouldAutoSaveScoreProgress({
   )
 }
 
-export type ScoreLoadFailureAction = 'keep-current' | 'resume-device-draft' | 'show-error'
+export type ScoreLoadFailureAction =
+  | 'keep-current'
+  | 'resume-device-draft'
+  | 'start-empty'
+  | 'show-error'
 
 type ResolveScoreLoadFailureInput = {
   isNetworkError: boolean
@@ -299,7 +303,8 @@ type ResolveScoreLoadFailureInput = {
  * What the score screen does when loading the saved score fails. Offline,
  * the device is the best source available: keep what is already on screen,
  * or restore the device draft, so scoring continues and syncs on reconnect.
- * With neither, or for a real server rejection, show the retry card.
+ * With neither, open an empty sheet: a dead connection must not stop anyone
+ * from scoring. A real server rejection shows the retry card.
  */
 export function resolveScoreLoadFailure({
   isNetworkError,
@@ -309,7 +314,7 @@ export function resolveScoreLoadFailure({
   if (!isNetworkError) return 'show-error'
   if (hasHydratedThisEntry) return 'keep-current'
   if (hasDeviceDraft) return 'resume-device-draft'
-  return 'show-error'
+  return 'start-empty'
 }
 
 const OFFLINE_RECHECK_DELAYS_MS = [5_000, 10_000, 20_000, 40_000]

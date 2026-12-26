@@ -1,0 +1,22 @@
+Add up a game of Valeria: Card Kingdoms without paper. Every player scores on their own phone, and the app knows how each duke scores.
+
+HOW IT WORKS
+- Start a table on one phone. Everyone else scans the code or types six letters.
+- No account needed to join: players can score from their phone's browser.
+- Pick your duke, then enter your counts. The app does the math for that duke.
+- Or photograph your cards at the end. The app fills in what it can read and asks you about anything it is not sure of.
+- Scores appear on every phone as players save them, with ties settled at the end.
+
+MORE THAN ONE GAME
+- Recaps of every finished game, and a CSV export of your history.
+- Stats for each duke and each player, and head-to-head records.
+- Solo games against the Dark Lord, with their own stats.
+- Seat friends who have no phone at the table and score for them.
+
+GOOD TO KNOW
+- Photo scoring needs an internet connection. Photos are sent to our server and to Anthropic, an AI company, only to read the cards. We do not store them. You can always type the counts instead.
+- Free, with no ads and no in-app purchases.
+- You need your own copy of the game. The app keeps score; it does not let you play.
+- You can delete your account and data in the app at any time.
+
+Valeria Score is an unofficial fan-made score keeper. It is not made, endorsed, or sponsored by Daily Magic Games. Valeria: Card Kingdoms and related names belong to their owners.

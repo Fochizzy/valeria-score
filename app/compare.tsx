@@ -68,7 +68,7 @@ import { leaveGameToHub } from '../lib/leave-game'
 import { buildResultsShareMessage } from '../lib/victory-results'
 import { didAppBecomeActive } from '../lib/app-state-refresh'
 
-const compareBackdrop = require('../assets/compare.png')
+const compareBackdrop = require('../assets/compare.webp')
 
 export default function CompareScreen() {
   const insets = useSafeAreaInsets()

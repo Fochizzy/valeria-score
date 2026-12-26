@@ -22,7 +22,7 @@ import {
 } from '../lib/completed-game-recap'
 import { supabase } from '../lib/supabase'
 
-const compareBackdrop = require('../assets/compare.png')
+const compareBackdrop = require('../assets/compare.webp')
 
 type RecapIdentityProfile = {
   id: string

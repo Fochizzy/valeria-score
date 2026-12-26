@@ -3,21 +3,21 @@ import { Stack, useGlobalSearchParams, usePathname, useRouter } from 'expo-route
 import { StatusBar } from 'expo-status-bar'
 import { BackHandler, Platform, StyleSheet, View } from 'react-native'
 import * as Linking from 'expo-linking'
-import * as Notifications from 'expo-notifications'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import ActiveSessionVictoryWatcher from '../components/ActiveSessionVictoryWatcher'
 import BottomNav from '../components/BottomNav'
 import OfflineBanner from '../components/OfflineBanner'
+import PageTitle from '../components/PageTitle'
 import ThemedAlertHost from '../components/ThemedAlertHost'
 import { theme } from '../constants/theme'
 import { extractSessionTokensFromUrl } from '../lib/auth-link-session'
 import { initMonitoring, setMonitoringUser, wrapRootComponent } from '../lib/monitoring'
 import {
   configureNotificationHandling,
-  extractVictoryRouteFromNotification,
-  pushNotificationsSupported,
   registerPushTokenForCurrentUser,
 } from '../lib/notifications'
+import { subscribeToNotificationOpens } from '../lib/notification-responses'
+import { takePendingJoinCode } from '../lib/no-account'
 import { supabase } from '../lib/supabase'
 import { buildVictoryRoute } from '../lib/victory-route'
 import { resolveHardwareBackIntent } from '../lib/back-navigation'
@@ -48,7 +48,10 @@ function Layout() {
     string,
     string | string[] | undefined
   >
-  const showBottomNav = shouldShowBottomNav(pathname)
+  // The join screen stands alone: no menu yet, and an older game left active
+  // on this device must not pull the player to its results mid-join.
+  const isJoiningByLink = pathname.startsWith('/join/')
+  const showBottomNav = !isJoiningByLink && shouldShowBottomNav(pathname)
   const trackedRouteHref = buildTrackedRouteHref(pathname, searchParams)
 
   // Handle deep links from Supabase email confirmation / password reset.
@@ -97,38 +100,22 @@ function Layout() {
   }, [])
 
   // Tapping a "game finished" push lands the player on that game's recap.
+  useEffect(
+    () =>
+      subscribeToNotificationOpens(({ sessionId, joinCode }) => {
+        router.push(buildVictoryRoute(sessionId, joinCode, 'notification') as never)
+      }),
+    [router]
+  )
+
+  // A player who scanned a table code and chose to sign in first ends up at
+  // the Game Hub. Take them on to that table.
   useEffect(() => {
-    if (!pushNotificationsSupported) return
+    if (pathname !== '/create-session') return
 
-    function routeFromNotificationData(data: Record<string, unknown> | undefined) {
-      const target = extractVictoryRouteFromNotification(data)
-
-      if (target) {
-        router.push(buildVictoryRoute(target.sessionId, target.joinCode, 'notification') as never)
-      }
-    }
-
-    const subscription = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        routeFromNotificationData(response.notification.request.content.data)
-      }
-    )
-
-    // Cold start via notification tap: wait a beat so the auth bootstrap's
-    // initial redirect settles before we route to the recap on top of it.
-    const coldStartTimer = setTimeout(() => {
-      Notifications.getLastNotificationResponseAsync().then((response) => {
-        if (response) {
-          routeFromNotificationData(response.notification.request.content.data)
-        }
-      })
-    }, 1200)
-
-    return () => {
-      subscription.remove()
-      clearTimeout(coldStartTimer)
-    }
-  }, [router])
+    const joinCode = takePendingJoinCode()
+    if (joinCode) router.replace({ pathname: '/join/[code]', params: { code: joinCode } })
+  }, [pathname, router])
 
   useEffect(() => {
     noteTrackedRouteVisit(trackedRouteHref)
@@ -173,10 +160,11 @@ function Layout() {
     <SafeAreaProvider>
       <SafeAreaView style={styles.safe}>
         <StatusBar style="light" />
+        <PageTitle title={isJoiningByLink ? 'Join the table - Valeria Score' : 'Valeria Score'} />
 
         <View style={styles.container}>
-          <OfflineBanner />
-          <ActiveSessionVictoryWatcher />
+          {isJoiningByLink ? null : <OfflineBanner />}
+          {isJoiningByLink ? null : <ActiveSessionVictoryWatcher />}
 
           <Stack
             screenOptions={{
@@ -198,6 +186,7 @@ function Layout() {
             <Stack.Screen name="join/[code]" />
             <Stack.Screen name="duke-select" />
             <Stack.Screen name="score" />
+            <Stack.Screen name="scan" />
             <Stack.Screen name="compare" />
             {/* No swipe back: behind Victory is the finished game's score
                 sheet or Compare, which bounce straight back. Its Back link and

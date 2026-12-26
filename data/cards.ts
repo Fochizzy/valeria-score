@@ -146,7 +146,7 @@ export const cards: DukeCard[] = [
     image: 'elsyn_saint_of_shadows.png',
   },
   {
-    name: 'Elysium the Allsmith',
+    name: 'Elisium the Allsmith',
     slug: 'elysium_the_allsmith',
     multipliers: {
       gold: 4,
@@ -170,7 +170,7 @@ export const cards: DukeCard[] = [
     image: 'elysium_the_allsmith.png',
   },
   {
-    name: 'Gurika the Guardian',
+    name: 'Gurira the Guardian',
     slug: 'gurika_the_guardian',
     multipliers: {
       gold: 3,
@@ -552,6 +552,31 @@ export const cards: DukeCard[] = [
       domainPoints: 1,
     },
     image: 'sir_gustavo_the_wrathborn.png',
+  },
+  {
+    name: 'Tsoukalos the Conspirator',
+    slug: 'tsoukalos_the_conspirator',
+    multipliers: {
+      // Two divisors: gold on its own, then mana and fight added together.
+      gold: 1,
+      magic: 2,
+      fight: 2,
+      vp: 1,
+      hammer: 0,
+      helmet: 0,
+      key: 0,
+      holy: 0,
+      citizenCount: 0,
+      monstersCount: 0,
+      monsterPoints: 1,
+      bossCount: 0,
+      lieutenantCount: 0,
+      beastCount: 0,
+      minionCount: 0,
+      domainCount: 2,
+      domainPoints: 1,
+    },
+    image: 'tsoukalos_the_conspirator.png',
   },
   {
     name: 'Waryn, Lord of Rogues',

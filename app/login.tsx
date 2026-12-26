@@ -39,7 +39,7 @@ import {
 import { supabase } from '../lib/supabase'
 
 const logo = require('../assets/valeria_wordmark.png')
-const backdrop = require('../assets/Citizen Backdrop.png')
+const backdrop = require('../assets/Citizen Backdrop.webp')
 const DISPLAY_FONT = Platform.select({
   ios: 'Georgia',
   android: 'serif',

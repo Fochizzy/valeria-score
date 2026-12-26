@@ -52,7 +52,7 @@ export type CompletedGameRecapPlayer = {
 }
 
 function buildRuleText(multiplier: number, isDivision: boolean) {
-  return `${isDivision ? '÷' : '×'} ${multiplier}`
+  return `${isDivision && multiplier > 1 ? '÷' : '×'} ${multiplier}`
 }
 
 export function buildCompletedGameRecap(input: {

@@ -24,6 +24,8 @@ type BuildScoreSavePayloadInput = {
   includedInStats?: boolean
   confirmedRevision?: number | null
   updatedAt?: string
+  // The server draft is newer than this commit, so it stays.
+  keepDraft?: boolean
 }
 
 export function buildScoreDraftPayload(input: BuildScoreSavePayloadInput) {
@@ -44,10 +46,13 @@ export function buildScoreCommitPayload(input: BuildScoreSavePayloadInput) {
     game_locked: Boolean(input.lockScore),
     included_in_stats: Boolean(input.includedInStats),
     updated_at: input.updatedAt ?? new Date().toISOString(),
-    draft_duke_slug: null,
-    draft_inputs: null,
-    draft_score_total: null,
-    draft_updated_at: null,
+  }
+
+  if (!input.keepDraft) {
+    payload.draft_duke_slug = null
+    payload.draft_inputs = null
+    payload.draft_score_total = null
+    payload.draft_updated_at = null
   }
 
   if (Number.isFinite(input.confirmedRevision) && Number(input.confirmedRevision) > 0) {

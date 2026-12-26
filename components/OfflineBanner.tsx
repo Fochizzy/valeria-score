@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native'
 import { theme } from '../constants/theme'
 import { useIsOnline } from '../lib/connectivity'
+import KeptScoresBanner from './scan/KeptScoresBanner'
 
 /**
  * Global connectivity banner. Score inputs keep saving to this device while
@@ -9,17 +10,18 @@ import { useIsOnline } from '../lib/connectivity'
 export default function OfflineBanner() {
   const online = useIsOnline()
 
-  if (online) {
-    return null
-  }
-
   return (
-    <View style={styles.banner} accessibilityRole="alert">
-      <Text style={styles.title}>You&apos;re offline</Text>
-      <Text style={styles.body}>
-        Scores you enter stay saved on this device and sync when you reconnect.
-      </Text>
-    </View>
+    <>
+      {online ? null : (
+        <View style={styles.banner} accessibilityRole="alert">
+          <Text style={styles.title}>You&apos;re offline</Text>
+          <Text style={styles.body}>
+            Scores you enter stay saved on this device and sync when you reconnect.
+          </Text>
+        </View>
+      )}
+      <KeptScoresBanner />
+    </>
   )
 }
 

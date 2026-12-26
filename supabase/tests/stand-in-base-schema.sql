@@ -44,7 +44,16 @@ create table auth.users (
   email text,
   encrypted_password text,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
+  is_anonymous boolean not null default false,
+  last_sign_in_at timestamptz,
   created_at timestamptz not null default now()
+);
+
+create table auth.sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
 );
 
 create function auth.uid() returns uuid
@@ -82,6 +91,9 @@ alter default privileges in schema public grant all on sequences to anon, authen
 create function public.set_updated_at() returns trigger
 language plpgsql
 as $$ begin new.updated_at := now(); return new; end; $$;
+
+-- Realtime publishes the tables listed here; migrations add to it.
+create publication supabase_realtime;
 
 -- Tables, keys and indexes as production reports them (2026-12-10), minus
 -- the columns later migrations add themselves.

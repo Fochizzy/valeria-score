@@ -15,10 +15,14 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useFocusEffect, useIsFocused } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Haptics from 'expo-haptics'
+import { getKeptScore, submitScore, useKeptScores } from '../lib/score-outbox-client'
+import { handOverPhotos, pickPhotos } from '../lib/scan/camera'
+import { photoQueue } from '../lib/scan/photo-queue'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { ResourceFormulaChip, ScoreRow } from '../components/ScoreRow'
 import ScreenBackLink from '../components/ScreenBackLink'
 import { getScoreRowLayout } from '../lib/score-row-layout'
+import { getSectionAccent, scoreSheetStyles } from '../components/score-sheet-styles'
 import DukePicker from '../components/DukePicker'
 import TurnTrackerCard from '../components/TurnTrackerCard'
 import { ScoreTotal } from '../components/ScoreTotal'
@@ -29,12 +33,13 @@ import { cards, type DukeCard, type StatKey } from '../data/cards'
 import { cardImages } from '../data/cardImages'
 import { Alert } from '../lib/themed-alert'
 import { subscribeToConnectivity } from '../lib/connectivity'
-import { isLikelyNetworkError, runWithNetworkRetry } from '../lib/network-retry'
-import { GameFinishedError, isGameFinishedWriteError } from '../lib/postgres-errors'
+import { isLikelyNetworkError } from '../lib/network-retry'
+import { isGameFinishedWriteError } from '../lib/postgres-errors'
 import { getStatsForCard, type StatMetaItem } from '../data/statMeta'
 import {
   calculateTotalScore,
   createEmptyInputs,
+  getResourceGroups,
   getRuleText,
   hasAnyInput,
   normalizeScoreInputs,
@@ -46,7 +51,6 @@ import {
   loadSessionLockState,
   loadMyExistingScore,
   loadSessionScoreRevision,
-  saveMyScoreCommit,
   saveMyScoreDraft,
 } from '../lib/scores'
 import {
@@ -115,47 +119,6 @@ type ScoreAutosaveSnapshot = {
   inputs: ScoreInputs
   totalScore: number
   shouldAutoSave: boolean
-}
-
-function getSectionAccent(title: string) {
-  switch (title) {
-    case 'Resources':
-      return {
-        borderColor: '#6D5AE6',
-        pillBg: 'rgba(109, 90, 230, 0.16)',
-        glow: '#8B5CF6',
-      }
-    case 'Symbols':
-      return {
-        borderColor: '#E7C768',
-        pillBg: 'rgba(231, 199, 104, 0.14)',
-        glow: '#E7C768',
-      }
-    case 'Monster Symbols':
-      return {
-        borderColor: '#F59E0B',
-        pillBg: 'rgba(245, 158, 11, 0.16)',
-        glow: '#F59E0B',
-      }
-    case 'Counts':
-      return {
-        borderColor: '#59B7FF',
-        pillBg: 'rgba(89, 183, 255, 0.14)',
-        glow: '#59B7FF',
-      }
-    case 'Points on Cards':
-      return {
-        borderColor: '#C084FC',
-        pillBg: 'rgba(192, 132, 252, 0.14)',
-        glow: '#C084FC',
-      }
-    default:
-      return {
-        borderColor: theme.colors.border,
-        pillBg: 'rgba(255,255,255,0.04)',
-        glow: '#8B5CF6',
-      }
-  }
 }
 
 export default function ScoreScreen() {
@@ -253,6 +216,10 @@ export default function ScoreScreen() {
   const storedDeviceDraftRef = useRef<StoredDeviceDraft | null>(null)
   const isOfflineFallbackRef = useRef(false)
   const saveInFlightRef = useRef(false)
+  // The seat's committed score as the server last had it. A save counts as
+  // newer than this even when this phone's clock is behind.
+  const serverUpdatedAtRef = useRef<string | null>(null)
+  const [hasKeptPhotos, setHasKeptPhotos] = useState(false)
 
   const selectedDuke = useMemo(() => {
     if (!selectedSlug) return null
@@ -320,6 +287,13 @@ export default function ScoreScreen() {
       routeSessionId,
     ]
   )
+
+  const keptScores = useKeptScores()
+  const keptScore = useMemo(
+    () => keptScores.find((entry) => entry.seatKey.startsWith(`${draftStorageKey}@`)) ?? null,
+    [draftStorageKey, keptScores]
+  )
+  const isWaitingToSend = Boolean(keptScore && !keptScore.blocked)
 
   const isWorking = resolvingSession || loadingExisting || saving
   const isInteractionBlocked =
@@ -431,6 +405,16 @@ export default function ScoreScreen() {
         return
       }
 
+      // A committed score still on its way to the server is what this seat has.
+      const keptEntry = await getKeptScore(nextDraftStorageKey)
+      const keptDraft = keptEntry && !keptEntry.blocked
+        ? {
+            selectedSlug: keptEntry.dukeSlug,
+            inputs: normalizeScoreInputs(keptEntry.inputs),
+            updatedAt: keptEntry.editedAt,
+          }
+        : null
+
       const [existing, sessionLockState, sessionScoreRevision, storedDraft] = await Promise.all([
         loadMyExistingScore(nextSessionId, {
           guestMode: isGuestMode,
@@ -448,7 +432,8 @@ export default function ScoreScreen() {
       }
 
       const parsedLocalDraft = parseStoredScoreDraft(storedDraft)
-      const normalizedExisting = existing
+      serverUpdatedAtRef.current = existing?.updated_at ?? null
+      const serverScore = existing
         ? {
             selectedSlug:
               existing.duke_slug && dukeCards.some((d) => d.slug === existing.duke_slug)
@@ -462,6 +447,14 @@ export default function ScoreScreen() {
               Number(existing.confirmed_revision ?? 0) === sessionScoreRevision,
           }
         : null
+      const isKeptNewest =
+        keptDraft !== null &&
+        !serverScore?.isLocked &&
+        Date.parse(keptDraft.updatedAt) > (Date.parse(existing?.duke_slug ? existing.updated_at ?? '' : '') || 0)
+      const normalizedExisting =
+        isKeptNewest && keptDraft
+          ? { ...keptDraft, isLocked: false, confirmedForCurrentRevision: true }
+          : serverScore
       const remoteDraft =
         existing?.draft_updated_at || existing?.draft_duke_slug
           ? {
@@ -483,6 +476,8 @@ export default function ScoreScreen() {
 
       applyResolvedState(resolvedState)
       setCanSyncDraftToSupabase(Boolean(existing) || isGuestMode || isAddedPlayerMode)
+      setHasKeptPhotos(await photoQueue.hasPhotos(nextDraftStorageKey))
+      if (loadRequestIdRef.current !== requestId) return
       hydratedDraftStorageKeyRef.current = nextDraftStorageKey
       storedDeviceDraftRef.current =
         parsedLocalDraft && !resolvedState.isLocked
@@ -507,9 +502,25 @@ export default function ScoreScreen() {
 
       let deviceDraft: ReturnType<typeof parseStoredScoreDraft> = null
 
-      if (isNetworkError && nextDraftStorageKey && !hasHydratedThisEntry) {
+      let isDeviceDraftKeptScore = false
+
+      if (isNetworkError && nextDraftStorageKey) {
         try {
           deviceDraft = parseStoredScoreDraft(await AsyncStorage.getItem(nextDraftStorageKey))
+          const keptEntry = await getKeptScore(nextDraftStorageKey)
+          if (
+            keptEntry &&
+            !keptEntry.blocked &&
+            (!deviceDraft || Date.parse(keptEntry.editedAt) >= Date.parse(deviceDraft.updatedAt))
+          ) {
+            isDeviceDraftKeptScore = true
+            deviceDraft = {
+              selectedSlug: keptEntry.dukeSlug,
+              inputs: normalizeScoreInputs(keptEntry.inputs),
+              updatedAt: keptEntry.editedAt,
+            }
+          }
+          setHasKeptPhotos(await photoQueue.hasPhotos(nextDraftStorageKey))
         } catch (storageError) {
           console.error('Failed to read the score draft saved on this device.', storageError)
         }
@@ -521,7 +532,8 @@ export default function ScoreScreen() {
 
       const failureAction = resolveScoreLoadFailure({
         isNetworkError,
-        hasHydratedThisEntry,
+        // A score saved from the photo review is newer than this screen.
+        hasHydratedThisEntry: hasHydratedThisEntry && !isDeviceDraftKeptScore,
         hasDeviceDraft: Boolean(deviceDraft),
       })
 
@@ -541,24 +553,33 @@ export default function ScoreScreen() {
         applyResolvedState(
           resolveLoadedScoreState({
             initialSlug,
-            existingScore: null,
+            existingScore: isDeviceDraftKeptScore ? deviceDraft : null,
             remoteDraft: null,
-            localDraft: deviceDraft,
+            localDraft: isDeviceDraftKeptScore ? null : deviceDraft,
             sessionFinished: false,
           })
         )
         hydratedDraftStorageKeyRef.current = nextDraftStorageKey
-        storedDeviceDraftRef.current = { storageKey: nextDraftStorageKey, ...deviceDraft }
+        storedDeviceDraftRef.current = isDeviceDraftKeptScore
+          ? null
+          : { storageKey: nextDraftStorageKey, ...deviceDraft }
+        markOfflineFallback(true)
+        return
+      }
+
+      if (failureAction === 'start-empty' && nextDraftStorageKey) {
+        console.warn('Score load failed offline; starting from an empty sheet.', err)
+        applyResolvedState(
+          resolveLoadedScoreState({ initialSlug, sessionFinished: false })
+        )
+        hydratedDraftStorageKeyRef.current = nextDraftStorageKey
+        storedDeviceDraftRef.current = null
         markOfflineFallback(true)
         return
       }
 
       console.error(err)
-      setLoadError(
-        isNetworkError
-          ? "You're offline. Reconnect, then tap Retry to load your saved score."
-          : err?.message ?? 'Failed to load the saved score.'
-      )
+      setLoadError(err?.message ?? 'Failed to load the saved score.')
     } finally {
       if (loadRequestIdRef.current === requestId) {
         setResolvingSession(false)
@@ -576,6 +597,12 @@ export default function ScoreScreen() {
     markOfflineFallback,
     routeSessionId,
   ])
+
+  // In a browser each screen is a separate download. Fetch the next ones now,
+  // so that a signal that drops later cannot keep the player from scoring.
+  useEffect(() => {
+    void Promise.all([import('./scan'), import('./compare')]).catch(() => {})
+  }, [])
 
   useEffect(() => {
     void loadExistingScore()
@@ -915,44 +942,6 @@ export default function ScoreScreen() {
     ]
   )
 
-  const persistCommittedSnapshot = useCallback(
-    async (snapshot: {
-      sessionId: string
-      dukeSlug: string
-      inputs: ScoreInputs
-      totalScore: number
-    }) => {
-      const { ownerUserId, scoredByUserId } = await resolveSaveActorIds()
-
-      return saveMyScoreCommit(
-        snapshot.sessionId,
-        snapshot.dukeSlug,
-        snapshot.inputs,
-        snapshot.totalScore,
-        {
-          guestMode: isGuestMode,
-          guestName: guestName || null,
-          guestProfileId: guestProfileId || null,
-          guestEntryId: guestEntryId || null,
-          ownerUserId,
-          scoredByUserId,
-          addedPlayerName: isAddedPlayerMode ? addedPlayerName || null : null,
-          lockScore: false,
-          includedInStats: false,
-        }
-      )
-    },
-    [
-      addedPlayerName,
-      guestEntryId,
-      guestName,
-      guestProfileId,
-      isAddedPlayerMode,
-      isGuestMode,
-      resolveSaveActorIds,
-    ]
-  )
-
   const clearPendingAutoSaveTimer = useCallback(() => {
     if (autoSaveTimerRef.current !== null) {
       clearTimeout(autoSaveTimerRef.current)
@@ -991,6 +980,9 @@ export default function ScoreScreen() {
             ? savedRow.draft_updated_at
             : new Date().toISOString()
 
+        if (typeof savedRow?.updated_at === 'string') {
+          serverUpdatedAtRef.current = savedRow.updated_at
+        }
         setLastDraftSavedAt(savedAt)
         setDraftBaselineSlug(safeSelectedSlug)
         setDraftBaselineInputs(snapshot.inputs)
@@ -1042,13 +1034,15 @@ export default function ScoreScreen() {
       if (online && !wasOnline) {
         if (isOfflineFallbackRef.current) {
           void loadExistingScore()
-        } else {
+        } else if (isFocused) {
+          // Behind another screen these numbers may be older than a score
+          // just saved there; returning here reloads.
           void runAutoSave()
         }
       }
       wasOnline = online
     })
-  }, [loadExistingScore, runAutoSave])
+  }, [isFocused, loadExistingScore, runAutoSave])
 
   function updateInput(key: StatKey, value: number) {
     if (isInteractionBlocked) return
@@ -1234,6 +1228,8 @@ export default function ScoreScreen() {
 
   const savedStatusLabel = isAutoSaving
     ? 'Syncing...'
+    : isWaitingToSend && !isDirty
+      ? 'On this phone'
     : lastSavedAt && !isDirty
       ? `Saved ${new Date(lastSavedAt).toLocaleDateString()}`
       : lastDraftSavedAt && !hasUnsavedDraftChanges
@@ -1386,64 +1382,81 @@ export default function ScoreScreen() {
         await autoSavePromiseRef.current
       }
 
-      // Defensive: the session_scores -> game_sessions FK will fail with a
-      // cryptic constraint error if the session has been deleted out from
-      // under us. Verify the session still exists first so we can hand back
-      // a clear "session ended" message and clear the stale local state.
-      const sessionStillLive = await doesSessionExist(effectiveSessionId)
-      if (!sessionStillLive) {
-        await clearActiveSessionState()
+      const normalizedCurrentInputs = normalizeScoreInputs(inputs)
+      // Written to this device first, then sent. See lib/score-outbox.ts.
+      const outcome = await submitScore({
+        draftStorageKey,
+        sessionId: effectiveSessionId,
+        joinCode,
+        dukeSlug: selectedDuke.slug,
+        dukeName: selectedDuke.name,
+        inputs: normalizedCurrentInputs,
+        totalScore,
+        baseUpdatedAt: serverUpdatedAtRef.current,
+        seat: {
+          guestMode: isGuestMode,
+          guestName: guestName || null,
+          guestProfileId: guestProfileId || null,
+          guestEntryId: guestEntryId || null,
+          addedUserId: isAddedPlayerMode ? addedUserId : null,
+          addedPlayerName: isAddedPlayerMode ? addedPlayerName || null : null,
+        },
+      })
+
+      if (outcome.type === 'blocked') {
+        // The score stays on this device; the banner at the top says why and
+        // what can be done.
+        if (outcome.reason === 'session_gone') {
+          await clearActiveSessionState()
+          Alert.alert(
+            'Session has ended',
+            'That session is no longer available. Start or join a new one to keep scoring.',
+            [
+              {
+                text: 'OK',
+                onPress: leaveGameToHub,
+              },
+            ]
+          )
+        } else if (outcome.reason === 'finished') {
+          Alert.alert(
+            'Game finished',
+            'This game was finished while you were scoring, so the result is already locked.'
+          )
+          void loadExistingScore()
+        } else if (outcome.reason === 'rejected') {
+          Alert.alert('Save failed', outcome.message ?? 'Unknown error')
+        }
+        return false
+      }
+
+      if (outcome.type === 'queued' && !outcome.stored) {
         Alert.alert(
-          'Session has ended',
-          'That session is no longer available. Start or join a new one to keep scoring.',
-          [
-            {
-              text: 'OK',
-              onPress: leaveGameToHub,
-            },
-          ]
+          'Not saved yet',
+          'This phone has no room to keep your score. Leave this screen open until you are back online.'
         )
         return false
       }
 
-      // Refresh stale game state before saving. The database guard handles
-      // the case where the host finishes after this check.
-      const sessionLockState = await runWithNetworkRetry(() =>
-        loadSessionLockState(effectiveSessionId)
-      )
-      if (isSessionFinished(sessionLockState.totalEntries, sessionLockState.lockedEntries)) {
-        throw new GameFinishedError()
-      }
-
-      const normalizedCurrentInputs = normalizeScoreInputs(inputs)
-      // Ride out table Wi-Fi blips: transient network failures retry with
-      // backoff before we surface an error. Real rejections rethrow at once.
-      const savedRow = await runWithNetworkRetry(() =>
-        persistCommittedSnapshot({
-          sessionId: effectiveSessionId,
-          dukeSlug: selectedDuke.slug,
-          inputs: normalizedCurrentInputs,
-          totalScore,
-        })
-      )
-
-      const now =
-        typeof savedRow?.updated_at === 'string' && savedRow.updated_at
-          ? savedRow.updated_at
-          : new Date().toISOString()
       setIsLocked(false)
-      setLastSavedAt(now)
-      setLastDraftSavedAt('')
       setIsSubmittedLock(true)
       setBaselineSlug(selectedDuke.slug)
       setBaselineInputs(normalizedCurrentInputs)
       setDraftBaselineSlug(selectedDuke.slug)
       setDraftBaselineInputs(normalizedCurrentInputs)
+      setLastDraftSavedAt('')
+      void clearScoreDraft()
+      void photoQueue.clear(draftStorageKey)
+      setHasKeptPhotos(false)
+
+      if (outcome.type === 'queued') return false
+
+      serverUpdatedAtRef.current = outcome.updatedAt
+      setLastSavedAt(outcome.updatedAt)
       setCanSyncDraftToSupabase(true)
       // The server answered, so the screen is no longer working from the
       // device copy.
       markOfflineFallback(false)
-      void clearScoreDraft()
       setSaveFeedback(
         buildScoreSaveFeedback({
           isGuestMode,
@@ -1453,26 +1466,88 @@ export default function ScoreScreen() {
       )
       return true
     } catch (err: any) {
-      if (isGameFinishedWriteError(err)) {
-        // The host finished the game before this save reached the server.
-        // The server keeps the locked result; reload to show it.
-        Alert.alert(
-          'Game finished',
-          'This game was finished while you were scoring, so the result is already locked.'
-        )
-        void loadExistingScore()
-      } else if (isLikelyNetworkError(err)) {
-        Alert.alert(
-          "You're offline",
-          'Your score is saved on this device. Tap Save again once you reconnect to sync it with the table.'
-        )
-      } else {
-        Alert.alert('Save failed', err?.message ?? 'Unknown error')
-      }
+      Alert.alert('Save failed', err?.message ?? 'Unknown error')
       return false
     } finally {
       saveInFlightRef.current = false
       setSaving(false)
+    }
+  }
+
+  // A kept score that has just been sent (or refused) changes what the server
+  // has for this seat.
+  const previousKeptScoreRef = useRef(keptScore)
+  useEffect(() => {
+    if (saving) return
+    const previous = previousKeptScoreRef.current
+    previousKeptScoreRef.current = keptScore
+    if (previous && !previous.blocked && (!keptScore || keptScore.blocked)) {
+      void loadExistingScore()
+    }
+  }, [keptScore, loadExistingScore, saving])
+
+  const scanName = isGuestMode ? guestName : isAddedPlayerMode ? addedPlayerName : ''
+
+  function openScan() {
+    router.push({
+      pathname: '/scan',
+      params: {
+        sessionId: effectiveSessionId,
+        joinCode,
+        selectedSlug: selectedSlug ?? '',
+        guestMode: isGuestMode ? '1' : '',
+        guestName,
+        guestEntryId,
+        guestProfileId,
+        addedUserId,
+        addedPlayerName,
+        from: 'score',
+      },
+    } as never)
+  }
+
+  const photographLabel = hasKeptPhotos
+    ? 'Finish my photo'
+    : scanName
+      ? `Photograph ${scanName}'s cards`
+      : 'Photograph my cards'
+
+  async function handlePhotographCards() {
+    if (!effectiveSessionId || isLocked) return
+
+    if (hasKeptPhotos) {
+      openScan()
+      return
+    }
+
+    const picked = await pickPhotos('camera')
+    if (picked.type === 'canceled') return
+    if (picked.type === 'picked') handOverPhotos(draftStorageKey, picked.uris)
+    else Alert.alert('Camera not available', picked.message)
+    openScan()
+  }
+
+  // Next on the keyboard goes to the next number, in the order shown.
+  const rowFocusRef = useRef(new Map<StatKey, () => void>())
+  const rowOrder = [
+    ...groupedStats.resources,
+    ...groupedStats.equipment,
+    ...groupedStats.monsterSymbols,
+    ...groupedStats.counts,
+    ...groupedStats.points,
+  ].map((stat) => stat.key)
+
+  function focusRowAfter(key: StatKey) {
+    const next = rowOrder[rowOrder.indexOf(key) + 1]
+    if (next) rowFocusRef.current.get(next)?.()
+  }
+
+  async function saveAndCompare() {
+    // Leave for Compare only after the server has the score. A score kept on
+    // this phone shows its own notice here.
+    const saved = await handleSaveScore()
+    if (saved) {
+      openCompare(false)
     }
   }
 
@@ -1526,9 +1601,9 @@ export default function ScoreScreen() {
         {isResourceSection && items[0] ? (
           <View style={styles.sectionFormula}>
             <Text style={styles.sectionFormulaLabel}>Points</Text>
-            <ResourceFormulaChip
-              ruleText={getRuleText(items[0].key, selectedDuke.multipliers[items[0].key] ?? 0)}
-            />
+            {getResourceGroups(selectedDuke).map((group) => (
+              <ResourceFormulaChip key={group.divisor} group={group} />
+            ))}
           </View>
         ) : null}
 
@@ -1543,6 +1618,14 @@ export default function ScoreScreen() {
               icon={stat.icon}
               disabled={isInteractionBlocked}
               hideRule={isResourceSection}
+              resourceGroup={getResourceGroups(selectedDuke).find((group) =>
+                group.keys.includes(stat.key)
+              )}
+              onSubmit={() => focusRowAfter(stat.key)}
+              registerFocus={(focus) => {
+                if (focus) rowFocusRef.current.set(stat.key, focus)
+                else rowFocusRef.current.delete(stat.key)
+              }}
             />
           ))}
         </View>
@@ -1719,7 +1802,41 @@ export default function ScoreScreen() {
             size={20}
             color={theme.colors.accent}
           />
-          <Text style={styles.submittedLockText}>Score submitted</Text>
+          <Text style={styles.submittedLockText}>
+            {isWaitingToSend ? 'Score saved on this phone' : 'Score submitted'}
+          </Text>
+        </View>
+      ) : null}
+
+      {!isLocked && !isSubmittedLock && effectiveSessionId ? (
+        <View style={styles.statusCard}>
+          <Text style={styles.statusTitle}>
+            {hasKeptPhotos ? 'Your card photo is waiting' : 'Score from a photo'}
+          </Text>
+          <Text style={styles.statusText}>
+            {hasKeptPhotos
+              ? 'It is kept on this phone. Finish checking the numbers.'
+              : 'Put your duke and your tokens in the photo too. You check the numbers before they are saved.'}
+          </Text>
+          <View style={styles.inlineButtons}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={photographLabel}
+              style={({ pressed }) => [
+                styles.primaryInlineButton,
+                styles.photoEntryButton,
+                pressed && styles.buttonPressed,
+                saving && styles.buttonDisabled,
+              ]}
+              onPress={() => void handlePhotographCards()}
+              disabled={saving}
+            >
+              <MaterialCommunityIcons name="camera" size={20} color={theme.colors.background} />
+              <Text style={styles.primaryInlineButtonText}>
+                {photographLabel}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       ) : null}
 
@@ -1859,14 +1976,7 @@ export default function ScoreScreen() {
               (isWorking || !selectedDuke || !effectiveSessionId || !!loadError) &&
                 styles.buttonDisabled,
             ]}
-            onPress={async () => {
-              // Leave for Compare only after a successful save: on failure
-              // the alert asks the player to tap Save again, here.
-              const saved = await handleSaveScore()
-              if (saved) {
-                openCompare(false)
-              }
-            }}
+            onPress={() => void saveAndCompare()}
             disabled={isWorking || !selectedDuke || !effectiveSessionId || !!loadError}
           >
             <Text style={styles.saveCompareButtonText}>
@@ -1955,79 +2065,14 @@ export default function ScoreScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
+  ...scoreSheetStyles,
 
-  content: {
-    padding: 10,
-    paddingBottom: 16,
-    // Android 16 ignores the portrait lock on large screens (>=600dp), so
-    // this sheet can render in tablet landscape. Cap and center the column
-    // instead of smearing rows across the full width.
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-  },
-
-  titleRow: {
+  photoEntryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 10,
-  },
-
-  titleTextWrap: {
-    flex: 1,
-    minWidth: 0,
-  },
-
-  titleText: {
-    ...theme.typography.headline,
-    fontSize: 26,
-  },
-
-  titleSubtitle: {
-    color: theme.colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-
-  // Saved/unsaved chip beside the page title. Replaces the old full-width
-  // "SAVED / Not saved yet" banner.
-  savedChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-    maxWidth: 160,
-  },
-
-  savedChipSaved: {
-    backgroundColor: 'rgba(112, 215, 165, 0.16)',
-    borderColor: theme.colors.success,
-  },
-
-  savedChipUnsaved: {
-    backgroundColor: 'rgba(231, 199, 104, 0.14)',
-    borderColor: theme.colors.gold,
-  },
-
-  savedChipText: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.4,
-  },
-
-  savedChipTextSaved: {
-    color: theme.colors.success,
-  },
-
-  savedChipTextUnsaved: {
-    color: theme.colors.gold,
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
   },
 
   joinCodePill: {
@@ -2060,15 +2105,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 
-  statusCard: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 14,
-    marginBottom: 12,
-  },
-
   successCard: {
     backgroundColor: 'rgba(112, 215, 165, 0.1)',
     borderRadius: 22,
@@ -2091,44 +2127,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     lineHeight: 18,
-  },
-
-  statusTitle: {
-    color: theme.colors.text,
-    fontSize: 15,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-
-  statusText: {
-    color: theme.colors.textMuted ?? '#B8A8D4',
-    fontSize: 12,
-    fontWeight: '700',
-    lineHeight: 17,
-  },
-
-  errorCard: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    padding: 14,
-    marginBottom: 12,
-    ...theme.shadow.card,
-  },
-
-  errorTitle: {
-    color: theme.colors.text,
-    fontSize: 16,
-    fontWeight: '900',
-    marginBottom: 4,
-  },
-
-  errorText: {
-    color: theme.colors.textMuted ?? '#B8A8D4',
-    fontSize: 12,
-    fontWeight: '700',
-    lineHeight: 17,
   },
 
   lockCard: {
@@ -2176,27 +2174,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  inlineButtons: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
-  },
-
-  primaryInlineButton: {
-    flex: 1,
-    backgroundColor: theme.colors.accent,
-    borderRadius: 16,
-    paddingVertical: 12,
-    ...theme.shadow.glow,
-  },
-
-  primaryInlineButtonText: {
-    color: theme.colors.background,
-    fontSize: 13,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-
   successActionButton: {
     backgroundColor: theme.colors.success,
   },
@@ -2206,28 +2183,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '900',
     textAlign: 'center',
-  },
-
-  lockedBlock: {
-    opacity: 0.55,
-  },
-
-  sectionCard: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 22,
-    borderWidth: 1,
-    // Tightened to 10/8 (down from earlier 14/12) so the page feels less padded
-    // without losing the section grouping.
-    padding: 10,
-    marginBottom: 8,
-    ...theme.shadow.card,
-  },
-
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
   },
 
   sectionHeaderRight: {
@@ -2297,108 +2252,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  sectionTitle: {
-    color: theme.colors.text,
-    fontSize: 16,
-    fontWeight: '900',
-  },
-
-  sectionRows: {
-    gap: 8,
-  },
-
-  sectionFormula: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 10,
-  },
-
-  sectionFormulaLabel: {
-    color: theme.colors.textMuted,
-    fontSize: 12,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-
-  selectedDukeCard: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 22,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.borderAccent ?? theme.colors.accent,
-    marginBottom: 12,
-    ...theme.shadow.card,
-  },
-
-  selectedDukeTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginTop: 6,
-  },
-
-  // Square (rounded-corner) card thumb — kept square here and matched on the
-  // tier list so duke art looks consistent across the app.
-  dukeThumbWrap: {
-    width: 108,
-    height: 108,
-    borderRadius: 14,
-    overflow: 'hidden',
-    backgroundColor: theme.colors.backgroundAlt,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-    shadowColor: '#A78BFA',
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 3,
-  },
-
   dukeThumbWrapPortrait: {
     width: 108,
     height: 151,
-  },
-
-  // Live total inlined beside the duke name — no separate Live Total pill.
-  selectedNameRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 6,
-  },
-
-  selectedLiveTotal: {
-    alignItems: 'flex-end',
-    minWidth: 60,
-  },
-
-  selectedLiveTotalLabel: {
-    color: theme.colors.textMuted ?? '#C5B7E2',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
-
-  selectedLiveTotalValue: {
-    color: theme.colors.text,
-    fontSize: 24,
-    lineHeight: 26,
-    fontWeight: '900',
-    marginTop: 1,
-  },
-
-  dukeThumb: {
-    width: '100%',
-    height: '100%',
-  },
-
-  selectedDukeMeta: {
-    flex: 1,
-    minWidth: 0,
   },
 
   noImageState: {
@@ -2414,86 +2270,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  selectedLabel: {
-    color: theme.colors.textMuted ?? '#A99BC8',
-    fontSize: 10,
-    fontWeight: '700',
-    marginBottom: 4,
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
-  },
-
-  selectedName: {
-    color: theme.colors.text,
-    fontSize: 20,
-    fontWeight: '900',
-    flex: 1,
-    minWidth: 0,
-  },
-
   // Italic, muted caption — used to be primary-weight body text that was
   // competing with the duke name. Now it reads as a tiny aside.
-
-  changeDukeButton: {
-    backgroundColor: theme.colors.surfaceRaised,
-    borderRadius: 16,
-    paddingVertical: 11,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignSelf: 'stretch',
-  },
-
-  changeDukeButtonText: {
-    color: theme.colors.text,
-    fontSize: 13,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-
-  totalShell: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: theme.colors.borderAccent ?? theme.colors.border,
-    padding: 12,
-    marginBottom: 12,
-    ...theme.shadow.card,
-  },
-
-  // Bordered primary button on top of the Total Score banner background —
-  // no white fill so it nests inside the banner instead of competing with it.
-  saveCompareButton: {
-    marginTop: 12,
-    backgroundColor: 'rgba(0, 0, 0, 0.18)',
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.55)',
-    paddingVertical: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  saveCompareButtonCompact: {
-    marginTop: 0,
-  },
-
-  saveCompareButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 0.3,
-    textAlign: 'center',
-  },
-
-  buttonPressed: {
-    transform: [{ scale: 0.98 }],
-    opacity: 0.92,
-  },
-
-  buttonDisabled: {
-    opacity: 0.5,
-  },
 
   lockedSummary: {
     marginTop: 10,

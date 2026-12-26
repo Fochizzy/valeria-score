@@ -6,6 +6,7 @@ const PATHS_WITHOUT_BOTTOM_NAV = [
   '/manage-data',
   '/duke-select',
   '/score',
+  '/scan',
   '/solo-score',
   '/solo-victory-condition',
   '/victory',

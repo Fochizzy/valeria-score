@@ -1,0 +1,77 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "version": "1.3.0",
+    "copyright": "2026 {{PUBLISHER_NAME}}",
+    "categories": [
+      "UTILITIES",
+      "ENTERTAINMENT"
+    ],
+    "advisory": {
+      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+      "contests": "NONE",
+      "gamblingSimulated": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "matureOrSuggestiveThemes": "NONE",
+      "medicalOrTreatmentInformation": "NONE",
+      "profanityOrCrudeHumor": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+      "gunsOrOtherWeapons": "NONE",
+      "gambling": false,
+      "lootBox": false,
+      "unrestrictedWebAccess": false,
+      "advertising": false,
+      "ageAssurance": false,
+      "healthOrWellnessTopics": false,
+      "messagingAndChat": false,
+      "parentalControls": false,
+      "userGeneratedContent": false,
+      "kidsAgeBand": null,
+      "ageRatingOverride": "NONE",
+      "ageRatingOverrideV2": "THIRTEEN_PLUS",
+      "koreaAgeRatingOverride": "NONE"
+    },
+    "release": {
+      "automaticRelease": false,
+      "phasedRelease": false
+    },
+    "info": {
+      "en-US": {
+        "title": "Duke Scoring",
+        "subtitle": "Fan-made board game scores",
+        "promoText": "Everyone at the table scores on their own phone. Scan the code to join, then type your counts or photograph your cards.",
+        "description": "Add up a game of Valeria: Card Kingdoms without paper. Every player scores on their own phone, and the app knows how each duke scores.\n\nHOW IT WORKS\n- Start a table on one phone. Everyone else scans the code or types six letters.\n- No account needed to join: players can score from their phone's browser.\n- Pick your duke, then enter your counts. The app does the math for that duke.\n- Or photograph your cards at the end. The app fills in what it can read and asks you about anything it is not sure of.\n- Scores appear on every phone as players save them, with ties settled at the end.\n\nMORE THAN ONE GAME\n- Recaps of every finished game, and a CSV export of your history.\n- Stats for each duke and each player, and head-to-head records.\n- Solo games against the Dark Lord, with their own stats.\n- Seat friends who have no phone at the table and score for them.\n\nGOOD TO KNOW\n- Photo scoring needs an internet connection. Photos are sent to our server and to Anthropic, an AI company, only to read the cards. We do not store them. You can always type the counts instead.\n- Free, with no ads and no in-app purchases.\n- You need your own copy of the game. The app keeps score; it does not let you play.\n- You can delete your account and data in the app at any time.\n\nDuke Scoring is an unofficial fan-made score keeper. It is not made, endorsed, or sponsored by Daily Magic Games. Valeria: Card Kingdoms and related names belong to their owners.",
+        "keywords": [
+          "board game",
+          "score keeper",
+          "scorekeeper",
+          "points",
+          "tabletop",
+          "card game",
+          "game night",
+          "tally",
+          "duke",
+          "winner"
+        ],
+        "releaseNotes": "First release.\n\n- Join a table by scanning its code. No account and no install needed.\n- Photograph your cards to fill in your score, then check it before you save.\n- Scoring for 25 dukes, solo games, recaps, and stats.",
+        "supportUrl": "https://{{WEB_DOMAIN}}/support.html",
+        "marketingUrl": "https://{{WEB_DOMAIN}}",
+        "privacyPolicyUrl": "https://{{WEB_DOMAIN}}/privacy.html"
+      }
+    },
+    "review": {
+      "firstName": "{{CONTACT_FIRST_NAME}}",
+      "lastName": "{{CONTACT_LAST_NAME}}",
+      "email": "{{SUPPORT_EMAIL}}",
+      "phone": "{{CONTACT_PHONE}}",
+      "demoUsername": "{{DEMO_EMAIL}}",
+      "demoPassword": "{{DEMO_PASSWORD}}",
+      "demoRequired": true,
+      "notes": "Duke Scoring keeps score for a physical card game (Valeria: Card Kingdoms). You do not need the game to review it.\n\nNO-ACCOUNT ROUTE\n1. Sign in with the demo account below and tap Create Game, then choose 2 players.\n2. On another device, open https://{{WEB_DOMAIN}} and enter the six-letter code, or scan the table's code. Type any first name. No account is asked for.\n\nDEMO ACCOUNT\nThe account has finished games, so recaps and stats are filled in. Email confirmation is already done.\n\nPHOTO SCORING (camera)\nOn the score screen, tap Photograph my cards. A sample photo of a table is at https://{{WEB_DOMAIN}}/review-sample.jpg if you do not have the cards: save it and choose it from your photos. The photo is sent to our server and then to Anthropic, a third-party AI service, only to count the cards. The app says this and asks for permission before the first photo. We do not store photos. Counts can always be typed instead.\n\nACCOUNT DELETION\nManage > Manage Data > Danger Zone > Delete My Account & Data. It works at once.\n\nPUSH NOTIFICATIONS\nOne kind only: \"game finished\". The app works fully without them.\n\nRIGHTS\nThis is a fan-made companion. All pictures, icons, and the app name are our own. The game and its characters are named only to say which game and which rule is being scored.\n\nNo purchases, no ads, no tracking."
+    }
+  }
+}

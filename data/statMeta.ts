@@ -43,7 +43,7 @@ export const statMeta: StatMetaItem[] = [
   },
   {
     key: 'helmet',
-    label: 'Solider Symbol',
+    label: 'Soldier Symbol',
     section: 'equipment',
     icon: scoreIcons.helmet,
   },

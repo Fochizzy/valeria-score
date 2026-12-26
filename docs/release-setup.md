@@ -34,9 +34,7 @@ after FCM credentials exist:
    the repo root (safe to commit; contains no secrets).
 2. Point the app config at it — in `app.json` under `"android"`:
    `"googleServicesFile": "./google-services.json"`. EAS builds prebuild the
-   native project from app.json, so this is all they need. (For local
-   `expo run:android` builds with the committed `android/` folder, also copy
-   the file to `android/app/` and add the google-services gradle plugin.)
+   native project from app.json, so this is all they need.
 3. In Firebase console → Project settings → Service accounts, generate a
    **service account key**, then upload it:
    `eas credentials -p android` → FCM V1 service account.
@@ -84,48 +82,51 @@ Publishing:
 npm run publish:android              # build + submit to the internal track
 npm run publish:android:closed       # build + submit to the "Test 2.0" closed test, where testers get updates
 npm run submit:android               # submit the latest existing build (no rebuild)
-npm run publish:android:production   # build + submit to production — see below
+npm run publish:android:production   # despite its name, also submits to "Test 2.0" — see below
 ```
 
 Three caveats:
 
 - **The production track is not open to this app yet.** As of the Play Console
-  state on 2026-08-16, Valeria Scoring has Production `Inactive` and Google
-  gates production access behind completing a qualifying closed test. Closed
-  testing (2 tracks) and internal testing are both Active. So
-  `publish:android:production` will be rejected until you finish the closed
-  test and are approved — `publish:android` (internal) is the working path
-  until then.
+  state on 2026-08-16, production is inactive until a qualifying closed test is
+  done and Google approves access. The `production` submit profile in `eas.json`
+  therefore points at "Test 2.0". After approval, release with
+  `eas submit -p android --profile public-release --latest`. The whole path is
+  in `docs/store-launch.md`.
 - **The first release on any track has to be manual.** Google's API cannot
   create a listing that has never had an AAB uploaded through the Play Console
   UI. Not a problem here — the app is already published to test tracks — but
   it applies to any new app.
-- **Publishing runs from this machine, not CI.** The `production` build profile
-  uses `credentialsSource: "local"`, so signing reads `credentials.json` and
-  the keystore at `android/app/valeria-upload-key.jks` — neither is in git. To
-  move this into GitHub Actions you would first switch the profile to
-  `"remote"` and upload the keystore once via `eas credentials -p android`,
-  then store `EXPO_TOKEN` plus the key JSON as repository secrets and point
-  `GOOGLE_SERVICE_ACCOUNT_KEY_PATH` at the file the workflow writes.
+- **Signing keys live with EAS.** No build profile sets `credentialsSource`, so
+  EAS uses the keystore stored on its servers. The upload key must be the one
+  Google already knows for this app: check with `eas credentials -p android`
+  before the first build. To publish from GitHub Actions, store `EXPO_TOKEN`
+  plus the key JSON as repository secrets.
 
-## OTA updates (EAS Update) — ready now
+## OTA updates (EAS Update)
 
-Builds are pinned to `runtimeVersion` `1.0.0` with channels
-`development` / `preview` / `production` (see `eas.json`).
-
-Ship a JS-only fix to production installs without a Play review:
+The runtime version follows `version` in `app.json` (now 1.3.0). An update only
+reaches installed apps with the same version. Installs from before 1.3.0 use
+runtime `1.0.0` and need the new store build; they get no more updates.
 
 ```
-eas update --channel production --message "fix: <what changed>"
+eas update --channel production --environment production --clear-cache --message "fix: <what changed>"
+```
+
+For the art-free build, the switch must be set here too, or the update would
+bring the publisher's art back:
+
+```
+EXPO_PUBLIC_CARD_ART=off eas update --channel production-artfree --environment production --clear-cache --message "fix: <what changed>"
 ```
 
 Rules of thumb:
 
-- JS/TS-only changes: publish an update.
-- Anything native changed (new native module, SDK upgrade, manifest change):
-  bump `runtimeVersion` in `app.json` **and**
-  `expo_runtime_version` in `android/app/src/main/res/values/strings.xml`,
-  then ship a full store build.
+- JS, TS, or picture changes only: publish an update.
+- Anything native changed (new native module, SDK upgrade, permissions, icon):
+  raise `version` in `app.json`, then ship a full store build.
+- Always clear the cache. Metro keeps `EXPO_PUBLIC_` values from earlier builds,
+  so a stale cache can ship a test server's address.
 
 ## Scaling note: analytics refresh
 

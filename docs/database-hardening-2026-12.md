@@ -8,7 +8,8 @@ additive claim-code file (`20261210081849`, which the app update needs)
 followed the same day, as did the four finished-seat fixes
 (`20261210094612` to `20261210094802`), which older builds also tolerate.
 Not applied yet: the two that need the app update (`20261210120100`,
-`20261210120300`). See "Applying" for where things stand.
+`20261210120300`). See "Applying" for where things stand, and "Landing the
+anonymous-player release" for the order they go in now.
 
 On 2026-12-12 the release branch's own migrations followed:
 `20261212062752_serialize_seat_insert_and_finish` first, then
@@ -450,6 +451,138 @@ What it cannot show:
 
 The production check results above compare the two.
 
+## Landing the anonymous-player release (written 2026-12-26)
+
+Players without an account join through Supabase anonymous sign-in. They get
+the same `authenticated` role as everyone else, so the order below matters:
+**anonymous sign-in goes on after every migration here, never before.**
+
+Nothing in this section has been applied. It was tested by replay only
+(`supabase/tests/`, PGlite, plus the concurrency tests on PostgreSQL 16):
+`rollout-order.test.js` starts from what production has today, applies the
+files in this order, and plays a full game with the released app's calls
+after each one.
+
+### What is waiting
+
+| Order | File | Safe for the released app? |
+| --- | --- | --- |
+| 1 | `20261210120100_scope_session_rls_to_members` | Yes, from the 2026-12-10 update on. Builds older than that can no longer join by code. |
+| 2 | `20261210120300_require_guest_claim_code` | Yes, from the 2026-12-10 update on. Older builds can no longer claim an unlinked guest. |
+| 3 | `20261226100000_add_tableau_scan_usage` | Yes. Photo limits, needed before the `read-tableau` function runs. |
+| 4 | `20261226110000_restrict_anonymous_users` | Yes. Stops with a message if 1 or 2 is missing. After five wrong passwords in an hour, Add Player refuses; a wrong password shows "Add player returned no payload" on old builds. |
+| 5 | `20261226110100_seat_at_table_rpc_and_join_limits` | Yes. Joining a finished or full (five-seat) table is now refused. |
+| 6 | `20261226110200_session_invites` | Yes. The app update calls it. |
+| 7 | `20261226110300_purge_stale_anonymous_users` | Yes. |
+| later | `supabase/migrations-later/retire_add_player_password.sql` | No: turns off adding by password in old builds. |
+
+1 and 2 have older version numbers than migrations production already has.
+That is harmless: they share no function or policy with the `20261212` files.
+Other files dated `20261226` that are not listed here are independent of these.
+
+### Steps
+
+**On hold: the maker previews the app before any of this starts.** No push,
+commit, database change or release until then.
+
+1. On the EAS dashboard, check that nearly every device runs the 2026-12-10
+   update or a newer build (step 4 of "Applying" above).
+2. Rerun the read-only checks above. Also check that `auth.users` has no
+   anonymous users yet: `select count(*) from auth.users where is_anonymous;`
+3. From this branch, before merging, apply files 1 to 7 in order with the
+   Supabase MCP `apply_migration` tool or the SQL editor. With the CLI, use
+   `supabase db push --include-all`: without the flag it refuses 1 and 2,
+   which sort before migrations already applied. Do 1 and 2 first and use the
+   app for a few minutes before going on.
+4. Read the versions production recorded (`list_migrations`). The MCP tool
+   records the time of applying, so rename the local files to match; the CLI
+   keeps the filenames. The SQL editor records nothing, so avoid it unless
+   you add the history rows with `supabase migration repair`.
+5. Push. The `migration-drift` check compares both ways, so it is red from
+   the moment these files are in the repo until step 4 is pushed. It is a red
+   check, not a lock: it stops nothing being applied. Merge when it is green.
+   Merging also deploys the edge functions.
+6. Publish the app update and the web build. The app needs file 6 for
+   invitations; without it the inbox stays empty and Invite shows an error.
+7. Last, turn on **Authentication > Sign In / Providers > Allow anonymous
+   sign-ins**. Keep the address rate limit for anonymous sign-ins (30 an hour
+   by default) in mind: a cafe or convention on one network can reach it, so
+   raise it if you play somewhere like that. Turning on CAPTCHA (Turnstile)
+   needs app work first; do not switch it on alone.
+8. Turn on `pg_cron` (Database > Extensions) and run the `cron.schedule` call
+   from file 7 once. If `pg_cron` was already on, file 7 scheduled it.
+
+To back out, turn anonymous sign-in off. The migrations can stay.
+
+### Retiring the password
+
+`add_player_to_session_verified` compares someone's account password on
+another person's phone. The app no longer calls it. When the EAS dashboard
+shows that builds without invitations are gone, or after about a month,
+apply `supabase/migrations-later/retire_add_player_password.sql` and move it
+into `supabase/migrations/` under the version production records. It lives
+outside that folder until then because the drift check would stay red.
+
+### What an anonymous player can do
+
+| | Anonymous player | Changed in file |
+| --- | --- | --- |
+| Own profile | Read, change the name (one line, 30 characters). No Player ID, no direct delete. | 4 |
+| Tables | Read the ones they joined, and join by code. Cannot create one. | 1, 4 |
+| Players and scores at their table | Read. Write their own seat only, never a guest seat. | 1, 4 |
+| `guest_profiles`, `player_scores`, `solo_game_results`, `push_tokens` | Nothing. Guest names at the table come from the score rows. | 4 |
+| Every analytics table | Nothing | 4 |
+| Search, adding by password, claiming, claim codes, invitations | Refused | 4, 6 |
+| Finish, reopen, delete a table, remove players | Refused, as for any player who is not the host | - |
+| Live updates | The same rows they can read | - |
+
+`supabase/tests/anonymous-access.test.js` lists every table and function a
+signed-in user can reach. A new one fails that test until it is reviewed.
+
+### Joining
+
+- `seat_me_at_table(p_join_code, p_display_name)` names the player and seats
+  them in one request, and is safe to repeat.
+- Both join functions answer null for an unknown code, and raise `VSFIN`
+  (finished), `VSFUL` (five seats taken) or `VSLIM` (too many wrong codes:
+  10 in 10 minutes per user, 100 per network address). People already at the
+  table always get in.
+- `expected_player_count` is not a limit. The host may have guessed low.
+- Someone who joins from two browsers holds two seats, and finishing waits
+  for both. The host clears the spare with `remove_player_from_session`.
+
+### Anonymous seats afterwards
+
+- The game's history and recap keep the name they played with. Their games
+  count in the duke totals and in everyone else's stats.
+- Player leaderboards, "most wins" and "best average" leave them out, and
+  profile search does not find them.
+- Upgrading to an account keeps the user id, so the seats, scores and name
+  stay. The app must refresh the session afterwards: the token says
+  "anonymous" until then. The player joins the leaderboards at the next
+  rebuild, at the latest when they choose a Player ID.
+- Signing in to an account that already exists is a different user id. Those
+  seats stay with the anonymous user; nothing merges them.
+- `purge_stale_anonymous_users` removes anonymous users not seen for 30 days
+  with no finished game. Those with one are kept, because removing them
+  changes the duke totals; `purge_stale_anonymous_users(30, 365)` removes
+  them too and keeps their name in the table's history.
+
+### Still open
+
+- `guest_profiles` stays readable by every registered account, including the
+  `contact_email` and `notes` columns. The app never writes either. If
+  `select count(*) from guest_profiles where contact_email is not null or
+  notes is not null` is above 0, clear them; `lib/profile.ts` still selects
+  `contact_email`, so change that before revoking the column.
+- `player_scores` (an old table no screen uses) is readable by every
+  registered account.
+- A join code works until the game finishes, so anyone holding it can sit
+  down at a table with a free seat. A removed player can come back with it.
+- Two players can use the same name. An anonymous player can call themselves
+  what the host is called.
+- Scores are still reported by each player's own phone.
+
 ## Deferred: server-side score totals
 
 The lock guard part of "score_total comes from the client" is in
@@ -464,15 +597,12 @@ since the inputs come from the client too.
 
 ## Not covered here
 
-- `add_player_to_session_verified` still compares a password on the server
-  with no attempt limit. Any user can create a table, which makes them its
-  creator, so reordering the checks does not stop repeated guesses by itself.
-  An attempt limit (or replacing the password with consent on the other
-  player's device) is still needed.
+- `add_player_to_session_verified` compares a password on the server. Its
+  attempt limit and its replacement are in `20261226110000` and
+  `20261226110200`.
 - Scores stay self-reported: each player writes their own row, and can
   still set `game_locked` or `included_in_stats` on their own unlocked row
   with a direct update.
-- Joining does not refuse finished or full tables (same as before).
 - `guest_profiles` stays readable by every signed-in account.
 - Analytics tables copy display names. Names changed by `20261210075614`
   show there after the next rebuild, which runs on the next finish, reopen

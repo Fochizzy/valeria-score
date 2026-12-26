@@ -10,30 +10,37 @@ import {
   View,
 } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useFocusEffect } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import ValeriaHeader from '../components/ValeriaHeader'
-import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle'
 import { performSafeBackNavigation } from '../lib/back-navigation'
 import { buildBottomNavRoute } from '../lib/bottom-nav-route'
 import { prepareGuestProfileCreationInput } from '../lib/guest-profile-creation'
 import { getGuestProfileLabels } from '../lib/guest-profile-identity'
 import { createGuestProfile } from '../lib/guestProfiles'
 import {
-  addPlayerToSession,
   isAddableProfileQueryLongEnough,
   MIN_ADDABLE_PROFILE_QUERY_LENGTH,
   searchAddableProfiles,
   type AddableProfile,
 } from '../lib/addable-profile-search'
-import { buildAddedPlayerScoreRoute } from '../lib/added-player-score-route'
 import { buildGuestScoreRoute } from '../lib/guest-score-route'
 import { normalizePlayerId } from '../lib/player-id'
 import {
   getTrackedPreviousRoute,
   markTrackedBackNavigation,
 } from '../lib/route-history'
+import {
+  cancelInvite,
+  describeSentInviteStatus,
+  invitePlayer,
+  loadSentInvites,
+  subscribeToInvites,
+  type SentInvite,
+} from '../lib/session-invites'
 import { resolveSessionRouteContext } from '../lib/session-route-context'
+import { supabase } from '../lib/supabase'
 import { Alert } from '../lib/themed-alert'
 import {
   addGuestPlayerToSession,
@@ -88,14 +95,8 @@ export default function GuestPlayerScreen() {
   const [newPlayerId, setNewPlayerId] = useState('')
   const [creating, setCreating] = useState(false)
   const [addingGuestId, setAddingGuestId] = useState<string | null>(null)
-  // When the user taps "Add to Game" on a player (not guest) result, we
-  // park the request here and prompt the target player to confirm by
-  // entering their password.
-  const [pendingPlayerClaim, setPendingPlayerClaim] =
-    useState<AddableProfile | null>(null)
-  const [pendingPlayerPassword, setPendingPlayerPassword] = useState('')
-  const [pendingPlayerPasswordVisible, setPendingPlayerPasswordVisible] =
-    useState(false)
+  const [sentInvites, setSentInvites] = useState<SentInvite[]>([])
+  const [cancelingInviteId, setCancelingInviteId] = useState('')
 
   const trimmedSearch = searchText.trim()
   const compareFallbackHref = useMemo(
@@ -127,6 +128,26 @@ export default function GuestPlayerScreen() {
   useEffect(() => {
     void resolveSessionContext()
   }, [resolveSessionContext])
+
+  // Empty for anyone but the host. The list is extra: a failed load leaves
+  // the rest of the screen working.
+  const refreshSentInvites = useCallback(async () => {
+    if (!effectiveSessionId) return
+    try {
+      setSentInvites(await loadSentInvites(supabase, effectiveSessionId))
+    } catch (error) {
+      console.log('Invitations not loaded:', error)
+    }
+  }, [effectiveSessionId])
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshSentInvites()
+      return subscribeToInvites(supabase, 'session_id', effectiveSessionId, () =>
+        void refreshSentInvites()
+      )
+    }, [effectiveSessionId, refreshSentInvites])
+  )
 
   function switchToCreate(prefillFromSearch = false) {
     setMode('create')
@@ -244,17 +265,17 @@ export default function GuestPlayerScreen() {
       setAddingGuestId(profile.refId)
 
       if (profile.kind === 'player') {
-        // Adding a registered player requires the target player to confirm
-        // by entering their password. Park the request and surface the
-        // password prompt instead of inserting immediately.
-        setPendingPlayerClaim(profile)
-        setPendingPlayerPassword('')
-        setPendingPlayerPasswordVisible(false)
-        setAddingGuestId(null)
+        await invitePlayer(supabase, effectiveSessionId, profile.refId)
+        setSearchText('')
+        setResults([])
+        await refreshSentInvites()
+        Alert.alert(
+          'Invitation sent',
+          `${labels.title} can accept it from the Game Hub on their own phone.`
+        )
         return
       }
 
-      // Guest path stays as before.
       const legacyProfile = fromAddableProfile(profile)
       const guestEntry = await addGuestPlayerToSession(effectiveSessionId, {
         guest_profile_id: legacyProfile.id,
@@ -273,80 +294,24 @@ export default function GuestPlayerScreen() {
         }
       )
     } catch (error: any) {
-      Alert.alert('Unable to add guest', error?.message ?? 'Please try again.')
-    } finally {
-      setAddingGuestId(null)
-    }
-  }
-
-  function cancelPlayerClaim() {
-    setPendingPlayerClaim(null)
-    setPendingPlayerPassword('')
-    setPendingPlayerPasswordVisible(false)
-    setAddingGuestId(null)
-  }
-
-  async function confirmPlayerClaim() {
-    const profile = pendingPlayerClaim
-    if (!profile) return
-
-    if (!effectiveSessionId) {
-      Alert.alert('Missing session', 'No session was provided for this lookup.')
-      return
-    }
-
-    const password = pendingPlayerPassword.trim()
-    if (!password) {
-      Alert.alert('Password required', 'Enter the player’s password to add them.')
-      return
-    }
-
-    const labels = getGuestProfileLabels(profile.displayName, profile.publicPlayerId)
-
-    try {
-      setAddingGuestId(profile.refId)
-      await addPlayerToSession(effectiveSessionId, profile.refId, password)
-      cancelPlayerClaim()
       Alert.alert(
-        'Player added',
-        `${labels.title} was added to the session. You can score on their behalf, or they can take over when they sign in.`,
-        [
-          {
-            text: 'Score Player',
-            onPress: () => {
-              router.replace(
-                buildAddedPlayerScoreRoute({
-                  sessionId: effectiveSessionId,
-                  joinCode: effectiveJoinCode,
-                  addedUserId: profile.refId,
-                  addedPlayerName: profile.displayName,
-                  addedPlayerId: profile.publicPlayerId,
-                })
-              )
-            },
-          },
-          {
-            text: 'Add Another',
-            onPress: () => resetGuestForm('find'),
-          },
-          {
-            text: 'Done',
-            onPress: () =>
-              performSafeBackNavigation({
-                canGoBack: router.canGoBack(),
-                fallbackHref: compareFallbackHref,
-                previousHref: getTrackedPreviousRoute(),
-                back: () => router.back(),
-                markBackNavigation: markTrackedBackNavigation,
-                replace: (href) => router.replace(href),
-              }),
-          },
-        ]
+        profile.kind === 'player' ? 'Unable to invite player' : 'Unable to add guest',
+        error?.message ?? 'Please try again.'
       )
-    } catch (error: any) {
-      Alert.alert('Unable to add player', error?.message ?? 'Please try again.')
     } finally {
       setAddingGuestId(null)
+    }
+  }
+
+  async function handleCancelInvite(invite: SentInvite) {
+    try {
+      setCancelingInviteId(invite.id)
+      await cancelInvite(supabase, invite.id)
+    } catch (error: any) {
+      Alert.alert('Unable to cancel', error?.message ?? 'Please try again.')
+    } finally {
+      setCancelingInviteId('')
+      void refreshSentInvites()
     }
   }
 
@@ -370,6 +335,14 @@ export default function GuestPlayerScreen() {
 
     try {
       setCreating(true)
+
+      const {
+        data: { session: authSession },
+      } = await supabase.auth.getSession()
+      if (authSession?.user.is_anonymous) {
+        Alert.alert('Account needed', 'Create an account to add guests, or ask the host to add them.')
+        return
+      }
 
       const created = await createGuestProfile({
         display_name: guestDraft.displayName,
@@ -467,8 +440,8 @@ export default function GuestPlayerScreen() {
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>Find Player or Guest</Text>
               <Text style={styles.helperText}>
-                Search by Player ID or display name. You can add a shared guest or a
-                registered player profile to this game.
+                Search by Player ID or display name. Guests are added right away. Players
+                with an account get an invitation to accept on their own phone.
               </Text>
 
               <View style={styles.inputWrap}>
@@ -499,63 +472,34 @@ export default function GuestPlayerScreen() {
                 </Text>
               </Pressable>
 
-              {pendingPlayerClaim ? (
-                <View style={styles.passwordPromptCard}>
-                  <Text style={styles.passwordPromptTitle}>
-                    {pendingPlayerClaim.displayName}, confirm your password
-                  </Text>
-                  <Text style={styles.helperText}>
-                    To add this registered player to the game, they need to enter their
-                    own password. Their stats will follow this game.
-                  </Text>
-
-                  <View style={styles.inputWrap}>
-                    <TextInput
-                      value={pendingPlayerPassword}
-                      onChangeText={setPendingPlayerPassword}
-                      placeholder="Player password"
-                      placeholderTextColor={theme.colors.textMuted}
-                      secureTextEntry={!pendingPlayerPasswordVisible}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      autoComplete="off"
-                      returnKeyType="go"
-                      onSubmitEditing={confirmPlayerClaim}
-                      style={[styles.input, styles.passwordInput]}
-                    />
-                    <PasswordVisibilityToggle
-                      visible={pendingPlayerPasswordVisible}
-                      onPress={() => setPendingPlayerPasswordVisible((prev) => !prev)}
-                      disabled={addingGuestId === pendingPlayerClaim.refId}
-                      topOffset={6}
-                    />
-                  </View>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.primaryButton,
-                      pressed && styles.buttonPressed,
-                      addingGuestId === pendingPlayerClaim.refId && styles.buttonDisabled,
-                    ]}
-                    onPress={confirmPlayerClaim}
-                    disabled={addingGuestId === pendingPlayerClaim.refId}
-                  >
-                    <Text style={styles.primaryButtonText}>
-                      {addingGuestId === pendingPlayerClaim.refId
-                        ? 'Verifying...'
-                        : 'Confirm & Add Player'}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.secondaryButton,
-                      pressed && styles.buttonPressed,
-                    ]}
-                    onPress={cancelPlayerClaim}
-                  >
-                    <Text style={styles.secondaryButtonText}>Cancel</Text>
-                  </Pressable>
+              {sentInvites.length > 0 ? (
+                <View style={styles.resultsWrap}>
+                  <Text style={styles.sectionTitle}>Invitations</Text>
+                  {sentInvites.map((invite) => (
+                    <View key={invite.id} style={styles.resultCard}>
+                      <View style={styles.resultInfo}>
+                        <Text style={styles.resultName}>{invite.playerName}</Text>
+                        <Text style={styles.resultMeta}>
+                          {describeSentInviteStatus(invite.status)}
+                        </Text>
+                      </View>
+                      {invite.status === 'pending' ? (
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.smallButton,
+                            pressed && styles.buttonPressed,
+                            cancelingInviteId === invite.id && styles.buttonDisabled,
+                          ]}
+                          onPress={() => void handleCancelInvite(invite)}
+                          disabled={cancelingInviteId === invite.id}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Cancel the invitation to ${invite.playerName}`}
+                        >
+                          <Text style={styles.smallButtonText}>Cancel</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ))}
                 </View>
               ) : null}
 
@@ -590,7 +534,13 @@ export default function GuestPlayerScreen() {
                           disabled={busy}
                         >
                           <Text style={styles.smallButtonText}>
-                            {busy ? 'Adding...' : 'Add to Game'}
+                            {profile.kind === 'player'
+                              ? busy
+                                ? 'Inviting...'
+                                : 'Invite'
+                              : busy
+                                ? 'Adding...'
+                                : 'Add to Game'}
                           </Text>
                         </Pressable>
                       </View>
@@ -784,10 +734,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
 
-  passwordInput: {
-    paddingRight: 44,
-  },
-
   primaryButton: {
     backgroundColor: theme.colors.primary,
     borderRadius: 12,
@@ -854,23 +800,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-  },
-
-  passwordPromptCard: {
-    marginTop: 14,
-    backgroundColor: 'rgba(123, 92, 255, 0.10)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(170, 145, 255, 0.30)',
-    padding: 14,
-    gap: 8,
-  },
-
-  passwordPromptTitle: {
-    color: theme.colors.text,
-    fontSize: 15,
-    fontWeight: '900',
-    marginBottom: 2,
   },
 
   resultMeta: {

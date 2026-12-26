@@ -1,0 +1,3 @@
+# For Netlify and Cloudflare Pages. EAS Hosting does not need this file.
+# web/prepare-static.js creates /join-table/ from the exported join page.
+/join/*  /join-table/  200

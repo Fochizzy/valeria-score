@@ -8,6 +8,8 @@ import {
 } from 'react-native'
 import { cardImages } from '../data/cardImages'
 import { theme } from '../constants/theme'
+import { cards } from '../data/cards'
+import { describeDukeScoring } from '../lib/duke-rule-text'
 
 type DukeOption = {
   slug: string
@@ -18,6 +20,13 @@ type DukePickerProps = {
   dukes: DukeOption[]
   selectedSlug: string | null
   onSelect: (slug: string) => void
+}
+
+// Some pictures print a wrong rule (docs/duke-scoring-check.md), so a screen
+// reader gets the real one.
+function describe(duke: DukeOption) {
+  const card = cards.find((item) => item.slug === duke.slug)
+  return card ? `${duke.name}. ${describeDukeScoring(card)}` : duke.name
 }
 
 // Duke art is square and already carries the duke's name and scoring text,
@@ -38,7 +47,7 @@ export default function DukePicker({
             key={duke.slug}
             onPress={() => onSelect(duke.slug)}
             accessibilityRole="button"
-            accessibilityLabel={duke.name}
+            accessibilityLabel={describe(duke)}
             accessibilityState={{ selected: isSelected }}
             style={({ pressed }) => [
               styles.card,

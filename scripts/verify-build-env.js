@@ -9,7 +9,7 @@ function fail(message) {
 }
 
 function readEnvValue(source, key) {
-  const pattern = new RegExp(`^\\s*${key}\\s*=\\s*(.*)\\s*$`, 'm');
+  const pattern = new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*(.*)$`, 'm');
   const match = source.match(pattern);
 
   if (!match) {
@@ -37,6 +37,10 @@ if (!fs.existsSync(envPath)) {
 const envSource = fs.readFileSync(envPath, 'utf8');
 const supabaseUrl = readEnvValue(envSource, 'EXPO_PUBLIC_SUPABASE_URL');
 const supabaseKey = readEnvValue(envSource, 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
+
+if (supabaseUrl.startsWith('your_') || supabaseKey.startsWith('your_')) {
+  fail('.env still holds the placeholders from .env.example.');
+}
 
 if (!supabaseUrl) {
   fail('Missing EXPO_PUBLIC_SUPABASE_URL in .env.');

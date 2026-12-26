@@ -56,6 +56,12 @@ type SaveScoreOptions = {
   addedPlayerName?: string | null
   lockScore?: boolean
   includedInStats?: boolean
+  // When the player made this edit. Stamped on the row, and the write is
+  // refused when the row already carries a later one, so a score that waited
+  // offline can never overwrite a newer edit.
+  editedAt?: string
+  // Leave the seat's server draft alone: it is newer than this commit.
+  keepDraft?: boolean
 }
 
 export type SessionLockState = {
@@ -254,14 +260,22 @@ async function insertSessionScoreRow(payload: Record<string, unknown>) {
 // the host has already locked. `not.is.true` also matches legacy null rows.
 // The database refuses that write too (session_scores_guard_writes); this
 // filter keeps the app from relying on it.
-async function updateUnlockedSessionScoreRow(rowId: string, payload: Record<string, unknown>) {
-  const { data, error } = await supabase
+async function updateUnlockedSessionScoreRow(
+  rowId: string,
+  payload: Record<string, unknown>,
+  notNewerThan?: string
+) {
+  let query = supabase
     .from('session_scores')
     .update(payload)
     .eq('id', rowId)
     .not('game_locked', 'is', true)
-    .select()
-    .maybeSingle()
+
+  if (notNewerThan) {
+    query = query.or(`updated_at.is.null,updated_at.lte."${notNewerThan}"`)
+  }
+
+  const { data, error } = await query.select().maybeSingle()
 
   if (error) throw error
   return data ?? null
@@ -415,12 +429,15 @@ export async function saveMyScoreCommit(
     lockScore: options.lockScore,
     includedInStats: options.includedInStats,
     confirmedRevision,
+    updatedAt: options.editedAt,
+    keepDraft: options.keepDraft,
   })
 
   return commitScoreRow({
     findExistingId: () => findExistingScoreId(sessionId, lookup),
     insertRow: () => insertSessionScoreRow(payload),
-    updateUnlockedRow: (rowId) => updateUnlockedSessionScoreRow(rowId, payload),
+    updateUnlockedRow: (rowId) =>
+      updateUnlockedSessionScoreRow(rowId, payload, options.editedAt),
     isRowLocked: isSessionScoreRowLocked,
   })
 }

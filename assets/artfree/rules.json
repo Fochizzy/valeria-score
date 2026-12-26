@@ -1,0 +1,153 @@
+{
+  "aguilar_the_gilded_knight": [
+    "Aguilar the Gilded Knight",
+    "1 per monster",
+    "2 per domain",
+    "1 per 4 resources"
+  ],
+  "cornelius_the_dreamer": [
+    "Cornelius the Dreamer",
+    "3 per domain",
+    "1 per 3 resources"
+  ],
+  "daniela_the_huntress": [
+    "Daniela the Huntress",
+    "2 per shadow symbol",
+    "2 per beast",
+    "1 per 3 resources"
+  ],
+  "drakkenstrike": [
+    "Drakkenstrike",
+    "1 per soldier symbol",
+    "2 per domain",
+    "1 per 4 resources"
+  ],
+  "elsyn_saint_of_shadows": [
+    "El'syn, Saint of Shadows",
+    "2 per shadow symbol",
+    "2 per holy symbol",
+    "1 per 4 resources"
+  ],
+  "elysium_the_allsmith": [
+    "Elisium the Allsmith",
+    "1 per worker symbol",
+    "1 per soldier symbol",
+    "1 per shadow symbol",
+    "1 per holy symbol",
+    "1 per 4 resources"
+  ],
+  "gurika_the_guardian": [
+    "Gurira the Guardian",
+    "1 per holy symbol",
+    "1 per monster",
+    "1 per 3 resources"
+  ],
+  "high_priestess_marianna": [
+    "High Priestess Marianna",
+    "2 per holy symbol",
+    "1 per minion",
+    "1 per 3 resources"
+  ],
+  "hrothgar_the_conqueror": [
+    "Hrothgar the Conqueror",
+    "2 per monster",
+    "1 per lieutenant",
+    "1 per 4 resources"
+  ],
+  "isabella_the_righteous": [
+    "Isabella the Righteous",
+    "1 per soldier symbol",
+    "2 per holy symbol",
+    "1 per 3 resources"
+  ],
+  "jeskala_the_joyous_knight": [
+    "Jes'kala the Joyous Knight",
+    "2 per monster",
+    "1 per domain",
+    "1 per 4 resources"
+  ],
+  "karsten_the_wolf": [
+    "Karsten the Wolf",
+    "1 per worker symbol",
+    "1 per citizen",
+    "1 per 4 resources"
+  ],
+  "lekzandr_the_protector": [
+    "Lekzand'r the Protector",
+    "1 per worker symbol",
+    "2 per holy symbol",
+    "1 per 3 resources"
+  ],
+  "mico_the_monster_slayer": [
+    "Mico the Monster Slayer",
+    "1 per monster",
+    "5 per boss",
+    "1 per 2 resources"
+  ],
+  "mulholland_the_brave": [
+    "Mulholland the Brave",
+    "2 per citizen",
+    "1 per 4 resources"
+  ],
+  "node_master_of_swords": [
+    "Node, Master of Swords",
+    "1 per soldier symbol",
+    "2 per shadow symbol",
+    "1 per 3 resources"
+  ],
+  "pascal_the_gray_hunter": [
+    "Pas'cal the Gray Hunter",
+    "1 per soldier symbol",
+    "2 per monster",
+    "1 per 5 resources"
+  ],
+  "reese_the_firebrand": [
+    "Reese the Firebrand",
+    "1 per citizen",
+    "1 per monster",
+    "1 per domain",
+    "1 per 4 resources"
+  ],
+  "shem_the_north_sea_guardian": [
+    "Shem the North Sea Guardian",
+    "1 per worker symbol",
+    "2 per monster",
+    "1 per 5 resources"
+  ],
+  "sir_roberts_of_stoneblood": [
+    "Sir Roberts of Stoneblood",
+    "1 per shadow symbol",
+    "1 per monster",
+    "1 per 3 resources"
+  ],
+  "simon_the_unclean": [
+    "Simon the Unclean",
+    "1 per worker symbol",
+    "1 per soldier symbol",
+    "1 per 2 resources"
+  ],
+  "sir_gustavo_the_wrathborn": [
+    "Sir Gustavo the Wrathborn",
+    "2 per soldier symbol",
+    "1 per domain",
+    "1 per 5 resources"
+  ],
+  "tsoukalos_the_conspirator": [
+    "Tsoukalos the Conspirator",
+    "2 per domain",
+    "1 per gold",
+    "1 per 2 fight + mana"
+  ],
+  "waryn_lord_of_rogues": [
+    "Waryn, Lord of Rogues",
+    "1 per worker symbol",
+    "2 per shadow symbol",
+    "1 per 3 resources"
+  ],
+  "waybright_the_wise": [
+    "Waybright the Wise",
+    "1 per worker symbol",
+    "2 per domain",
+    "1 per 4 resources"
+  ]
+}

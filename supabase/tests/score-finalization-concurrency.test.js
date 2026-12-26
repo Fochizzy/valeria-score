@@ -237,4 +237,88 @@ describe('first-time seat inserts and game finalization', {
 
     await assertPlacements(game.id, [game.hostSeat, game.playerSeat])
   })
+
+  // Joining takes the same lock (20261226110100).
+  async function newPerson() {
+    const id = randomUUID()
+    await observer.query('insert into auth.users (id, is_anonymous) values ($1, true)', [id])
+    return id
+  }
+
+  function join(client, gameId, code) {
+    return client.query('select public.seat_me_at_table($1, $2) as seat',
+      [code ?? `RACE${String(gameNumber).padStart(2, '0')}`, 'Sam'])
+  }
+
+  async function seatCount(gameId) {
+    const { rows: [{ seats }] } = await observer.query(
+      'select count(*)::int as seats from public.session_players where session_id = $1', [gameId])
+    return seats
+  }
+
+  test('two people cannot take the last seat', async () => {
+    const game = await createGame(55, 40)
+    for (let index = 0; index < 2; index += 1) {
+      await observer.query('insert into public.session_players (session_id, user_id) values ($1, $2)',
+        [game.id, await newPerson()])
+    }
+
+    await withTwoTransactions(await newPerson(), await newPerson(), async (first, second) => {
+      await join(first, game.id)
+      const pending = join(second, game.id)
+      await waitForLock(second, first, pending)
+      await first.query('commit')
+      await assert.rejects(pending, { code: 'VSFUL' })
+    })
+    assert.equal(await seatCount(game.id), 5)
+  })
+
+  test('the same person joining twice at once gets one seat', async () => {
+    const game = await createGame(55, 40)
+    const person = await newPerson()
+    await withTwoTransactions(person, person, async (first, second) => {
+      await join(first, game.id)
+      const pending = join(second, game.id)
+      await waitForLock(second, first, pending)
+      await first.query('commit')
+      assert.equal((await pending).rows[0].seat.joined, false)
+      await second.query('commit')
+    })
+    assert.equal(await seatCount(game.id), 3)
+  })
+
+  test('nobody joins a game while it finishes, and a finish sees who just joined', async () => {
+    const finished = await createGame(55, 40)
+    await withTwoTransactions(HOST_ID, await newPerson(), async (finalizer, joiner) => {
+      await finishGame(finalizer, finished.id)
+      const pending = join(joiner, finished.id)
+      await waitForLock(joiner, finalizer, pending)
+      await finalizer.query('commit')
+      await assert.rejects(pending, { code: 'VSFIN' })
+    })
+    assert.equal(await seatCount(finished.id), 2)
+
+    const open = await createGame(55, 40)
+    await withTwoTransactions(await newPerson(), HOST_ID, async (joiner, finalizer) => {
+      await join(joiner, open.id)
+      const pending = finishGame(finalizer, open.id)
+      await waitForLock(finalizer, joiner, pending)
+      await joiner.query('commit')
+      await assert.rejects(pending, /Every player must save a score/)
+    })
+  })
+
+  test('parallel wrong codes cannot slip past the limit', async () => {
+    const person = await newPerson()
+    for (let attempt = 0; attempt < 9; attempt += 1) {
+      await observer.query('select private.log_attempt($1, $2)', ['join-code:user', person])
+    }
+    await withTwoTransactions(person, person, async (first, second) => {
+      await join(first, null, 'WRONG1')
+      const pending = join(second, null, 'WRONG2')
+      await waitForLock(second, first, pending)
+      await first.query('commit')
+      await assert.rejects(pending, { code: 'VSLIM' })
+    })
+  })
 })

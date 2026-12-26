@@ -43,7 +43,7 @@ import {
   type SoloDraft,
   type SoloSideRole,
 } from '../lib/solo-mode'
-import { getRuleText, calculateTotalScore } from '../lib/scoring'
+import { getResourceGroups, getRuleText, calculateTotalScore } from '../lib/scoring'
 import { loadSoloResultById, saveSoloGameResult } from '../lib/solo-stats'
 import { supabase } from '../lib/supabase'
 
@@ -268,9 +268,9 @@ function SoloSideCard({
 
             {isResourceGroup ? (
               <View style={styles.groupFormula}>
-                <ResourceFormulaChip
-                  ruleText={getRuleText(group.items[0].key, duke.multipliers[group.items[0].key] ?? 0)}
-                />
+                {getResourceGroups(duke).map((resources) => (
+                  <ResourceFormulaChip key={resources.divisor} group={resources} />
+                ))}
               </View>
             ) : null}
 
@@ -284,6 +284,9 @@ function SoloSideCard({
                   onChange={(value) => onChangeInput(stat.key, value)}
                   icon={stat.icon}
                   hideRule={isResourceGroup}
+                  resourceGroup={getResourceGroups(duke).find((resources) =>
+                    resources.keys.includes(stat.key)
+                  )}
                 />
               ))}
             </View>
@@ -1090,6 +1093,8 @@ const styles = StyleSheet.create({
 
   groupFormula: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 10,
   },
   groupRows: {

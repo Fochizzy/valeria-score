@@ -2,7 +2,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 
 import { theme } from '../constants/theme'
-import { buildJoinUrl } from '../lib/join-links'
+import { buildJoinUrl, getWebOrigin } from '../lib/join-links'
 
 type JoinQrModalProps = {
   visible: boolean
@@ -38,7 +38,9 @@ export default function JoinQrModal({ visible, joinCode, onClose }: JoinQrModalP
 
           <Text style={styles.code}>{joinCode}</Text>
           <Text style={styles.hint}>
-            Point a phone camera here, or type the code in Join Game.
+            {getWebOrigin()
+              ? 'Point a phone camera here. No app or account needed.'
+              : 'Point a phone camera here, or type the code in Join Game.'}
           </Text>
 
           <Pressable

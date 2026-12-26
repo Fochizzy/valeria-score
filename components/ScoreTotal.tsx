@@ -1,12 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native'
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated'
-import { useEffect } from 'react'
 import { theme } from '../constants/theme'
+import PulseView from './PulseView'
 
 type SavedState = 'saved' | 'unsaved' | 'locked'
 
@@ -21,19 +15,6 @@ export function ScoreTotal({
   // Optional explicit "Saved Apr 27" label for the saved state.
   savedAtLabel?: string
 }) {
-  const scale = useSharedValue(1)
-
-  useEffect(() => {
-    scale.value = withSequence(
-      withTiming(1.05, { duration: 120 }),
-      withTiming(1, { duration: 120 })
-    )
-  }, [scale, total])
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }))
-
   // Status line replaces the previous duke-name subtitle. Reads like a row in
   // a status bar: "0 pts · ⚠ unsaved" / "12 pts · ✓ saved" / "12 pts · 🔒 locked".
   const statusGlyph =
@@ -46,7 +27,7 @@ export function ScoreTotal({
         : 'unsaved'
 
   return (
-    <Animated.View style={[styles.card, animatedStyle]}>
+    <PulseView pulseKey={total} style={styles.card}>
       <Text style={styles.label}>Total Score</Text>
       <Text style={styles.total}>{total}</Text>
       <View style={styles.statusRow}>
@@ -57,7 +38,7 @@ export function ScoreTotal({
           </Text>
         </Text>
       </View>
-    </Animated.View>
+    </PulseView>
   )
 }
 

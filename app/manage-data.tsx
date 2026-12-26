@@ -63,7 +63,7 @@ import { supabase } from '../lib/supabase'
 import { Alert } from '../lib/themed-alert'
 
 const logo = require('../assets/valeria_logo.png')
-const accountBackdrop = require('../assets/Deletion Page.png')
+const accountBackdrop = require('../assets/Deletion Page.webp')
 const DISPLAY_FONT = Platform.select({
   ios: 'Georgia',
   android: 'serif',

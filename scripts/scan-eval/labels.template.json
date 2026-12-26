@@ -1,0 +1,15 @@
+{
+  "photos": [
+    {
+      "file": "001.jpg",
+      "cards": [
+        { "kind": "citizen", "name": "Cleric", "count": 4 },
+        { "kind": "citizen", "name": "Peasant", "count": 1, "starter": true },
+        { "kind": "citizen", "name": "Peasant", "count": 2 },
+        { "kind": "monster", "name": "Goblin", "count": 2 },
+        { "kind": "domain", "name": "Foxgrove Palisade", "count": 1 }
+      ],
+      "tokens": { "gold": 5, "magic": 2, "fight": null, "vp": 7 }
+    }
+  ]
+}
