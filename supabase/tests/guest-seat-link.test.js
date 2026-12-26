@@ -132,3 +132,24 @@ test('a wrong link gives nothing and is counted', async () => {
   await assert.rejects(open(phone, game, randomUUID()), { code: 'VSLIM' })
   await assert.rejects(world.as(null, 'select public.open_guest_seat($1, $2)', [game.code, randomUUID()]), { code: '42501' })
 })
+
+test('a phone that opened the link sees the names at that table and no others', async () => {
+  const { game, entryId } = await tableWithGuest()
+  const nora = await world.person('Nora')
+  await world.sit(nora, game.code)
+  const otherHost = await world.person('Oscar')
+  await world.table(otherHost, 2)
+
+  const phone = await world.person('', { anonymous: true })
+  const names = async (who) =>
+    (await world.as(who, 'select id, display_name from public.profiles where id <> $1', [who.id]))
+      .map((person) => person.display_name).sort()
+
+  assert.deepEqual(await names(phone), [], 'nobody before opening the link')
+  await open(phone, game, entryId)
+  assert.deepEqual(await names(phone), ['Hannah', 'Nora'])
+
+  // When someone else opens the link, the first phone loses the names again.
+  await open(await world.person('', { anonymous: true }), game, entryId)
+  assert.deepEqual(await names(phone), [])
+})
