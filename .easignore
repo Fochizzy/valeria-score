@@ -83,3 +83,6 @@ docs/
 
 # Include the local Expo env file in EAS uploads for builds started on this machine.
 !.env
+
+# The Two Chairs website is separate from the app.
+/two-chairs/
