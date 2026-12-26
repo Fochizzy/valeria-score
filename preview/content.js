@@ -1,6 +1,6 @@
 // Words on the page that change as the work moves on.
 window.CONTENT = {
-  updated: 'December 26, 2026. Seventh version: the web app is online at valeria-score.expo.app. Joining without an account still has to be switched on.',
+  updated: 'December 26, 2026. Eighth version: joining without an account works at valeria-score.expo.app. Real phones are next.',
   screens: [
     ['1-entry', 'One new card on the score screen: photograph your cards.'],
     ['2-send', 'It asks once before a photo is sent. Typing always works too.'],
@@ -31,9 +31,9 @@ window.CONTENT = {
     {"id": "pascal", "slug": "pascal_the_gray_hunter", "name": "Pas'cal the Gray Hunter", "ask": "Soldier symbol redrawn; blurred before.", "options": ["Looks right", "Needs work"]},
   ],
   needs: [
-    { id: 'go', title: 'Your OK before this goes out', why: 'Joining by link, guest codes and invitations are prepared as version 1.3.0, with photo scoring switched off. Nothing is released. Your live database and the web address are ready. The sign-in setting below comes first.' },
+    { id: 'go', title: 'Your OK before this goes out', why: 'Joining by link, guest codes and invitations are prepared as version 1.3.0, with photo scoring switched off. Nothing is released. Your live database, the web address and joining without an account are ready. A try on real phones comes first.' },
     { id: 'photos', title: '100 photos of finished tables, with counts', why: 'This is the only way to prove 98%. People who did not build this should take them, in ordinary and poor light, with cards overlapping. Keep them away from Claude: do not upload them here or to the project.', steps: ['Make a folder on your own computer.', 'For each photo, one person writes down the counts from the real cards.', 'Tell me here when you have them. You will run one command that prints only the final percentages.'] },
-    { id: 'signin', title: 'Turn on joining without an account', why: 'The web app is at https://valeria-score.expo.app. Until this is on, people without an account are asked to log in.', steps: ['In Supabase, open the Valeria project, then Authentication.', 'Under URL Configuration, add https://valeria-score.expo.app/** to the redirect URLs.', 'Under Sign In / Providers, turn on Allow anonymous sign-ins and save.'] },
+    { id: 'phones', title: 'Try joining on real phones', why: 'Joining without an account is on at https://valeria-score.expo.app. Simulated phones took a seat in 2 to 3 seconds there. A real iPhone and a real Android phone come next.', steps: ['Log in at https://valeria-score.expo.app and start a table.', 'Scan its code with a phone that is logged out.', 'Tell me here how long it took and anything that looked wrong.'] },
     { id: 'claude', title: 'A Claude API key for reading photos', why: 'The live app needs its own key, saved in Supabase as a secret named ANTHROPIC_API_KEY. I estimate 10 to 22 cents per photo. Set a monthly spending limit on it. Never paste it here.' },
     { id: 'publisher', title: 'Which version goes public', why: 'The app shows pictures and names owned by Daily Magic Games. Either ask for their permission and release Valeria Score as it is (the letter is ready to send), or release the version without their art, called Duke Scoring, first. Write your choice here.' },
     { id: 'apple', title: 'An Apple developer account', why: 'Needed for any iPhone build. It costs $99 a year and approval can take a day or more, so start early. I also need its team ID, so that join links open the app on iPhones.' },

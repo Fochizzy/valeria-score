@@ -5,9 +5,9 @@ browser: scan, type a first name, and play. No app and no account. Until then
 the QR code holds the old `valeriascore://` link, which only the installed app
 opens.
 
-**Steps 1 and 3 were done on 2026-12-26: the web app is at
-https://valeria-score.expo.app.** Step 2 (sign-in settings) and step 5 (links
-that open the installed app) are left. `play.example.com` below stands for that
+**Steps 1 to 3 were done on 2026-12-26: the web app is at
+https://valeria-score.expo.app.** Signed-out joining
+is on. Step 5 (links that open the installed app) is left. `play.example.com` below stands for that
 address.
 
 ## What you need

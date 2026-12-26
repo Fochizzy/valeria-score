@@ -458,8 +458,8 @@ the same `authenticated` role as everyone else, so the order below matters:
 **anonymous sign-in goes on after every migration here, never before.**
 
 **The nine migrations below were applied to production on 2026-12-26.** The
-files are named after the versions production recorded. Anonymous sign-in is
-still off. `rollout-order.test.js` replays them from what production had before
+files are named after the versions production recorded. Anonymous sign-in was
+turned on the same day, after them. `rollout-order.test.js` replays them from what production had before
 and plays a full game with the released app's calls after each one.
 
 After applying, every function and policy they add or change matched the local
