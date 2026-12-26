@@ -482,7 +482,7 @@ table and unable to host.
 | 7 | `20261226104920_purge_stale_anonymous_users` | Yes. |
 | 8 | `20261226105154_open_guest_seat_by_link` | Yes. A guest's own QR code, needed before the app update that shows it. |
 | 9 | `20261226105220_add_tsoukalos_duke` | Yes. The app update can pick this duke. |
-| next | `20261226130000_guest_scorers_see_player_names` | Yes. **Not applied yet.** A phone on a guest's link sees the players' names in place of "Player". |
+| 10 | `20261226120419_guest_scorers_see_player_names` | Yes. Applied later the same day. A phone on a guest's link sees the players' names in place of "Player". |
 | later | `supabase/migrations-later/retire_add_player_password.sql` | No: turns off adding by password in old builds. |
 
 `20261226104541_two_chairs_campaigns` belongs to the Two Chairs website and is
