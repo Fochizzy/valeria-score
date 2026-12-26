@@ -146,7 +146,7 @@ export const cards: DukeCard[] = [
     image: 'elsyn_saint_of_shadows.png',
   },
   {
-    name: 'Elysium the Allsmith',
+    name: 'Elisium the Allsmith',
     slug: 'elysium_the_allsmith',
     multipliers: {
       gold: 4,
