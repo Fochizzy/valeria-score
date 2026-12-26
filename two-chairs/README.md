@@ -14,4 +14,4 @@ npm run e2e
 node e2e/campaign.mjs phone
 ```
 
-The `e2e` scripts run the real site and API on your machine with a pretend login. To put it online the first time, run `npx wrangler d1 create two-chairs`, put its id in `wrangler.jsonc`, run `npx wrangler d1 execute DB --remote --file schema.sql`, then `npm run deploy`.
+The `e2e` scripts run the real site and API on your machine with a pretend login. The database already exists on Cloudflare. `npm run deploy` puts the site online.
