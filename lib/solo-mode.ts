@@ -12,12 +12,12 @@ export const SOLO_VICTORY_CONDITION_OPTIONS = [
     id: 'monster_attacks_empty_column',
     title: 'Monster Attacks Empty Column',
     description:
-      'Dark Lord victory. No scoring required once the solo game ends and is saved.',
+      'The Dark Lord wins immediately when a Monster attacks a column with no Citizens or Domains left.',
   },
   {
     id: 'five_stacks_exhausted',
     title: 'Five Stacks Are Exhausted',
-    description: 'Contested finish. Compare the Player and Dark Lord totals to decide the winner.',
+    description: 'If five card stacks are exhausted and neither automatic ending applies, compare scores. The Dark Lord wins ties.',
   },
 ] as const
 
@@ -72,6 +72,7 @@ export function createEmptySoloDraft(): SoloDraft {
 }
 
 export function isSoloStatVisibleForRole(role: SoloSideRole, key: StatKey) {
+  if (key === 'vp') return false
   if (role !== 'dark_lord') return true
   return !DARK_LORD_HIDDEN_STAT_KEYS.includes(key)
 }
@@ -80,7 +81,7 @@ export function sanitizeSoloInputsForRole(
   role: SoloSideRole,
   payload: Partial<Record<StatKey, number>> | null | undefined
 ): ScoreInputs {
-  const normalized = normalizeScoreInputs(payload)
+  const normalized = { ...normalizeScoreInputs(payload), vp: 0 }
 
   if (role !== 'dark_lord') {
     return normalized
@@ -152,8 +153,8 @@ export function validateSoloGameSetup({
   darkLordDukeSlug: string | null | undefined
 }) {
   const hasVictoryCondition = isSoloVictoryCondition(victoryCondition)
-  const hasPlayerDuke = Boolean(normalizeText(playerDukeSlug))
-  const hasDarkLordDuke = Boolean(normalizeText(darkLordDukeSlug))
+  const playerDuke = normalizeText(playerDukeSlug)
+  const darkLordDuke = normalizeText(darkLordDukeSlug)
 
   if (!hasVictoryCondition) {
     return {
@@ -166,14 +167,21 @@ export function validateSoloGameSetup({
     return { ok: true as const, reason: '' }
   }
 
-  if (hasPlayerDuke && hasDarkLordDuke) {
-    return { ok: true as const, reason: '' }
+  if (!playerDuke || !darkLordDuke) {
+    return {
+      ok: false as const,
+      reason: 'Choose both dukes before ending a contested solo game.',
+    }
   }
 
-  return {
-    ok: false as const,
-    reason: 'Choose both dukes before ending a contested solo game.',
+  if (playerDuke === darkLordDuke) {
+    return {
+      ok: false as const,
+      reason: 'Choose different Dukes for the Player and Dark Lord.',
+    }
   }
+
+  return { ok: true as const, reason: '' }
 }
 
 export function applySoloDukeSelection(
@@ -181,6 +189,9 @@ export function applySoloDukeSelection(
   role: SoloSideRole,
   dukeSlug: string
 ): SoloDraft {
+  const otherDuke = role === 'dark_lord' ? draft.player.dukeSlug : draft.darkLord.dukeSlug
+  if (dukeSlug === otherDuke) return draft
+
   if (role === 'dark_lord') {
     return {
       ...draft,

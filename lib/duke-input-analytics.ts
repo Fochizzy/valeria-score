@@ -15,7 +15,7 @@ const profileLabelByKey: Record<StatKey, string> = {
   monstersCount: 'Monsters',
   monsterPoints: 'Monster Points',
   bossCount: 'Boss',
-  lieutenantCount: 'Lieutenant',
+  lieutenantCount: 'Titan',
   beastCount: 'Beast',
   minionCount: 'Minion',
   domainCount: 'Domains',

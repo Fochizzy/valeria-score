@@ -31,7 +31,7 @@ export function getScoreRowAccentTone(label: string): ScoreRowAccentTone {
     normalized.includes('boss') ||
     normalized.includes('beast') ||
     normalized.includes('minion') ||
-    normalized.includes('lieutenant')
+    normalized.includes('titan')
   ) {
     return 'monster'
   }

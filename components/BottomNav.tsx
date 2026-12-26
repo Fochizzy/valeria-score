@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -71,6 +72,7 @@ export default function BottomNav() {
   const [accountMenuVisible, setAccountMenuVisible] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
 
+  const isGameHub = pathname === '/create-session'
   const isScoreRoute = pathname.startsWith('/score')
   const routeSessionId =
     typeof params.sessionId === 'string' ? params.sessionId : ''
@@ -143,10 +145,12 @@ export default function BottomNav() {
   )
 
   const handleHomePress = useCallback(() => {
+    if (isGameHub) return
+
     void confirmScoreExitIfNeeded(() => {
       router.replace('/create-session')
     })
-  }, [confirmScoreExitIfNeeded, router])
+  }, [confirmScoreExitIfNeeded, isGameHub, router])
 
   const handleNavPress = useCallback(
     (item: NavItem) => {
@@ -209,11 +213,7 @@ export default function BottomNav() {
             router.push('/manage-data')
           })
         },
-        onNewSession: () => {
-          void confirmScoreExitIfNeeded(() => {
-            router.replace('/create-session')
-          })
-        },
+        onNewSession: handleHomePress,
         onDukeStatistics: () => {
           void confirmScoreExitIfNeeded(() => {
             router.push('/duke-stats')
@@ -240,7 +240,7 @@ export default function BottomNav() {
           })
         },
       }),
-    [confirmScoreExitIfNeeded, router, handleLogout]
+    [confirmScoreExitIfNeeded, handleHomePress, router, handleLogout]
   )
 
   return (
@@ -250,11 +250,22 @@ export default function BottomNav() {
           <View style={styles.tabsRow}>
             <Pressable
               onPress={handleHomePress}
-              style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.tab,
+                isGameHub && styles.tabActive,
+                pressed && styles.pressed,
+              ]}
               hitSlop={8}
               accessibilityLabel="Home"
+              accessibilityRole="button"
+              accessibilityState={{ selected: isGameHub }}
+              {...(Platform.OS === 'web' && isGameHub ? { 'aria-current': 'page' } : {})}
             >
-              <Image source={homeIcon} style={styles.icon} resizeMode="contain" />
+              <Image
+                source={homeIcon}
+                style={[styles.icon, isGameHub && styles.iconActive]}
+                resizeMode="contain"
+              />
             </Pressable>
 
             {ITEMS.map((item) => {

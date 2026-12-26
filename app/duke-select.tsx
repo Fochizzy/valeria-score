@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import DukeLogoBanner from '../components/DukeLogoBanner'
 import DukePicker from '../components/DukePicker'
 import ScreenBackLink from '../components/ScreenBackLink'
 import { cards } from '../data/cards'
@@ -19,8 +20,6 @@ import { copyJoinCodeWithFeedback } from '../lib/copy-join-code-client'
 import { filterDukesByQuery } from '../lib/duke-search'
 import { parseSoloSideRole } from '../lib/solo-mode'
 
-const logo = require('../assets/Valeria_Only.png')
-
 export default function DukeSelectScreen() {
   const insets = useSafeAreaInsets()
   const params = useLocalSearchParams<{
@@ -28,12 +27,15 @@ export default function DukeSelectScreen() {
     joinCode?: string
     returnTo?: string
     soloRole?: string
+    excludedSoloDukeSlug?: string
     soloGameId?: string
     returnToken?: string
   }>()
   const currentJoinCode = typeof params.joinCode === 'string' ? params.joinCode : ''
   const returnTo = typeof params.returnTo === 'string' ? params.returnTo : ''
   const soloRole = parseSoloSideRole(params.soloRole)
+  const excludedSoloDukeSlug =
+    returnTo === '/solo-score' && soloRole ? params.excludedSoloDukeSlug : undefined
   const soloGameId = typeof params.soloGameId === 'string' ? params.soloGameId : undefined
   const returnToken = typeof params.returnToken === 'string' ? params.returnToken : ''
 
@@ -41,8 +43,8 @@ export default function DukeSelectScreen() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null)
 
   const dukeCards = useMemo(() => {
-    return cards.filter((card) => card.slug !== '00_duke')
-  }, [])
+    return cards.filter((card) => card.slug !== '00_duke' && card.slug !== excludedSoloDukeSlug)
+  }, [excludedSoloDukeSlug])
 
   const filteredDukes = useMemo(() => {
     return filterDukesByQuery(dukeCards, query)
@@ -61,7 +63,7 @@ export default function DukeSelectScreen() {
   const heroTitleText = selectedCard
     ? 'Confirm Your Duke'
     : soloRole === 'dark_lord'
-      ? 'Pick the Dark Lord Duke'
+      ? 'Record the Dark Lord Duke'
       : soloRole === 'player'
         ? 'Pick Your Solo Duke'
         : 'Pick Your Duke'
@@ -97,11 +99,7 @@ export default function DukeSelectScreen() {
 
   const heroCard = (
     <View style={styles.heroCard}>
-      <View style={styles.logoWrap}>
-        <View style={styles.logoCrop}>
-          <Image source={logo} style={styles.logo} resizeMode="contain" />
-        </View>
-      </View>
+      <DukeLogoBanner style={styles.logoBanner} />
       {showJoinCode ? (
         <View style={styles.heroTitleRow}>
           <Text style={[styles.heroTitle, styles.heroTitleWithChip]}>{heroTitleText}</Text>
@@ -289,24 +287,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
 
-  logoWrap: {
-    marginTop: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  logoCrop: {
-    width: 196,
-    maxWidth: '100%',
-    height: 72,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-
-  logo: {
-    width: 196,
-    height: 72,
+  logoBanner: {
+    marginTop: theme.spacing.sm,
   },
 
   heroTitle: {
