@@ -23,10 +23,11 @@ export function buildCompareEntryScoreRoute(
 
   // True guest rows (added via addGuestPlayerToSession) — they carry both a
   // guest profile reference and a guest entry id. Editable by whoever added
-  // them (scoredByUserId). The "guest status" rule lives here: guests are not
+  // them (userId) and by whoever opened the guest's own link
+  // (scoredByUserId). The "guest status" rule lives here: guests are not
   // tied to a logged-in user, so the adder retains edit rights.
   if (entry.guestProfileId && entry.guestEntryId) {
-    if (safeEditorUserId !== safeCurrentUserId) return null
+    if (safeEditorUserId !== safeCurrentUserId && entry.userId !== safeCurrentUserId) return null
 
     return buildGuestScoreRoute({
       sessionId: context.sessionId,

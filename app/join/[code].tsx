@@ -14,8 +14,14 @@ import { router, useLocalSearchParams } from 'expo-router'
 
 import ValeriaHeader from '../../components/ValeriaHeader'
 import { theme } from '../../constants/theme'
+import { buildGuestScoreRoute } from '../../lib/guest-score-route'
 import { subscribeToConnectivity } from '../../lib/connectivity'
-import { normalizeJoinCode } from '../../lib/join-links'
+import {
+  buildAppJoinUrl,
+  extractJoinCodeFromUrl,
+  normalizeJoinCode,
+  parseGuestEntryId,
+} from '../../lib/join-links'
 import {
   GUEST_NAME_MAX_LENGTH,
   rememberPendingJoinCode,
@@ -36,6 +42,7 @@ type Phase =
   | { name: 'initial' }
   | { name: 'form' }
   | { name: 'joining' }
+  | { name: 'code' }
   | { name: 'problem'; problem: SeatProblem; sessionId?: string }
 
 const PROBLEM_COPY: Record<SeatProblem, { title: string; body: string }> = {
@@ -95,13 +102,24 @@ function getPageShell(): JoinPageShell | null {
  * Where the table QR code leads: https://<web origin>/join/ABC123 in a browser
  * or the app, or valeriascore://join/ABC123. A phone with a session is seated
  * at once. A signed-out one is asked for a first name and joins as a guest.
+ * A link with ?guest=<entry id> opens that guest's seat instead, so the score
+ * goes to the guest profile the host picked.
  */
 export default function JoinByLinkScreen() {
-  const params = useLocalSearchParams<{ code?: string }>()
+  const params = useLocalSearchParams<{ code?: string; guest?: string }>()
   const joinCode = normalizeJoinCode(typeof params.code === 'string' ? params.code : '')
+
+  // Read from the address in a browser: params may lag behind it on the static
+  // page, and a guest's link must never seat the player themselves.
+  const guestEntryId = parseGuestEntryId(
+    Platform.OS === 'web' && typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('guest')
+      : params.guest
+  )
 
   const [phase, setPhase] = useState<Phase>({ name: 'initial' })
   const [name, setName] = useState('')
+  const [typedCode, setTypedCode] = useState('')
   const [slow, setSlow] = useState(false)
   // True while the static page is made, and while React matches itself to it.
   const isStaticRender = useSyncExternalStore(noSubscription, () => false, () => Platform.OS === 'web')
@@ -148,7 +166,7 @@ export default function JoinByLinkScreen() {
         setPhase({ name: 'problem', problem: 'offline' })
       }, GIVE_UP_AFTER_MS)
 
-      const result = await joinTable(joinCode, guestName)
+      const result = await joinTable(joinCode, guestName, guestEntryId)
 
       clearTimeout(slowTimer)
       clearTimeout(giveUpTimer)
@@ -157,6 +175,18 @@ export default function JoinByLinkScreen() {
 
       if (result.status === 'seated') {
         doneRef.current = true
+        if (result.guest) {
+          router.replace(
+            buildGuestScoreRoute({
+              sessionId: result.session.id,
+              joinCode: result.session.join_code,
+              guestName: result.guest.name,
+              guestProfileId: result.guest.profileId,
+              guestEntryId: result.guest.entryId,
+            })
+          )
+          return
+        }
         router.replace({
           pathname: '/score',
           params: {
@@ -183,7 +213,7 @@ export default function JoinByLinkScreen() {
         setPhase({ name: 'problem', problem: result.problem })
       }
     },
-    [joinCode]
+    [guestEntryId, joinCode]
   )
 
   const goToAccount = useCallback(
@@ -258,6 +288,20 @@ export default function JoinByLinkScreen() {
     void join(guestNameRef.current)
   }, [join])
 
+  // The typed code, or a pasted table link, is joined right here.
+  const joinTypedCode = useCallback(() => {
+    if (typedCode.length !== 6) return
+    setTypedCode('')
+
+    if (typedCode === joinCode) {
+      retry()
+      return
+    }
+
+    setPhase({ name: 'joining' })
+    router.replace({ pathname: '/join/[code]', params: { code: typedCode } })
+  }, [joinCode, retry, typedCode])
+
   const isOffline = phase.name === 'problem' && phase.problem === 'offline'
 
   // Try again without a tap once the connection is back.
@@ -290,7 +334,7 @@ export default function JoinByLinkScreen() {
       resizeMode="cover"
     >
       <View style={styles.pageScrim}>
-        {showForm || phase.name === 'problem' ? (
+        {showForm || phase.name === 'problem' || phase.name === 'code' ? (
           <ScrollView
             nativeID={isStaticPage ? 'join-form' : undefined}
             style={styles.container}
@@ -306,7 +350,11 @@ export default function JoinByLinkScreen() {
               />
             </View>
 
-            {phase.name === 'problem' ? renderProblem(phase.problem, phase.sessionId) : renderForm()}
+            {phase.name === 'problem'
+              ? renderProblem(phase.problem, phase.sessionId)
+              : phase.name === 'code'
+                ? renderCodeEntry()
+                : renderForm()}
           </ScrollView>
         ) : null}
 
@@ -360,13 +408,53 @@ export default function JoinByLinkScreen() {
             { label: 'Join Game', onPress: () => void join(name), id: 'join-submit' },
             { label: 'Log In', onPress: () => goToAccount('/login'), id: 'join-login' }
           )}
+
+          {Platform.OS === 'web' ? (
+            <Pressable
+              nativeID="join-app"
+              style={styles.openApp}
+              onPress={() => window.location.assign(buildAppJoinUrl(joinCode))}
+              accessibilityRole="button"
+            >
+              <Text style={styles.openAppText}>Have the app? Open it</Text>
+            </Pressable>
+          ) : null}
         </View>
       </>
     )
   }
 
+  function renderCodeEntry() {
+    return (
+      <View style={styles.formCard}>
+        <Text style={styles.label}>Join Code</Text>
+
+        <TextInput
+          value={typedCode}
+          onChangeText={(value) =>
+            setTypedCode(extractJoinCodeFromUrl(value) ?? normalizeJoinCode(value))
+          }
+          placeholder="Enter code"
+          placeholderTextColor="#8E7FA8"
+          accessibilityLabel="Join code"
+          autoCapitalize="characters"
+          autoComplete="off"
+          autoCorrect={false}
+          autoFocus
+          enterKeyHint="go"
+          onSubmitEditing={joinTypedCode}
+          style={styles.input}
+        />
+
+        <Text style={styles.qrHint}>The host sees the 6-character code under the QR code.</Text>
+
+        {renderButtons({ label: 'Join Game', onPress: joinTypedCode })}
+      </View>
+    )
+  }
+
   function renderProblem(problem: SeatProblem, sessionId?: string) {
-    const enterCode = { label: 'Enter Code', onPress: () => router.replace('/join-game') }
+    const enterCode = { label: 'Enter Code', onPress: () => setPhase({ name: 'code' }) }
     const tryAgain = { label: 'Try Again', onPress: retry }
 
     const buttons: [JoinButton, JoinButton?] =
@@ -534,6 +622,19 @@ const styles = StyleSheet.create({
     color: '#F4EEFF',
     fontSize: 14,
     fontWeight: '700',
+  },
+  openApp: {
+    minHeight: 44,
+    marginTop: 4,
+    marginBottom: -8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  openAppText: {
+    color: '#CDBDFA',
+    fontSize: 13,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
   wait: {
     flex: 1,

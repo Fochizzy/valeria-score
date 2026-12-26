@@ -11,7 +11,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router'
 
 import ValeriaHeader from '../components/ValeriaHeader'
-import { extractJoinCodeFromUrl, normalizeJoinCode } from '../lib/join-links'
+import { joinSessionByCode } from '../lib/sessions'
 import { theme } from '../constants/theme'
 import { Alert } from '../lib/themed-alert'
 
@@ -19,27 +19,51 @@ const citizenBackdrop = require('../assets/Citizen Backdrop.webp')
 
 export default function JoinGameScreen() {
   const router = useRouter()
+  // Prefilled when the user arrives from a scanned QR link that could not
+  // auto-join (e.g. they had to sign in first).
   const params = useLocalSearchParams<{ code?: string }>()
   const [joinCode, setJoinCode] = useState(
     typeof params.code === 'string' ? params.code : ''
   )
+  const [loading, setLoading] = useState(false)
 
-  const normalizedCode = useMemo(() => normalizeJoinCode(joinCode), [joinCode])
+  const normalizedCode = useMemo(
+    () => joinCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6),
+    [joinCode]
+  )
 
-  // The join screen does the joining, signed in or not, and says what went
-  // wrong if it cannot.
-  function handleJoin() {
+  async function handleJoin() {
     if (normalizedCode.length !== 6) {
       Alert.alert('Invalid code', 'Enter the 6-character join code.')
       return
     }
 
-    router.replace({ pathname: '/join/[code]', params: { code: normalizedCode } })
+    try {
+      setLoading(true)
+
+      const session = await joinSessionByCode(normalizedCode)
+
+      if (!session?.id) {
+        Alert.alert('Game not found', 'No session matches that join code.')
+        return
+      }
+
+      router.replace({
+        pathname: '/score',
+        params: {
+          sessionId: String(session.id),
+          joinCode: String(session.join_code),
+        },
+      })
+    } catch (error: any) {
+      Alert.alert('Unable to join', error?.message ?? 'Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   function handlePasteClean(value: string) {
-    // A pasted table link works as well as the bare code.
-    setJoinCode(extractJoinCodeFromUrl(value) ?? normalizeJoinCode(value))
+    setJoinCode(value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6))
   }
 
   return (
@@ -84,6 +108,7 @@ export default function JoinGameScreen() {
               textContentType="oneTimeCode"
               autoComplete="sms-otp"
               importantForAutofill="yes"
+              maxLength={6}
               style={styles.input}
               returnKeyType="done"
               onSubmitEditing={handleJoin}
@@ -97,6 +122,7 @@ export default function JoinGameScreen() {
               <Pressable
                 style={[styles.secondaryButton]}
                 onPress={() => setJoinCode('')}
+                disabled={loading}
               >
                 <Text style={styles.secondaryButtonText}>Clear</Text>
               </Pressable>
@@ -104,19 +130,19 @@ export default function JoinGameScreen() {
               <Pressable
                 style={[
                   styles.primaryButton,
-                  normalizedCode.length !== 6 && styles.primaryButtonDisabled,
+                  (loading || normalizedCode.length !== 6) && styles.primaryButtonDisabled,
                 ]}
                 onPress={handleJoin}
-                disabled={normalizedCode.length !== 6}
+                disabled={loading || normalizedCode.length !== 6}
               >
                 <Text
                   style={[
                     styles.primaryButtonText,
-                    normalizedCode.length !== 6 &&
+                    (loading || normalizedCode.length !== 6) &&
                       styles.primaryButtonTextDisabled,
                   ]}
                 >
-                  Join Game
+                  {loading ? 'Joining...' : 'Join Game'}
                 </Text>
               </Pressable>
             </View>

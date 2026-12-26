@@ -12,7 +12,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { supabase } from '../lib/supabase'
 import { ensureProfileRow, getMyProfile } from '../lib/profile'
 import { discardCurrentTrackedRoute } from '../lib/route-history'
-import { getActiveJoinCode, getActiveSessionId } from '../lib/sessions'
 import { theme } from '../constants/theme'
 
 const logo = require('../assets/valeria_logo.png')
@@ -42,10 +41,6 @@ const FEATURES: readonly {
 export default function IndexScreen() {
   const navigation = useNavigation()
   const [checkingAuth, setCheckingAuth] = useState(true)
-  // Set for a guest (joined by QR code, no account) who is at a table.
-  const [guestTable, setGuestTable] = useState<{ sessionId: string; joinCode: string } | null>(
-    null
-  )
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -70,17 +65,10 @@ export default function IndexScreen() {
           return
         }
 
-        // A guest has no Game Hub or Player ID to set up. Show the way back
-        // to their table, next to signing in.
+        // Someone who joined by link has no account or Player ID to set up, so
+        // they see this screen like any signed-out visitor. Their link leads
+        // back to their table.
         if (session.user.is_anonymous) {
-          const [sessionId, joinCode] = await Promise.all([
-            getActiveSessionId(),
-            getActiveJoinCode(),
-          ])
-
-          if (!mounted) return
-
-          setGuestTable(sessionId ? { sessionId, joinCode: joinCode ?? '' } : null)
           setCheckingAuth(false)
           return
         }
@@ -138,20 +126,8 @@ export default function IndexScreen() {
         </View>
 
         <View style={styles.actionsCard}>
-          {guestTable ? (
-            <Pressable
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-              onPress={() => router.replace({ pathname: '/score', params: guestTable })}
-            >
-              <Text style={styles.primaryButtonText}>Back To Your Table</Text>
-            </Pressable>
-          ) : null}
-
           <Pressable
-            style={({ pressed }) => [
-              guestTable ? styles.secondaryButton : styles.primaryButton,
-              pressed && styles.pressed,
-            ]}
+            style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
             onPress={() => router.push('/login')}
           >
             <Text style={styles.primaryButtonText}>Login</Text>
@@ -165,25 +141,23 @@ export default function IndexScreen() {
           </Pressable>
         </View>
 
-        {guestTable ? null : (
-          <View style={styles.featureRow}>
-            {FEATURES.map((feature) => (
-              <View key={feature.title} style={styles.featureCard}>
-                <MaterialCommunityIcons
-                  name={feature.icon}
-                  size={20}
-                  color={theme.colors.primaryLight}
-                />
-                <Text style={styles.featureTitle} numberOfLines={1}>
-                  {feature.title}
-                </Text>
-                <Text style={styles.featureBody} numberOfLines={2}>
-                  {feature.body}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
+        <View style={styles.featureRow}>
+          {FEATURES.map((feature) => (
+            <View key={feature.title} style={styles.featureCard}>
+              <MaterialCommunityIcons
+                name={feature.icon}
+                size={20}
+                color={theme.colors.primaryLight}
+              />
+              <Text style={styles.featureTitle} numberOfLines={1}>
+                {feature.title}
+              </Text>
+              <Text style={styles.featureBody} numberOfLines={2}>
+                {feature.body}
+              </Text>
+            </View>
+          ))}
+        </View>
 
         <Text style={styles.footerText}>
           A fan-made companion for Valeria: Card Kingdoms

@@ -33,7 +33,9 @@ import { cards, type DukeCard, type StatKey } from '../data/cards'
 import { cardImages } from '../data/cardImages'
 import { Alert } from '../lib/themed-alert'
 import { subscribeToConnectivity } from '../lib/connectivity'
+import { buildGuestScoreRoute } from '../lib/guest-score-route'
 import { isLikelyNetworkError } from '../lib/network-retry'
+import { getOpenedGuestSeat } from '../lib/opened-guest-seat'
 import { isGameFinishedWriteError } from '../lib/postgres-errors'
 import { getStatsForCard, type StatMetaItem } from '../data/statMeta'
 import {
@@ -374,6 +376,24 @@ export default function ScoreScreen() {
         return
       }
 
+      // Opened by a guest's own link: this player has no seat but the guest's.
+      if (!isGuestMode && !isAddedPlayerMode) {
+        const guest = await getOpenedGuestSeat(nextSessionId)
+        if (loadRequestIdRef.current !== requestId) return
+        if (guest) {
+          router.replace(
+            buildGuestScoreRoute({
+              sessionId: nextSessionId,
+              joinCode,
+              guestName: guest.name,
+              guestProfileId: guest.profileId,
+              guestEntryId: guest.entryId,
+            })
+          )
+          return
+        }
+      }
+
       nextDraftStorageKey = buildScoreDraftStorageKey({
         sessionId: nextSessionId,
         guestMode: isGuestMode,
@@ -599,6 +619,7 @@ export default function ScoreScreen() {
     initialSlug,
     isAddedPlayerMode,
     isGuestMode,
+    joinCode,
     markOfflineFallback,
     routeSessionId,
   ])

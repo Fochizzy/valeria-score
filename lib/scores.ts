@@ -436,8 +436,15 @@ export async function saveMyScoreCommit(
   return commitScoreRow({
     findExistingId: () => findExistingScoreId(sessionId, lookup),
     insertRow: () => insertSessionScoreRow(payload),
-    updateUnlockedRow: (rowId) =>
-      updateUnlockedSessionScoreRow(rowId, payload, options.editedAt),
+    updateUnlockedRow: (rowId) => {
+      // A guest's seat stays with whoever added the guest, whoever scores it.
+      const { owner_user_id: owner, ...changes } = payload
+      return updateUnlockedSessionScoreRow(
+        rowId,
+        guestMode ? changes : { ...changes, owner_user_id: owner },
+        options.editedAt
+      )
+    },
     isRowLocked: isSessionScoreRowLocked,
   })
 }

@@ -1,9 +1,6 @@
 // What the preview page takes from the app, unchanged: scoring, the photo
 // prompt, validation, merging and checks. Only the way of asking differs: the
 // page asks through the viewer's own Claude, the app through read-tableau.
-import QRCode from 'qrcode/lib/core/qrcode'
-import SvgRenderer from 'qrcode/lib/renderer/svg-tag'
-
 import { KNOWN_CARD_NAMES } from '../supabase/functions/_shared/tableau/catalog.ts'
 import { buildSystemPrompt, TABLEAU_SCHEMA } from '../supabase/functions/_shared/tableau/prompt.ts'
 import { SYMBOL_SHEET_JPEG } from '../supabase/functions/_shared/tableau/symbol-sheet.ts'
@@ -30,8 +27,4 @@ The first image is the reference strip of symbols. Image 2 is the player's whole
 
 Report every card and token in the photo. Reply with only one JSON object that follows this JSON schema:
 ${JSON.stringify(TABLEAU_SCHEMA)}`
-}
-
-export function qrSvg(text: string): string {
-  return SvgRenderer.render(QRCode.create(text, { errorCorrectionLevel: 'M' }), { margin: 0 })
 }

@@ -24,6 +24,9 @@ const joinPageScript = `
     }
   } catch (error) {}
 
+  // A guest's own link: the guest has a name already, so nothing to fill in.
+  if (/[?&]guest=/.test(location.search)) page.classList.add('join-returning');
+
   shell.id = 'join-shell';
   form.querySelector('#join-header [dir=auto]:last-of-type').textContent = 'Table ' + match[1].toUpperCase();
   // One form on the page at a time. React draws its own later.
@@ -58,6 +61,9 @@ const joinPageScript = `
   }
   shell.querySelector('#join-submit').addEventListener('click', function () { act('join'); });
   shell.querySelector('#join-login').addEventListener('click', function () { act('login'); });
+  shell.querySelector('#join-app').addEventListener('click', function () {
+    location.href = 'valeriascore://join/' + match[1].toUpperCase();
+  });
   input.addEventListener('keydown', function (event) {
     if (event.key === 'Enter' && !event.isComposing) act('join');
   });

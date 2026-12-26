@@ -37,11 +37,38 @@ export function isCompleteJoinCode(code: string | null | undefined): boolean {
 }
 
 /**
+ * Opens the installed app at this table, where a signed-in player is seated
+ * under their own account. Needs no web origin, and no verified link either.
+ */
+export function buildAppJoinUrl(joinCode: string, guestEntryId?: string | null): string {
+  const normalized = normalizeJoinCode(joinCode)
+  if (normalized.length !== 6) return ''
+
+  return `${JOIN_LINK_SCHEME}://join/${normalized}${guestQuery(guestEntryId)}`
+}
+
+/** The guest seat a link is for, from its ?guest= part. Null for a plain table link. */
+export function parseGuestEntryId(raw: unknown): string | null {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+  return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value) ? value : null
+}
+
+function guestQuery(guestEntryId: string | null | undefined): string {
+  const id = parseGuestEntryId(guestEntryId)
+  return id ? `?guest=${id}` : ''
+}
+
+/**
  * Link encoded into the table QR code. With a web origin it is an https link
  * that any phone camera opens in the browser (or in the app, when installed).
- * Without one it is the app-scheme link, which needs the app.
+ * Without one it is the app-scheme link, which needs the app. With a guest
+ * entry id, whoever opens it scores that guest's seat.
  */
-export function buildJoinUrl(joinCode: string, webOrigin: string = getWebOrigin()): string {
+export function buildJoinUrl(
+  joinCode: string,
+  webOrigin: string = getWebOrigin(),
+  guestEntryId?: string | null
+): string {
   const normalized = normalizeJoinCode(joinCode)
 
   if (normalized.length !== 6) {
@@ -51,8 +78,8 @@ export function buildJoinUrl(joinCode: string, webOrigin: string = getWebOrigin(
   const origin = normalizeWebOrigin(webOrigin)
 
   return origin
-    ? `${origin}/join/${normalized}`
-    : `${JOIN_LINK_SCHEME}://join/${normalized}`
+    ? `${origin}/join/${normalized}${guestQuery(guestEntryId)}`
+    : buildAppJoinUrl(normalized, guestEntryId)
 }
 
 /**

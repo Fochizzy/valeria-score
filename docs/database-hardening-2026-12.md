@@ -474,6 +474,7 @@ after each one.
 | 5 | `20261226110100_seat_at_table_rpc_and_join_limits` | Yes. Joining a finished or full (five-seat) table is now refused. |
 | 6 | `20261226110200_session_invites` | Yes. The app update calls it. |
 | 7 | `20261226110300_purge_stale_anonymous_users` | Yes. |
+| 8 | `20261226150000_open_guest_seat_by_link` | Yes. A guest's own QR code, needed before the app update that shows it. |
 | later | `supabase/migrations-later/retire_add_player_password.sql` | No: turns off adding by password in old builds. |
 
 1 and 2 have older version numbers than migrations production already has.

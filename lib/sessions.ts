@@ -129,6 +129,27 @@ export async function joinSessionByCode(joinCode: string): Promise<GameSessionLo
   return session
 }
 
+export type SessionGuest = { entryId: string; name: string }
+
+/** The guests already added to this table, for showing each one's QR code. */
+export async function loadSessionGuests(sessionId: string): Promise<SessionGuest[]> {
+  const { data, error } = await supabase
+    .from('session_scores')
+    .select('guest_entry_id, player_name, game_locked')
+    .eq('session_id', sessionId)
+    .not('guest_entry_id', 'is', null)
+    .order('player_name')
+
+  if (error) throw error
+
+  return (data ?? [])
+    .filter((row) => !row.game_locked)
+    .map((row) => ({
+      entryId: String(row.guest_entry_id),
+      name: String(row.player_name ?? '').trim() || 'Guest Player',
+    }))
+}
+
 export async function addGuestPlayerToSession(
   sessionId: string,
   args: AddGuestPlayerArgs

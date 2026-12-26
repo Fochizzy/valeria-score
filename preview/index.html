@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>Valeria Score preview</title>
-<meta name="claude:search" content="A working preview of a board game score keeper. Photograph your cards and see the score filled in, open a table and join it from another phone by scanning a code, compare repaired duke pictures, and see what is still needed for launch. Styled exactly like the app itself, in dark violet.">
+<meta name="claude:search" content="A working preview of a board game score keeper. Photograph your cards and see the score filled in, look at the new screens, compare repaired duke pictures, and see what is still needed for launch. Styled exactly like the app itself, in dark violet.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="band top">
   <h1>Valeria Score</h1>
-  <p id="lead">A private preview. Nothing has been pushed, released or submitted, and nothing will be until you say so.</p>
-  <nav class="scroll" aria-label="Sections"><a href="#photo">Photo score</a><a href="#join">Join a table</a><a href="#dukes">Duke pictures</a><a href="#needs">Needed from you</a><a href="#progress">Progress</a></nav>
+  <p id="lead">A private preview of photo scoring. It is not released, and it will not be until you say so. The repaired duke pictures are already live.</p>
+  <nav class="scroll" aria-label="Sections"><a href="#photo">Photo score</a><a href="#screens">New screens</a><a href="#dukes">Duke pictures</a><a href="#needs">Needed from you</a><a href="#progress">Progress</a></nav>
 </header>
 
 <main>
@@ -42,28 +42,15 @@
   </div>
 </section>
 
-<section id="join" class="band join">
-  <div class="cols">
-    <div>
-      <h2>Join by scanning</h2>
-      <p>Open a table here, then scan the code with your phone. In this preview the phone must be signed in to your Claude account. The finished version has no sign-in: it needs a web address first (see below).</p>
-      <div class="row"><button class="btn main" id="open">Open a table</button><button class="btn" id="copyLink" hidden>Copy link</button></div>
-      <p id="joinMsg" role="status" class="note"></p>
-      <form id="seatForm" hidden>
-        <label for="pname">Your name</label>
-        <div class="row"><input id="pname" maxlength="24" autocomplete="given-name" value="Player"><button class="btn main">Take a seat</button></div>
-      </form>
-    </div>
-    <div class="table">
-      <div id="qr" class="qr"><p>Your code appears here</p></div>
-      <ol id="seats"></ol>
-    </div>
-  </div>
+<section id="screens" class="band">
+  <h2>The new screens</h2>
+  <p>Taken from the app itself, running in a browser with a practice table. The card photo in them is a drawing, not a real table.</p>
+  <div id="shots" class="shots scroll" tabindex="0" role="region" aria-label="Screens, scroll sideways"></div>
 </section>
 
 <section id="dukes" class="band ask">
   <h2>Duke pictures: before and after</h2>
-  <p>I compared all 25 pictures with scans of the printed cards. Four showed a wrong rule, six had a misspelled name, and others had blurred symbols: 18 are repaired, and the other seven were already right. The app's scoring was correct all along.</p>
+  <p>I compared all 25 pictures with scans of the printed cards. Four showed a wrong rule, six had a misspelled name, and others had blurred symbols: 18 are repaired, and the other seven were already right. The repaired pictures are live in the app. The app's scoring was correct all along.</p>
   <div id="dukeList" class="dukes"></div>
 </section>
 

@@ -1,4 +1,5 @@
 import { parseJoinedSession } from './join-session'
+import { forgetOpenedGuestSeat, rememberOpenedGuestSeat } from './opened-guest-seat'
 import { isLikelyNetworkError, runWithNetworkRetry } from './network-retry'
 import {
   seatAtTable,
@@ -67,6 +68,35 @@ async function seat(joinCode: string, name: string | null): Promise<Seat | null>
   return session ? { session, joined: (data as { joined?: unknown }).joined === true } : null
 }
 
+/** Makes this player the one who scores that guest's seat (20261226150000). */
+async function openGuestSeat(joinCode: string, guestEntryId: string): Promise<Seat | null> {
+  const { data, error } = await supabase.rpc('open_guest_seat', {
+    p_join_code: joinCode,
+    p_guest_entry_id: guestEntryId,
+  })
+
+  if (error) throw error
+
+  const session = parseJoinedSession(data)
+  if (!session) return null
+
+  const row = data as {
+    has_own_seat?: unknown
+    guest: { entry_id: string; profile_id: string | null; name: string }
+  }
+
+  return {
+    session,
+    joined: false,
+    guest: {
+      entryId: row.guest.entry_id,
+      profileId: row.guest.profile_id ?? '',
+      name: row.guest.name,
+      hasOwnSeat: row.has_own_seat === true,
+    },
+  }
+}
+
 const dependencies: SeatDependencies = {
   getIdentity,
   signInAsGuest,
@@ -79,11 +109,31 @@ const dependencies: SeatDependencies = {
   isNetworkError: isLikelyNetworkError,
 }
 
-export async function joinTable(joinCode: string, guestName: string | null) {
-  const result = await seatAtTable({ joinCode, guestName }, dependencies)
+export async function joinTable(
+  joinCode: string,
+  guestName: string | null,
+  guestEntryId: string | null = null
+) {
+  const result = await seatAtTable(
+    { joinCode, guestName, isGuestLink: guestEntryId !== null },
+    guestEntryId === null
+      ? dependencies
+      : {
+          ...dependencies,
+          seat: (code) => runWithNetworkRetry(() => openGuestSeat(code, guestEntryId)),
+        }
+  )
 
   if (result.status === 'seated') {
+    const { guest } = result
+
     await Promise.all([
+      // Someone without a seat of their own always comes back to the guest's.
+      guest && !guest.hasOwnSeat
+        ? rememberOpenedGuestSeat(result.session.id, guest)
+        : guest
+          ? null
+          : forgetOpenedGuestSeat(),
       setActiveSessionId(result.session.id),
       setActiveJoinCode(result.session.join_code),
     ])

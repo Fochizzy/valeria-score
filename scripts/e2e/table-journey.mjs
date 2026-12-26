@@ -434,7 +434,12 @@ async function typeNumbers(phone, entry, labels) {
         )
         return {
           label,
-          bad: more.right > innerWidth || (title && title.getBoundingClientRect().right > less.left),
+          // On the narrowest phones the buttons sit below the label.
+          bad:
+            more.right > innerWidth ||
+            (title &&
+              title.getBoundingClientRect().right > less.left &&
+              title.getBoundingClientRect().bottom > less.top),
           cut: Boolean(title && title.scrollWidth > title.clientWidth),
         }
       }),

@@ -16,6 +16,16 @@ export type Seat = {
   session: JoinedSession
   /** False when this player was at the table already. */
   joined: boolean
+  /** The guest whose seat this link opened. */
+  guest?: GuestSeat
+}
+
+export type GuestSeat = {
+  entryId: string
+  profileId: string
+  name: string
+  /** This player also has a seat of their own at the table. */
+  hasOwnSeat: boolean
 }
 
 export type SeatProblem =
@@ -29,7 +39,7 @@ export type SeatProblem =
   | 'failed'
 
 export type SeatResult =
-  | { status: 'seated'; session: JoinedSession }
+  | { status: 'seated'; session: JoinedSession; guest?: GuestSeat }
   | { status: 'needs-name' }
   | { status: 'finished'; session: JoinedSession | null }
   | { status: 'problem'; problem: Exclude<SeatProblem, 'finished'>; message?: string }
@@ -98,9 +108,16 @@ export function classifySeatError(
  * signed-out player then gets { status: 'needs-name' } and nothing is created.
  * The stored session is always read first and a guest session is only created
  * when there is none, so a guest never replaces a signed-in account.
+ *
+ * `isGuestLink` means the link names a guest's seat (see open_guest_seat). The
+ * guest has a name already, so nobody is asked for one.
  */
 export async function seatAtTable(
-  { joinCode, guestName }: { joinCode: string; guestName: string | null },
+  {
+    joinCode,
+    guestName,
+    isGuestLink = false,
+  }: { joinCode: string; guestName: string | null; isGuestLink?: boolean },
   deps: SeatDependencies
 ): Promise<SeatResult> {
   if (!/^[A-Z0-9]{6}$/.test(joinCode)) {
@@ -120,7 +137,7 @@ export async function seatAtTable(
     }
 
     if (!identity) {
-      if (guestName === null) return { status: 'needs-name' }
+      if (guestName === null && !isGuestLink) return { status: 'needs-name' }
 
       identity = await deps.signInAsGuest(cleanGuestName(guestName) || fallbackGuestName())
     }
@@ -133,7 +150,9 @@ export async function seatAtTable(
     // table already can land in one. The score screen notices it as well.
     const finished = !seat.joined && (await deps.isFinished(seat.session.id).catch(() => false))
 
-    return { status: finished ? 'finished' : 'seated', session: seat.session }
+    if (finished) return { status: 'finished', session: seat.session }
+
+    return { status: 'seated', session: seat.session, ...(seat.guest ? { guest: seat.guest } : {}) }
   } catch (error) {
     const problem = classifySeatError(error, deps.isNetworkError)
 

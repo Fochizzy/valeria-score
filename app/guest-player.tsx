@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useFocusEffect } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import JoinQrModal from '../components/JoinQrModal'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { performSafeBackNavigation } from '../lib/back-navigation'
 import { buildBottomNavRoute } from '../lib/bottom-nav-route'
@@ -46,6 +47,8 @@ import {
   addGuestPlayerToSession,
   getActiveJoinCode,
   getActiveSessionId,
+  loadSessionGuests,
+  type SessionGuest,
 } from '../lib/sessions'
 import { getBottomNavClearance } from '../lib/bottom-nav-layout'
 import { theme } from '../constants/theme'
@@ -97,6 +100,8 @@ export default function GuestPlayerScreen() {
   const [addingGuestId, setAddingGuestId] = useState<string | null>(null)
   const [sentInvites, setSentInvites] = useState<SentInvite[]>([])
   const [cancelingInviteId, setCancelingInviteId] = useState('')
+  const [sessionGuests, setSessionGuests] = useState<SessionGuest[]>([])
+  const [qrGuest, setQrGuest] = useState<SessionGuest | null>(null)
 
   const trimmedSearch = searchText.trim()
   const compareFallbackHref = useMemo(
@@ -140,13 +145,23 @@ export default function GuestPlayerScreen() {
     }
   }, [effectiveSessionId])
 
+  const refreshSessionGuests = useCallback(async () => {
+    if (!effectiveSessionId) return
+    try {
+      setSessionGuests(await loadSessionGuests(effectiveSessionId))
+    } catch (error) {
+      console.log('Guests not loaded:', error)
+    }
+  }, [effectiveSessionId])
+
   useFocusEffect(
     useCallback(() => {
       void refreshSentInvites()
+      void refreshSessionGuests()
       return subscribeToInvites(supabase, 'session_id', effectiveSessionId, () =>
         void refreshSentInvites()
       )
-    }, [effectiveSessionId, refreshSentInvites])
+    }, [effectiveSessionId, refreshSentInvites, refreshSessionGuests])
   )
 
   function switchToCreate(prefillFromSearch = false) {
@@ -180,7 +195,19 @@ export default function GuestPlayerScreen() {
       guestEntryId: string | null
     }
   ) {
+    void refreshSessionGuests()
     Alert.alert(title, body, [
+      ...(guest.guestEntryId && effectiveJoinCode
+        ? [
+            {
+              text: 'Show QR Code',
+              onPress: () => {
+                resetGuestForm(nextMode)
+                setQrGuest({ entryId: guest.guestEntryId as string, name: guest.guestName })
+              },
+            },
+          ]
+        : []),
       {
         text: 'Score Guest',
         onPress: () => {
@@ -436,6 +463,32 @@ export default function GuestPlayerScreen() {
             </View>
           </View>
 
+          {sessionGuests.length > 0 && effectiveJoinCode ? (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Guests In This Game</Text>
+              <Text style={styles.helperText}>
+                Each guest has a QR code. Whoever scans it fills in that guest&apos;s score.
+              </Text>
+              <View style={styles.resultsWrap}>
+                {sessionGuests.map((guest) => (
+                  <View key={guest.entryId} style={styles.resultCard}>
+                    <View style={styles.resultInfo}>
+                      <Text style={styles.resultName}>{guest.name}</Text>
+                    </View>
+                    <Pressable
+                      style={({ pressed }) => [styles.smallButton, pressed && styles.buttonPressed]}
+                      onPress={() => setQrGuest(guest)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`QR code for ${guest.name}`}
+                    >
+                      <Text style={styles.smallButtonText}>QR Code</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
           {mode === 'find' ? (
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>Find Player or Guest</Text>
@@ -625,6 +678,12 @@ export default function GuestPlayerScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      <JoinQrModal
+        visible={qrGuest !== null}
+        joinCode={effectiveJoinCode || null}
+        guest={qrGuest}
+        onClose={() => setQrGuest(null)}
+      />
     </View>
   )
 }

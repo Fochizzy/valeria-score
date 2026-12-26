@@ -68,6 +68,7 @@ test('every table and function a signed-in user can reach has been reviewed for 
     'join_session_by_code',
     'leave_all_games', 'leave_game', // their own seats
     'list_invite_blocks', 'list_my_session_invites', 'remove_invite_block',
+    'open_guest_seat', // needs the join code and the guest's id; the row's guest cannot change
     'remove_player_from_session', // host only
     'respond_to_session_invite', // needs an invitation, and they cannot be invited
   ]

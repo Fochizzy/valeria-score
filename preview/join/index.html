@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Join the table - Valeria Score</title>
+<meta name="claude:search" content="A working preview of joining a board game table by link. The host opens a table and shows a code or sends the link; players open it, type a first name and take a seat, and everyone sees who is seated. Styled like the score keeping app, in dark violet.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<style>
+body{background:linear-gradient(rgba(10,15,30,.8),rgba(10,15,30,.8)),url(backdrop.webp) center top/cover fixed,var(--bg);min-height:100vh}
+main{max-width:460px;margin:auto;padding:16px 12px 32px}main.host{max-width:860px}
+h1{font-size:24px;margin:0}.sub{color:var(--accent);font-weight:700;font-size:13px;margin:2px 0 12px}
+.box{background:rgba(26,22,40,.78);border:1px solid #302544;border-radius:18px;padding:14px;margin-bottom:12px}.box h2{font-size:24px;margin:4px 0}.box p{font-size:14px;margin:0 0 10px}
+.kick{color:#CDBDFA;font-size:12px;font-weight:900}
+#pname{text-align:center;font-size:18px}.box .row .main{flex:1}
+.split{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.split>div{flex:1 1 240px}.split .qr{flex:0 1 270px}
+#seats{margin:0;padding:0;list-style:none}#seats li{padding:11px 14px;margin-bottom:8px;border:1px solid var(--border);border-radius:14px;background:var(--surface);font-weight:800;display:flex;justify-content:space-between;gap:10px}
+.link{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+[hidden]{display:none!important}.box .stack td::before{content:none!important}#scoreForm input{text-align:center;font-size:18px}
+</style>
+</head>
+<body>
+<main id="main">
+  <h1>Join Game</h1>
+  <p class="sub" id="sub">Preview</p>
+
+  <section id="player" hidden>
+    <div class="box"><span class="kick">Session Entry</span><h2>Join The Table</h2><p>No app or account needed.</p></div>
+    <form id="seatForm" class="box">
+      <label for="pname">First Name</label>
+      <input id="pname" maxlength="24" autocomplete="given-name" placeholder="Enter your first name">
+      <p class="note" style="text-align:center;margin:8px 0 0">You can leave the name blank.</p>
+      <div class="row"><button class="btn main">Join Game</button></div>
+    </form>
+  </section>
+
+  <form id="scoreForm" class="box" hidden>
+    <span class="kick">Guest Score</span><h2 id="guestName"></h2>
+    <p>What you save here goes to this guest profile, not to you.</p>
+    <label for="score">Total score</label>
+    <input id="score" type="number" inputmode="numeric" min="0" max="999" required>
+    <div class="row"><button class="btn main">Save Guest Score</button></div>
+  </form>
+
+  <section id="host" class="box" hidden>
+    <h2>Open a table</h2>
+    <p>You get a link and a code. Open the link on any phone, or scan the code with its camera.</p>
+    <div class="row"><button class="btn main" id="open" style="flex:0 1 220px">Open a table</button></div>
+  </section>
+
+  <p id="msg" role="status" class="note"></p>
+
+  <section id="table" class="box" hidden>
+    <div class="split">
+      <div id="qr" class="qr" hidden></div>
+      <div>
+        <div id="share" hidden><h3 id="linkFor" style="margin-bottom:6px"></h3><p><a id="link" class="link" target="_blank" rel="noopener"></a></p><div class="row"><button class="btn" id="copy">Copy link</button></div></div>
+        <h3>At the table</h3>
+        <ol id="seats" style="margin-top:8px"></ol>
+        <form id="guestForm" hidden style="margin-top:12px">
+          <label for="gname">Give a guest their own code</label>
+          <div class="row" style="margin-top:0"><input id="gname" maxlength="24" placeholder="Guest name" required><button class="btn">Make guest code</button></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="box">
+    <h3>What happens on each phone</h3>
+    <table class="stack" style="margin-top:8px"><tbody>
+      <tr><td>App, signed in</td><td>The link opens the app and seats you. The game is saved under your own account, with your stats.</td></tr>
+      <tr><td>App, signed out</td><td>Log in and you go straight to the table, or join with a first name.</td></tr>
+      <tr><td>No app</td><td>The link opens in the browser. Type a first name and you are seated.</td></tr>
+      <tr><td>A guest&#39;s own code</td><td>Whoever opens it, with or without the app, fills in that guest&#39;s score. The game counts for the guest profile.</td></tr>
+    </tbody></table>
+    <p class="note" style="margin-top:10px">In this preview, a phone must be signed in to your Claude account, and the link opens this page instead of the app. The finished link needs a web address, and opens the app once the Apple and Google app codes are in place.</p>
+  </section>
+
+  <section class="box">
+    <h3>How it looks in the app</h3>
+    <div class="shots scroll" tabindex="0" role="region" aria-label="Screens, scroll sideways" style="margin-top:10px">
+      <figure><img src="screens/1-link.webp" alt="The join page in a browser" loading="lazy"><figcaption>The link in a browser. It is a page of its own.</figcaption></figure>
+      <figure><img src="screens/2-seated.webp" alt="The score screen after joining" loading="lazy"><figcaption>Seated, right after Join Game.</figcaption></figure>
+      <figure><img src="screens/3-guest-code.webp" alt="A QR code for one guest" loading="lazy"><figcaption>A guest&#39;s own code, shown by the host.</figcaption></figure>
+      <figure><img src="screens/4-guest-sheet.webp" alt="The guest score screen" loading="lazy"><figcaption>Where that code leads: the guest&#39;s score sheet.</figcaption></figure>
+    </div>
+  </section>
+</main>
+<script src="logic.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

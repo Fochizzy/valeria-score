@@ -289,63 +289,11 @@
       need.steps ? el('ol', {}, ...need.steps.map((step) => el('li', { textContent: step }))) : null, note))
   }))
 
-  // ---------- Join ----------
-  const loadedAt = performance.now()
-  let stopSeats = null
-  let table = null
-  const codeFromHash = () => (/^#join-([A-Z0-9]{6})$/.exec(location.hash) ?? [])[1] ?? null
-  const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[n % 31]).join('')
-  const myId = store.get('phone') ?? crypto.randomUUID()
-  store.set('phone', myId)
-
-  function watch(code) {
-    stopSeats?.()
-    table = code
-    stopSeats = db.collection(`tables/${code}/seats`).onSnapshot((snap) => {
-      const seats = snap.docs.map((d) => d.data()).sort((a, b) => a.at - b.at)
-      $('seats').replaceChildren(...(seats.length ? seats.map((seat) => el('li', {}, el('span', { textContent: seat.name }), el('span', { className: 'note', textContent: seat.took ? `${seat.took} s to sit down` : 'host' }))) : [el('li', { textContent: 'Nobody seated yet' })]))
-    }, () => say('joinMsg', 'Lost the connection to the table. Reload to try again.', true))
-  }
-
-  $('open').onclick = async () => {
-    if (!db) return say('joinMsg', 'Tables are not available in this view. Open the page on claude.ai, signed in.', true)
-    const code = newCode()
-    try {
-      await db.doc(`tables/${code}`).set({ at: Date.now() })
-      const url = `${C.pageUrl}#join-${code}`
-      $('qr').innerHTML = VS.qrSvg(url)
-      $('copyLink').hidden = false
-      $('copyLink').onclick = () => navigator.clipboard.writeText(url).then(() => say('joinMsg', 'Link copied.'), () => say('joinMsg', url))
-      say('joinMsg', `Table ${code} is open. Scan with your phone camera.`)
-      watch(code)
-    } catch { say('joinMsg', 'The table could not be opened. Try again.', true) }
-  }
-
-  function offerSeat() {
-    const code = codeFromHash()
-    if (!code) return
-    $('seatForm').hidden = false
-    say('joinMsg', `You scanned table ${code}. One tap to sit down.`)
-    $('join').scrollIntoView()
-    if (db) watch(code)
-  }
-  $('seatForm').onsubmit = async (event) => {
-    event.preventDefault()
-    const code = codeFromHash()
-    if (!db || !code) return say('joinMsg', 'Still connecting. Try again in a moment.', true)
-    try {
-      const found = await db.doc(`tables/${code}`).get()
-      if (!found.exists) return say('joinMsg', 'No table has that code. Ask the host to open a new one.', true)
-      const took = Math.round((performance.now() - loadedAt) / 100) / 10
-      await db.doc(`tables/${code}/seats/${myId}`).set({ name: $('pname').value.trim().slice(0, 24) || 'Player', at: Date.now(), took })
-      $('seatForm').hidden = true
-      say('joinMsg', `You are seated at table ${code}, ${took} seconds after this page opened.`)
-    } catch { say('joinMsg', 'You were not seated. Check your connection and try again.', true) }
-  }
-  addEventListener('hashchange', offerSeat)
+  // ---------- Screens ----------
+  $('shots').replaceChildren(...C.screens.map(([file, text]) => el('figure', {},
+    el('img', { src: `screens/${file}.webp`, alt: text, loading: 'lazy' }), el('figcaption', { textContent: text }))))
 
   async function start() {
-    offerSeat()
     db = await globalThis.claude?.use('db') ?? null
     if (!db) return say('saveState', 'This view cannot save answers. Open the page signed in, or tell Claude in chat.', true)
     db.collection('answers').onSnapshot((snap) => {
@@ -362,7 +310,6 @@
         }
       }
     }, () => say('saveState', 'Saved answers could not be loaded. Reload to try again.', true))
-    if (codeFromHash()) watch(codeFromHash())
   }
   start()
 }
