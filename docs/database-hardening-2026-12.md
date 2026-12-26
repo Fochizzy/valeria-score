@@ -475,6 +475,7 @@ after each one.
 | 6 | `20261226110200_session_invites` | Yes. The app update calls it. |
 | 7 | `20261226110300_purge_stale_anonymous_users` | Yes. |
 | 8 | `20261226150000_open_guest_seat_by_link` | Yes. A guest's own QR code, needed before the app update that shows it. |
+| 9 | `20261226140000_add_tsoukalos_duke` | Yes. The app update can pick this duke. |
 | later | `supabase/migrations-later/retire_add_player_password.sql` | No: turns off adding by password in old builds. |
 
 1 and 2 have older version numbers than migrations production already has.
@@ -490,7 +491,7 @@ commit, database change or release until then.
    update or a newer build (step 4 of "Applying" above).
 2. Rerun the read-only checks above. Also check that `auth.users` has no
    anonymous users yet: `select count(*) from auth.users where is_anonymous;`
-3. From this branch, before merging, apply files 1 to 7 in order with the
+3. From this branch, before merging, apply files 1 to 9 in order with the
    Supabase MCP `apply_migration` tool or the SQL editor. With the CLI, use
    `supabase db push --include-all`: without the flag it refuses 1 and 2,
    which sort before migrations already applied. Do 1 and 2 first and use the

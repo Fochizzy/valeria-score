@@ -265,6 +265,7 @@ function buildWeb() {
       EXPO_PUBLIC_SUPABASE_URL: SUPABASE,
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'screenshots',
       EXPO_PUBLIC_SENTRY_DSN: '',
+      EXPO_PUBLIC_PHOTO_SCORING: process.env.EXPO_PUBLIC_PHOTO_SCORING ?? 'off',
       EXPO_PUBLIC_CARD_ART: artFree ? 'off' : 'on',
     },
   })

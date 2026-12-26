@@ -50,10 +50,20 @@ function prepareStatic(folder, webOrigin) {
     fs.copyFileSync(joinPage, path.join(target, 'index.html'))
   }
 
-  return PLACEHOLDERS.filter(([file, placeholder]) => {
+  // A page with blanks like {{SUPPORT_EMAIL}} must not go public.
+  const leftOut = ['privacy.html', 'support.html'].filter((name) => {
+    const pages = [path.join(folder, name), path.join(publicFolder, name)].filter((file) => fs.existsSync(file))
+    const unfilled = pages.some((file) => fs.readFileSync(file, 'utf8').includes('{{'))
+    if (unfilled) pages.forEach((file) => fs.rmSync(file, { force: true }))
+    return unfilled
+  })
+
+  const missing = PLACEHOLDERS.filter(([file, placeholder]) => {
     const fullPath = path.join(publicFolder, file)
     return !fs.existsSync(fullPath) || fs.readFileSync(fullPath, 'utf8').includes(placeholder)
   }).map(([file, , label]) => `${file} still needs ${label}`)
+
+  return { missing, leftOut }
 }
 
 module.exports = { prepareStatic }
@@ -61,10 +71,13 @@ module.exports = { prepareStatic }
 if (require.main === module) {
   try {
     const folder = path.resolve(process.argv[2] ?? 'dist')
-    const missing = prepareStatic(folder, process.env.EXPO_PUBLIC_WEB_ORIGIN ?? '')
+    const { missing, leftOut } = prepareStatic(folder, process.env.EXPO_PUBLIC_WEB_ORIGIN ?? '')
 
     for (const line of missing) {
       console.warn(`Note: ${line}. Until then links open the browser, not the installed app.`)
+    }
+    for (const name of leftOut) {
+      console.warn(`Note: ${name} is left out because its details are not filled in (npm run store:fill).`)
     }
     console.log(`Ready to upload: ${folder}`)
   } catch (error) {

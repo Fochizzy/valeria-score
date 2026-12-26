@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Haptics from 'expo-haptics'
-import { router, useLocalSearchParams } from 'expo-router'
+import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import CountBadge from '../components/CountBadge'
 import DukePicker from '../components/DukePicker'
@@ -24,6 +24,7 @@ import type { CompareEntry } from '../lib/compare-entries'
 import { buildCompareEntryScoreRoute } from '../lib/compare-score-route'
 import { sessionUiCopy } from '../lib/p3-feedback'
 import { getTrackedPreviousRoute, markTrackedBackNavigation } from '../lib/route-history'
+import { isPhotoScoringOn } from '../lib/features'
 import { handOverPhotos, pickPhotos } from '../lib/scan/camera'
 import { PHOTO_PERMISSION_TEXT } from '../lib/scan/photo-permission'
 import { ALWAYS_SCORED_TOKENS } from '../lib/scan/review'
@@ -70,6 +71,8 @@ function seatKeyOf(params: SeatParams) {
 export default function ScanScreen() {
   const params = useLocalSearchParams<SeatParams>()
   const seatKey = seatKeyOf(params)
+
+  if (!isPhotoScoringOn()) return <Redirect href="/" />
 
   if (!params.sessionId) {
     return (

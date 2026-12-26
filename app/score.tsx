@@ -33,6 +33,7 @@ import { cards, type DukeCard, type StatKey } from '../data/cards'
 import { cardImages } from '../data/cardImages'
 import { Alert } from '../lib/themed-alert'
 import { subscribeToConnectivity } from '../lib/connectivity'
+import { isPhotoScoringOn } from '../lib/features'
 import { buildGuestScoreRoute } from '../lib/guest-score-route'
 import { isLikelyNetworkError } from '../lib/network-retry'
 import { getOpenedGuestSeat } from '../lib/opened-guest-seat'
@@ -627,7 +628,7 @@ export default function ScoreScreen() {
   // In a browser each screen is a separate download. Fetch the next ones now,
   // so that a signal that drops later cannot keep the player from scoring.
   useEffect(() => {
-    void Promise.all([import('./scan'), import('./compare')]).catch(() => {})
+    void Promise.all([isPhotoScoringOn() ? import('./scan') : null, import('./compare')]).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -1843,7 +1844,7 @@ export default function ScoreScreen() {
         </Pressable>
       ) : null}
 
-      {!isLocked && !isSubmittedLock && effectiveSessionId ? (
+      {isPhotoScoringOn() && !isLocked && !isSubmittedLock && effectiveSessionId ? (
         <View style={styles.statusCard}>
           <Text style={styles.statusTitle}>
             {hasKeptPhotos ? 'Your card photo is waiting' : 'Score from a photo'}

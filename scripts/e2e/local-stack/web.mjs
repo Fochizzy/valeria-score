@@ -24,6 +24,9 @@ const PLACEHOLDER_URL = 'http://supabase-e2e.invalid'
 // The app accepts plain http only for localhost. Port 1 is never served.
 const PLACEHOLDER_WEB_ORIGIN = 'http://localhost:1'
 
+// The tests cover photo scoring unless a run asks for the release without it.
+const photoScoring = process.env.EXPO_PUBLIC_PHOTO_SCORING ?? 'on'
+
 const SOURCES = [
   'app', 'assets', 'components', 'constants', 'data', 'hooks', 'lib', 'public',
   'scripts/store', 'supabase/functions/_shared', 'app.config.js', 'app.json', 'babel.config.js', 'index.js', 'metro.config.js', 'package-lock.json', 'tsconfig.json',
@@ -37,7 +40,7 @@ async function* walk(target) {
 }
 
 async function hashSources() {
-  const hash = createHash('sha256')
+  const hash = createHash('sha256').update(photoScoring)
   for (const source of SOURCES) {
     for await (const file of walk(path.join(repoRoot, source))) {
       if (/\.test\.[jt]sx?$/.test(file)) continue
@@ -70,6 +73,7 @@ async function exportWeb(outputDir) {
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
           EXPO_PUBLIC_WEB_ORIGIN: PLACEHOLDER_WEB_ORIGIN,
           EXPO_PUBLIC_SENTRY_DSN: '',
+          EXPO_PUBLIC_PHOTO_SCORING: photoScoring,
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       }

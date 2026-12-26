@@ -65,7 +65,8 @@ npx eas-cli@latest deploy --prod    # the public address
   `/join/<any code>`. No server code of ours runs there.
 - Keep `--clear`. Without it a build can reuse an older address or Supabase key.
 - `prepare-static.js` stops if the address is missing from the build, and lists
-  the app-link values that are still placeholders.
+  the app-link values that are still placeholders. It leaves out the privacy and
+  support pages until their details are filled in.
 
 ## 3b. Or another host (Netlify, Cloudflare Pages)
 

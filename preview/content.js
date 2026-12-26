@@ -1,6 +1,6 @@
 // Words on the page that change as the work moves on.
 window.CONTENT = {
-  updated: 'December 26, 2026. Fourth version: new screens added, joining moved to a page of its own, results brought up to date.',
+  updated: 'December 26, 2026. Fifth version: joining and guest codes are ready to release as 1.3.0. Photo scoring stays off in it.',
   screens: [
     ['1-entry', 'One new card on the score screen: photograph your cards.'],
     ['2-send', 'It asks once before a photo is sent. Typing always works too.'],
@@ -31,7 +31,7 @@ window.CONTENT = {
     {"id": "pascal", "slug": "pascal_the_gray_hunter", "name": "Pas'cal the Gray Hunter", "ask": "Soldier symbol redrawn; blurred before.", "options": ["Looks right", "Needs work"]},
   ],
   needs: [
-    { id: 'go', title: 'Your OK before this goes out', why: 'Photo scoring, joining by link, invitations and the store changes are not released. When you like them, tell Claude which part may go ahead.' },
+    { id: 'go', title: 'Your OK before this goes out', why: 'Joining by link, guest codes and invitations are prepared as version 1.3.0, with photo scoring switched off. Nothing is released. The database and the web address below come first.' },
     { id: 'photos', title: '100 photos of finished tables, with counts', why: 'This is the only way to prove 98%. People who did not build this should take them, in ordinary and poor light, with cards overlapping. Keep them away from Claude: do not upload them here or to the project.', steps: ['Make a folder on your own computer.', 'For each photo, one person writes down the counts from the real cards.', 'Tell me here when you have them. You will run one command that prints only the final percentages.'] },
     { id: 'web', title: 'A web address for joining', why: 'The join link needs an address on the web. Your Expo account may be able to host it. Tell me the address you want, or say "Expo is fine".' },
     { id: 'db', title: 'Go-ahead for the live database', why: 'Some waiting changes must go into your live database before people without accounts can join. The exact order is written and has been tested on a copy without your data. I have not touched the live one.' },
@@ -48,6 +48,6 @@ window.CONTENT = {
     ['Under 10 taps per player', 'Built. 4 to 5 taps when everything is in the photo, 9 if the tokens are missing, 10 if the duke is missing too, 13 to 15 by hand. One phone scoring four players takes 23. It was 67.', 'A real 4-player game under 60 seconds'],
     ['Every duke checked', 'Done. All 25 dukes score as printed. The 18 repaired pictures are live for testers, and version 1.2.3 with them went to closed testing.', 'A look at your own cards, since I used scans'],
     ['Never lose a score', 'A lost signal and a closed browser are tested: the score stays on the phone and sends itself later. A full phone, or the phone closing the app while the camera is open, can still lose an entry.', 'Those two cases'],
-    ['iPhone and Android releases', 'Listings, privacy page and settings are written. The public release is not submitted.', 'Your accounts, then your go-ahead'],
+    ['iPhone and Android releases', 'Listings, privacy page and settings are written. Version 1.3.0 is ready to build for closed testing. The public release is not submitted.', 'Your accounts, then your go-ahead'],
   ],
 }

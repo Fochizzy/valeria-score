@@ -1,5 +1,5 @@
 // app.json stays the base config. This file only adds what depends on the
-// environment; with none of these set the result is exactly app.json.
+// environment.
 //
 //   EXPO_PUBLIC_WEB_ORIGIN  address of the hosted web app. The installed app
 //                           then opens its https join links (docs/web-hosting.md).
@@ -8,6 +8,8 @@
 //   EXPO_PUBLIC_CARD_ART=off  the build without the publisher's art (see
 //                           metro.config.js). Metro swaps the bundled images;
 //                           this file swaps the app's name, icons, and splash.
+//   EXPO_PUBLIC_PHOTO_SCORING=on  show photo scoring (lib/features.ts). Without
+//                           it, the Android build does not ask for the camera.
 
 const ART_FREE_NAME = 'Duke Scoring'
 const ART_FREE_ICON = './assets/artfree/icon.png'
@@ -73,6 +75,18 @@ module.exports = ({ config }) => {
           data: [{ scheme: 'https', host, pathPrefix: '/join/' }],
           category: ['BROWSABLE', 'DEFAULT'],
         },
+      ],
+    }
+  }
+
+  if (process.env.EXPO_PUBLIC_PHOTO_SCORING !== 'on') {
+    config.android = {
+      ...config.android,
+      blockedPermissions: [
+        ...(config.android?.blockedPermissions ?? []),
+        'android.permission.CAMERA',
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.WRITE_EXTERNAL_STORAGE',
       ],
     }
   }

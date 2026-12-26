@@ -1,4 +1,5 @@
 - Join a table by scanning its code. No account and no install needed.
-- Photograph your cards to fill in your score, then check it before you save.
-- Added Tsoukalos the Conspirator, and corrected names and rules on the duke pictures.
+- Give a guest a QR code of their own. The score goes to that guest's profile.
+- Invite players to your table instead of typing their password.
+- Added Tsoukalos the Conspirator.
 - Smaller download.
