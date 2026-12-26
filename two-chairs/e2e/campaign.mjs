@@ -1,6 +1,6 @@
 // Plays whole campaigns through the real screens, checking every score and reward, with the other player's phone following.
 // node e2e/campaign.mjs phone | desktop | mix
-import fs from 'node:fs'; import * as E from '../site/engine.js'; import { stack } from './stack.mjs';
+import fs from 'node:fs'; import * as E from '../site/engine.js'; import { merge } from '../site/merge.js'; import { stack } from './stack.mjs';
 const kind=process.argv[2]||'phone',S0=await stack({phone:8821,desktop:8831,mix:8841}[kind]);
  async function play(w,h,tag,games,shots,seed){let s=seed;const R=()=>(s=s*48271%2147483647)/2147483647,ri=n=>Math.floor(R()*n);
   const p=await S0.phone({viewport:{width:w,height:h}}),errs=S0.errs,q=await S0.phone();const local=()=>p.saved();if(shots){await p.goto(S0.url);await p.waitForSelector('#em');await p.screenshot({path:`shots/${tag}-0signin.png`,fullPage:true})}
@@ -36,7 +36,7 @@ const kind=process.argv[2]||'phone',S0=await stack({phone:8821,desktop:8831,mix:
    if(n===9&&games>9){await ck('menu');await ck('reopen');await ck('reopenyes');for(let i=0;i<4;i++)await ck('next');await ck('finish')}}
   {const e=await local().then(c=>({map:c.data.map,sets:c.data.sets}));if(JSON.stringify(e)!==JSON.stringify(lk))errs.push('expansions changed mid-campaign')}const saved=(await local()).data.games;const got=E.replay(saved,lk.map);if(JSON.stringify(got)!==JSON.stringify(st))errs.push('final state differs');
   if(games===24){await shot('99end');console.log(tag,E.ending(st).id,await p.textContent('h1'))}
-  await p.waitForTimeout(5500);const other=(await q.saved()).data;if(JSON.stringify(other.games)!==JSON.stringify(saved))errs.push('the other phone is behind');if(games===24&&await q.textContent('h1')!==await p.textContent('h1'))errs.push('the other phone shows a different ending');
+  await p.waitForTimeout(5500);const other=(await q.saved()).data;if(merge({games:saved},{games:other.games},{games:saved}).games!==saved||other.games.length!==saved.length)errs.push('the other phone is behind');if(games===24&&await q.textContent('h1')!==await p.textContent('h1'))errs.push('the other phone shows a different ending');
   console.log(tag,'games on both phones',other.games.length);await p.context().close();await q.context().close();return tag}
  fs.mkdirSync('shots',{recursive:true});const J=kind==='phone'?[play(390,844,'m',24,true,7)]:kind==='desktop'?[play(1280,860,'d',2,true,11)]:[0,1].map(i=>play([360,320][i],760,'x'+i,24,false,100+i*17));
  const res=await Promise.allSettled(J);let bad=S0.errs.length;res.forEach(r=>{if(r.status==='rejected'){bad++;console.log('FAIL',r.reason.message.slice(0,900))}});console.log(kind,bad?S0.errs:'all good');await S0.stop();process.exit(bad?1:0);

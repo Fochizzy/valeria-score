@@ -392,7 +392,7 @@ document.addEventListener('submit', e => {
   if (busy) return;
   if (k === 'login') { const pw = $('#pw').value; form.email = $('#em').value; form.remember = $('#rm').checked; work(async () => { await auth.login(form.email, pw, form.remember); view = 'lobby'; await arrive(); }); }
   if (k === 'join') work(() => take(form.code));
-  if (k === 'start') { const n = names('#na', '#nb'); if (!n) return; work(async () => { const c = await store.create({ seat: form.seat, names: form.seat ? [n[1], n[0]] : n }); form.other = ''; form.me = null; await enter(c.id); }); }
+  if (k === 'start') { const n = names('#na', '#nb'); if (!n) return; work(async () => { const c = await store.create(form.seat, form.seat ? [n[1], n[0]] : n); form.other = ''; form.me = null; await enter(c.id); }); }
   if (k === 'names') { const n = names('#ma', '#mb'); if (!n) return; C.names = n; save(); dlg.close(); render(); }
   if (k === 'restore') { try { const c = JSON.parse(decodeURIComponent(escape(atob($('#rs').value.trim())))); if (!store.valid(c)) throw 0; tidy(c); E.replay(c.games, c.map); c.id = C.id; C = c; recalc(); save(); dlg.close(); go('home'); toast('Your campaign is back.'); } catch { toast('That doesn’t look like a backup from this app.'); } }
 });
@@ -401,7 +401,7 @@ document.addEventListener('submit', e => {
 /** Run something that talks to the server, showing its trouble on the page. */
 async function work(f) { busy = true; trouble = ''; render(); try { await f(); } catch (e) { trouble = e instanceof store.Offline ? 'You’re offline, or the server isn’t answering. Try again in a moment.' : e.message; } busy = false; render(!!trouble && !C); }
 async function enter(id) { view = 'home'; try { await store.open(id); } catch (e) { C = null; view = 'lobby'; trouble = e instanceof store.Offline ? 'You’re offline, and this phone doesn’t have that campaign yet.' : e.message; recalc(); render(true); await reload(true); } }
-async function reload(quiet) { try { [list, my] = await Promise.all([store.list(), store.me().then(r => r.name)]); } catch (e) { if (!quiet && auth.user()) trouble = 'You’re offline, or the server isn’t answering.'; } if (!C) render(); }
+async function reload(quiet) { try { const r = await store.list(); list = r.campaigns; my = r.name || ''; } catch (e) { if (!quiet && auth.user()) trouble = 'You’re offline, or the server isn’t answering.'; } if (!C) render(); }
 async function take(code) { const c = await store.join(code); form.code = ''; await enter(c.id); toast('You’re in.'); }
 /** Signed in: take an invite if there is one, else go back to where they were. */
 async function arrive() {

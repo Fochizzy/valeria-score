@@ -2,6 +2,11 @@
   "name": "two-chairs",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node --test test/*.mjs", "e2e": "node e2e/accounts.mjs" },
-  "devDependencies": { "wrangler": "^4.0.0" }
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.mjs",
+    "e2e": "node e2e/accounts.mjs",
+    "deploy": "node build.mjs && npx eas-cli@latest deploy --prod --non-interactive"
+  },
+  "devDependencies": { "pg": "^8.13.0" }
 }

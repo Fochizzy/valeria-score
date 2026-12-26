@@ -1,5 +1,7 @@
 // Two phones can edit one campaign at once. This folds this phone's changes into what the other one saved.
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Key order doesn't count: the database may hand an object back in another order.
+const flat = x => JSON.stringify(x, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
+const same = (a, b) => flat(a) === flat(b);
 const obj = x => x && typeof x === 'object';
 function fold(base, mine, theirs) {
   if (same(mine, theirs) || same(mine, base)) return theirs;

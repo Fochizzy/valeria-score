@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Two Chairs",
+    "slug": "two-chairs",
+    "owner": "fochizzy",
+    "platforms": [
+      "web"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7bad34a2-af1a-4d34-aa14-25480c658ef2"
+      }
+    }
+  }
+}
