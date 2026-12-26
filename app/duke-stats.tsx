@@ -18,6 +18,7 @@ import DukeGlobalAnalyticsPanel from '../components/DukeGlobalAnalyticsPanel'
 import DukeInputProfilePanel from '../components/DukeInputProfilePanel'
 import DukeInputMixHeatmapCard from '../components/DukeInputMixHeatmapCard'
 import DukeLeaderboardSection from '../components/DukeLeaderboardSection'
+import DukeLogoBanner from '../components/DukeLogoBanner'
 import PlayerCategoryBreakdownCard from '../components/PlayerCategoryBreakdownCard'
 import DukeStatsHeroCard from '../components/DukeStatsHeroCard'
 import DukeVolatilityCard from '../components/DukeVolatilityCard'
@@ -655,6 +656,7 @@ export default function DukeStatsScreen() {
           }
           showsVerticalScrollIndicator={false}
         >
+          <DukeLogoBanner style={styles.logoBanner} />
           <ValeriaHeader
             compact
             title="Duke Stats"
@@ -754,6 +756,10 @@ const styles = StyleSheet.create({
     padding: 10,
     paddingTop: 4,
     paddingBottom: 24,
+  },
+
+  logoBanner: {
+    marginBottom: theme.spacing.sm,
   },
 
   accessCard: {

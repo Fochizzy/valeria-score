@@ -280,9 +280,22 @@ export const scoreSheetStyles = StyleSheet.create({
     marginBottom: 6,
   },
 
+  selectedNameRowCompact: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 4,
+  },
+
   selectedLiveTotal: {
     alignItems: 'flex-end',
     minWidth: 60,
+  },
+
+  selectedLiveTotalCompact: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 6,
   },
 
   selectedLiveTotalLabel: {
@@ -326,6 +339,10 @@ export const scoreSheetStyles = StyleSheet.create({
     fontWeight: '900',
     flex: 1,
     minWidth: 0,
+  },
+
+  selectedNameCompact: {
+    flex: 0,
   },
 
   changeDukeButton: {

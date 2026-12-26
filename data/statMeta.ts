@@ -105,7 +105,7 @@ export const statMeta: StatMetaItem[] = [
   },
   {
     key: 'lieutenantCount',
-    label: 'Lieutenant',
+    label: 'Titan',
     section: 'monsterSymbols',
     icon: scoreIcons.lieutenantCount,
   },

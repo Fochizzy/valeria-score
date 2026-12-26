@@ -17,6 +17,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import InviteInbox from '../components/InviteInbox'
 import JoinQrModal from '../components/JoinQrModal'
+import { getBottomNavClearance } from '../lib/bottom-nav-layout'
 import { copyJoinCodeWithFeedback } from '../lib/copy-join-code-client'
 import { supabase } from '../lib/supabase'
 import {
@@ -28,7 +29,6 @@ import {
 } from '../lib/solo-drafts'
 import { Alert } from '../lib/themed-alert'
 import ValeriaHeader from '../components/ValeriaHeader'
-import { getBottomNavClearance } from '../lib/bottom-nav-layout'
 import {
   createGameSession,
   deleteInProgressSession,
@@ -863,7 +863,6 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 14,
     paddingTop: 14,
-    paddingBottom: 20,
   },
 
   currentTableCard: {
