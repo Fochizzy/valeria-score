@@ -1,6 +1,6 @@
 # Release 1.3.0: joining by link and guest codes
 
-Prepared December 26, 2026. **Steps 1, 3 and 4 are
+Prepared December 26, 2026. **Steps 1 to 4 are
 done; the rest are not.** Each step that changes something live needs the maker's go-ahead. Details are in
 [database-hardening-2026-12.md](database-hardening-2026-12.md) (database) and
 [web-hosting.md](web-hosting.md) (web address).
@@ -20,7 +20,7 @@ ask for the camera. Turning it on later needs a new store build.
 
 1. **Database.** Done December 26, 2026: all nine changes in the table in
    database-hardening-2026-12.md are live.
-2. **Code.** The working branch is pushed. Update main. This also deploys the server functions.
+2. **Code.** Done December 26, 2026: main has 1.3.0. Updating main also deploys the server functions.
    `read-tableau` is one of them; without its Anthropic key it reads nothing.
 3. **Web address.** Done December 26, 2026: https://valeria-score.expo.app.
    Build and deploy again after changes, as in web-hosting.md, step 3.
