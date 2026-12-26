@@ -1,7 +1,7 @@
 # Release 1.3.0: joining by link and guest codes
 
-Prepared December 26, 2026. **Step 1 is done; the rest
-is not.** Each step that changes something live needs the maker's go-ahead. Details are in
+Prepared December 26, 2026. **Steps 1 and 3 are done;
+the rest are not.** Each step that changes something live needs the maker's go-ahead. Details are in
 [database-hardening-2026-12.md](database-hardening-2026-12.md) (database) and
 [web-hosting.md](web-hosting.md) (web address).
 
@@ -22,8 +22,8 @@ ask for the camera. Turning it on later needs a new store build.
    database-hardening-2026-12.md are live.
 2. **Code.** The working branch is pushed. Update main. This also deploys the server functions.
    `read-tableau` is one of them; without its Anthropic key it reads nothing.
-3. **Web address.** Pick a name for `<name>.expo.app`, then build and deploy as
-   in web-hosting.md, step 3.
+3. **Web address.** Done December 26, 2026: https://valeria-score.expo.app.
+   Build and deploy again after changes, as in web-hosting.md, step 3.
 4. **Sign-in setting.** In Supabase, add the address to the redirect URLs, then
    allow anonymous sign-ins. Never do this before step 1.
 5. **Try it.** Scan a table code and a guest code with a real iPhone and a real

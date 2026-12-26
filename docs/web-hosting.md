@@ -5,8 +5,10 @@ browser: scan, type a first name, and play. No app and no account. Until then
 the QR code holds the old `valeriascore://` link, which only the installed app
 opens.
 
-**Nothing here has been done yet. Preview the app first; then follow the steps
-in order.** `play.example.com` stands for your address.
+**Steps 1 and 3 were done on 2026-12-26: the web app is at
+https://valeria-score.expo.app.** Step 2 (sign-in settings) and step 5 (links
+that open the installed app) are left. `play.example.com` below stands for that
+address.
 
 ## What you need
 
@@ -51,19 +53,21 @@ You already have the Expo account this needs. Run these in the repo folder:
 npm ci
 export EXPO_PUBLIC_WEB_ORIGIN=https://play.example.com
 export EXPO_WEB_OUTPUT=server
-npx expo export --platform web --clear
+npx eas-cli@latest env:exec production "npx expo export --platform web --clear"
 node web/prepare-static.js dist
 npx expo serve                      # look at it on http://localhost:8081
 npx eas-cli@latest deploy           # a private-looking preview address
 npx eas-cli@latest deploy --prod    # the public address
 ```
 
-- The first `deploy` asks for the name in `<name>.expo.app`. If you do not know
-  the address yet, deploy once, then set `EXPO_PUBLIC_WEB_ORIGIN` to it and run
-  all the commands again: the address is compiled into the QR code.
+- The name `valeria-score` was set on the first deployment. The address is
+  compiled into the QR code, so set `EXPO_PUBLIC_WEB_ORIGIN` for every build.
+- `env:exec production` builds with the live Supabase settings from EAS.
 - `EXPO_WEB_OUTPUT=server` makes the output EAS Hosting needs to answer
   `/join/<any code>`. No server code of ours runs there.
 - Keep `--clear`. Without it a build can reuse an older address or Supabase key.
+- Run `prepare-static.js` before every deploy. EAS Hosting answers 404 for file
+  names with brackets or spaces, so it renames them; without it, joining hangs.
 - `prepare-static.js` stops if the address is missing from the build, and lists
   the app-link values that are still placeholders. It leaves out the privacy and
   support pages until their details are filled in.
