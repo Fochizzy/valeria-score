@@ -102,7 +102,7 @@ export default function ManageAccountModal({
           {action.text}
         </Text>
         {isCurrent ? (
-          <Text style={styles.currentTag}>You're here</Text>
+          <Text style={styles.currentTag}>You&apos;re here</Text>
         ) : !isDestructive ? (
           <MaterialCommunityIcons
             name="chevron-right"
