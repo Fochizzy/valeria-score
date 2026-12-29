@@ -103,14 +103,6 @@ import {
   markTrackedBackNavigation,
 } from '../lib/route-history'
 
-const portraitDukeSlugs = new Set([
-  'cornelius_the_dreamer',
-  'mulholland_the_brave',
-  'sir_gustavo_the_wrathborn',
-  'sir_roberts_of_stoneblood',
-  'tsoukalos_the_conspirator',
-])
-
 type ScoreSaveActorIds = {
   ownerUserId: string | null
   scoredByUserId: string | null
@@ -230,8 +222,6 @@ export default function ScoreScreen() {
     if (!selectedSlug) return null
     return dukeCards.find((card) => card.slug === selectedSlug) ?? null
   }, [dukeCards, selectedSlug])
-  const selectedDukeThumbIsPortrait = selectedDuke ? portraitDukeSlugs.has(selectedDuke.slug) : false
-
   const filteredDukeCards = useMemo(() => {
     return filterDukesByQuery(dukeCards, dukeQuery)
   }, [dukeCards, dukeQuery])
@@ -1923,17 +1913,12 @@ export default function ScoreScreen() {
             </Text>
 
             <View style={styles.selectedDukeTop}>
-              <View
-                style={[
-                  styles.dukeThumbWrap,
-                  selectedDukeThumbIsPortrait && styles.dukeThumbWrapPortrait,
-                ]}
-              >
+              <View style={styles.dukeThumbWrap}>
                 {cardImages[selectedDuke.slug] ? (
                   <Image
                     source={cardImages[selectedDuke.slug]}
                     style={styles.dukeThumb}
-                    resizeMode={selectedDukeThumbIsPortrait ? 'contain' : 'cover'}
+                    resizeMode="contain"
                   />
                 ) : (
                   <View style={styles.noImageState}>
@@ -2278,11 +2263,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     fontWeight: '700',
-  },
-
-  dukeThumbWrapPortrait: {
-    width: 108,
-    height: 151,
   },
 
   noImageState: {

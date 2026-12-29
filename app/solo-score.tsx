@@ -48,14 +48,6 @@ import { getResourceGroups, getRuleText, calculateTotalScore } from '../lib/scor
 import { loadSoloResultById, saveSoloGameResult } from '../lib/solo-stats'
 import { supabase } from '../lib/supabase'
 
-const portraitDukeSlugs = new Set([
-  'cornelius_the_dreamer',
-  'mulholland_the_brave',
-  'sir_gustavo_the_wrathborn',
-  'sir_roberts_of_stoneblood',
-  'tsoukalos_the_conspirator',
-])
-
 const sidePalette = {
   player: {
     ring: theme.colors.primary,
@@ -130,7 +122,6 @@ function SoloSideCard({
   )
   const groupedStats = useMemo(() => groupScoreScreenStats(visibleStats), [visibleStats])
   const imageSource = duke ? cardImages[duke.slug] : null
-  const imagePortrait = duke ? portraitDukeSlugs.has(duke.slug) : false
   const winnerBanner = showWinnerRibbon ? buildSoloWinnerBanner(role === 'player' ? 'player' : 'dark_lord') : ''
   const groupedSections = [
     { title: 'Resources', items: groupedStats.resources },
@@ -183,7 +174,6 @@ function SoloSideCard({
         <Pressable
           style={[
             styles.dukePreviewCard,
-            imagePortrait && styles.dukePreviewCardPortrait,
             { borderColor: palette.ring, backgroundColor: palette.soft },
           ]}
           onLongPress={duke ? onLongPressDuke : undefined}
@@ -959,16 +949,12 @@ const styles = StyleSheet.create({
 
   dukePreviewCard: {
     width: 118,
-    height: 164,
+    height: 118,
     borderRadius: 18,
     borderWidth: 1,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  dukePreviewCardPortrait: {
-    height: 176,
   },
 
   dukePreviewImage: {
