@@ -396,8 +396,30 @@ export const SEASONS = [
  }
 ];
 
-// What each duke scores. Gold, magic and strength are added together, then divided.
+/** Arrives once, after game 12. The engine works out which heir is `mine`; the other is `theirs`. */
+export const CONSPIRATOR = {
+  duke: 'tsoukalos_the_conspirator',
+  pays: '1 point for each gold, 2 for each domain, and 1 for every 2 magic and strength combined',
+  scene: (mine, theirs) => [
+    `Long after the castle goes quiet, someone knocks at ${mine}’s door. Tsoukalos the Conspirator has ridden all night to say that ${theirs} is going to win. “Unless you have a friend,” Tsoukalos adds, and sits down without being asked.`,
+    `The offer is simple: help, once, whenever ${mine} wants it. Neither of them mentions the second horse, already saddled, or the light still burning in ${theirs}’s window.`,
+  ],
+};
+
+// What each duke scores. Resources with the same number are added together, then divided by it.
 export const DUKES = {
+ "tsoukalos_the_conspirator": {
+  "name": "Tsoukalos the Conspirator",
+  "scores": {
+   "gold": 1,
+   "magic": 2,
+   "fight": 2,
+   "vp": 1,
+   "monsterPoints": 1,
+   "domainCount": 2,
+   "domainPoints": 1
+  }
+ },
  "aguilar_the_gilded_knight": {
   "name": "Aguilar the Gilded Knight",
   "scores": {

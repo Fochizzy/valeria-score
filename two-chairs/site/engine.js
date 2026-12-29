@@ -1,7 +1,7 @@
 // The rules of Two Chairs. Nothing here touches the screen.
 // Players are 0 (the elder) and 1 (the younger). A campaign is a list of finished
 // game records; everything else (crowns, courts, laws, help) is worked out from it.
-import { SEASONS, DUKES } from './story.js';
+import { SEASONS, DUKES, CONSPIRATOR } from './story.js';
 import { BASE_REGIONS } from './table.js';
 
 export const GAMES = SEASONS.flatMap((s, i) => s.games.map(g => ({ ...g, season: i })));
@@ -11,6 +11,9 @@ export const LAST = 24, SETTLE = 6, MAX_LAWS = 3, MAX_HELP = 2;
 
 // These come to court later, so they start outside the deck.
 export const CHAMPIONS = [...SEASONS[1].games.map(g => g.duke), GAMES[22].duke];
+
+// Never bid for, and never in a court. Joins the heir who is behind after game 12, and changes sides each time it’s played.
+export const TURNCOAT = CONSPIRATOR.duke, ARRIVES = 12;
 
 export const KEEPSAKES = {
   sword: { name: 'The wooden sword', text: 'Start each game with 2 extra strength.', start: '2 strength' },
@@ -31,6 +34,7 @@ export function startState(map = BASE_REGIONS) {
     laws: [], oldLaws: [], keep: [[], []],
     courtPlays: [[], []], // dukes played from a court this season
     again: [false, false], // spyglass used in season 4
+    turncoat: null, // whose side the Conspirator is on
     over: false,
   };
 }
@@ -54,10 +58,10 @@ export const endStacks = rules => (rules.includes('dead') ? 3 : 4);
 
 export function deck(n) {
   const gone = new Set(GAMES.slice(0, n).map(g => g.duke));
-  return Object.keys(DUKES).filter(d => !gone.has(d) && !CHAMPIONS.includes(d));
+  return Object.keys(DUKES).filter(d => !gone.has(d) && !CHAMPIONS.includes(d) && d !== TURNCOAT);
 }
 
-/** The dukes a player may play in the next game. */
+/** The dukes a player may play in the next game. Whoever `st.turncoat` names can also play the Conspirator. */
 export function dukeChoices(st, p) {
   const n = st.n + 1, court = st.court[p], used = st.courtPlays[p];
   if (n < 19) {
@@ -71,11 +75,12 @@ export function dukeChoices(st, p) {
   return { deck: [], court: fresh, borrow: false, note: '' };
 }
 
+export const RESOURCES = ['gold', 'fight', 'magic'];
 export function scoreLines(duke, inputs) {
-  const s = DUKES[duke].scores, res = ['gold', 'fight', 'magic'];
-  const lines = Object.entries(s).filter(([k]) => !res.includes(k)).map(([k, x]) => ({ key: k, times: x, points: x * (inputs[k] || 0) }));
-  const sum = res.reduce((t, k) => t + (inputs[k] || 0), 0);
-  return { lines, divide: s.gold, resources: Math.floor(sum / s.gold) };
+  const s = DUKES[duke].scores;
+  const lines = Object.entries(s).filter(([k]) => !RESOURCES.includes(k)).map(([k, x]) => ({ key: k, times: x, points: x * (inputs[k] || 0) }));
+  const resources = [...new Set(RESOURCES.map(k => s[k]))].reduce((t, by) => t + Math.floor(RESOURCES.filter(k => s[k] === by).reduce((u, k) => u + (inputs[k] || 0), 0) / by), 0);
+  return { lines, resources };
 }
 export function score(duke, inputs) {
   const { lines, resources } = scoreLines(duke, inputs);
@@ -114,6 +119,12 @@ export function applyActs(laws, oldLaws, acts = []) {
 }
 
 export const rulesFor = (st, n, acts) => [...applyActs(st.laws, st.oldLaws, acts).laws, game(n).rule];
+
+/** The heir leading fewer roads, or the last game’s loser when they’re level. */
+export function behind(st) {
+  const r = roads(st), n = p => ['crown', 'court', 'realm'].filter(k => r[k] === p).length;
+  return n(0) === n(1) ? 1 - st.lastWinner : n(0) < n(1) ? 0 : 1;
+}
 
 /** Play one finished record onto a state. Returns the new state and what each heir gets. */
 export function apply(prev, g) {
@@ -166,6 +177,10 @@ export function apply(prev, g) {
   st.help = Math.max(-MAX_HELP, Math.min(MAX_HELP, st.help + (w === 0 ? 1 : -1)));
   if (isSeasonEnd(n)) for (const p of [0, 1]) if (g.keep?.[p]) st.keep[p].push(g.keep[p]);
   st.n = n; st.lastWinner = w; st.lastFirst = g.first; st.over = n === LAST;
+
+  // the Conspirator
+  if (n === ARRIVES) st.turncoat = behind(st);
+  else if (st.turncoat !== null && g.dukes[st.turncoat] === TURNCOAT && n < LAST) { st.turncoat = 1 - st.turncoat; ev.push({ t: 'turncoat', p: st.turncoat }); }
   return { st, ev };
 }
 

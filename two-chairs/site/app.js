@@ -1,5 +1,5 @@
 // The screens. Rules live in engine.js, text in story.js, saving in store.js.
-import { SEASONS, DUKES } from './story.js';
+import { SEASONS, DUKES, CONSPIRATOR } from './story.js';
 import * as E from './engine.js';
 import * as T from './table.js';
 import * as store from './store.js';
@@ -47,7 +47,7 @@ const duke = d => DUKES[d].name;
 
 // ---------- the game in progress ----------
 const D = () => C.draft;
-const steps = n => ['story', 'setup', 'play', 'score', 'realm', ...(n < E.LAST ? ['bid', 'law'] : []), 'rewards'];
+const steps = n => ['story', 'setup', 'play', 'score', 'realm', ...(n < E.LAST ? ['bid', 'law'] : []), 'rewards', ...(n === E.ARRIVES ? ['visit'] : [])];
 const lastTable = () => C.games[C.games.length - 1]?.table?.citizens || [];
 const save = () => store.save(C);
 function begin() {
@@ -103,7 +103,7 @@ const seatOpen = () => { const o = 1 - store.seat(); return store.code() ? `<div
 function prepare() {
   return `<div class="wrap step stack"><div><h1 tabindex="-1">Before your first game</h1><p class="soft">You only do this once.</p></div>
   <div class="panel"><ol class="tick"><li><div><b>Put these seven dukes away</b><p class="soft">Take them out of the duke deck. They come to court later, and I’ll tell you when.</p><div class="faces">${E.CHAMPIONS.map(d => `<figure>${img(d)}${esc(duke(d).split(/ the | of |, /)[0])}</figure>`).join('')}</div></div></li>
-  <li><div><b>Check the deck</b><p class="soft">You should have 17 dukes left. If you own Tsoukalos, leave that card out too.</p></div></li>
+  <li><div><b>Check the deck</b><p class="soft">You should have 17 dukes left. If you have any others, leave them in the box.</p></div></li>
   <li><div><b>Get out your eight regions</b><p class="soft">These are the only monster stacks you’ll need until the campaign is over.</p><div class="chips lands">${C.map.map(r => `<span class="chip">${sym(r)}${r}</span>`).join('')}</div></div></li>
   <li><div><b>Make room for two courts</b><p class="soft">You’ll each keep a pile of the dukes you win. Those piles stay with you all campaign.</p></div></li></ol></div>
   <div class="panel"><h2>How you win the throne</h2><p class="soft" style="margin-top:8px">After game 24, whoever leads two of these three rules Valeria.</p><ul class="dots stack" style="gap:8px;margin-top:12px"><li><b>The Crown:</b> win games.</li><li><b>The Court:</b> win dukes. You bid for one in secret after every game.</li><li><b>The Realm:</b> slay the most monsters in a region to mark it. Six marks settle it for good.</li></ul></div>
@@ -144,6 +144,7 @@ function home() {
   <div class="two"><div class="panel"><p class="small">Influence</p><p style="font:400 34px/1.1 var(--serif);margin-top:2px"><span class="e">${st.influence[0]}</span> <span class="small" style="font-size:18px">to</span> <span class="y">${st.influence[1]}</span></p></div><div class="panel"><p class="small">Extra resources next game</p><p style="margin-top:4px">${st.help ? `${NN(st.help > 0 ? 1 : 0)} gets <b>${Math.abs(st.help)}</b>` : 'Nobody'}</p></div></div>
   ${st.laws.length ? `<div class="panel"><h2>Laws</h2><div style="margin-top:6px">${st.laws.map(lawText).join('')}</div></div>` : ''}
   ${st.court[0].length + st.court[1].length ? `<details class="panel"><summary>Your courts</summary>${[0, 1].map(p => `<h3 class="${p ? 'y' : 'e'}" style="margin-top:14px">${esc(Nm(p))}</h3>${st.court[p].length ? `<div class="faces">${st.court[p].map(x => `<figure>${img(x)}${esc(duke(x).replace(/^(Sir|High Priestess) /, '').split(/ the | of |, /)[0])}</figure>`).join('')}</div>` : '<p class="soft">No dukes yet.</p>'}`).join('')}</details>` : ''}
+  ${st.turncoat === null ? '' : `<div class="panel won">${img(E.TURNCOAT, duke(E.TURNCOAT))}<div><h2>The Conspirator</h2><p class="soft" style="margin-top:8px">Tsoukalos is on ${N(st.turncoat)}’s side. ${NN(st.turncoat)} can play this duke in any game, and then Tsoukalos joins ${N(1 - st.turncoat)}.</p></div></div>`}
   <details class="panel"><summary>The map</summary>${regions()}</details>
   ${chosen()}
   ${st.keep[0].length ? `<details class="panel"><summary>Keepsakes</summary>${[0, 1].map(p => st.keep[p].map(k => `<div class="law"><b>${N(p)}: ${esc(E.KEEPSAKES[k].name)}</b><span class="soft">${esc(E.KEEPSAKES[k].text)}</span></div>`).join('')).join('')}</details>` : ''}
@@ -154,7 +155,7 @@ const syncText = () => ({ connecting: 'Checking for changes…', saving: 'Saving
 const lawText = r => { const g = E.RULES[r]; return `<div class="law"><b>${esc(g.name)}</b><span class="soft">${esc(st.n >= 18 && g.late ? g.late : g.text)}</span></div>`; };
 const regions = () => `<div class="regs" style="margin-top:10px">${st.map.map(r => { const o = st.settled[r], dots = p => Array.from({ length: E.SETTLE }, (_, i) => `<i class="${i < st.marks[r][p] ? 'on' : ''}"></i>`).join(''); return `<div class="reg"><div class="t"><span>${sym(r)}${r}</span>${o !== undefined ? `<span class="${o ? 'y' : 'e'}">${esc(Nm(o))}</span>` : ''}</div><div class="d"><span class="a" aria-label="${esc(Nm(0))} ${st.marks[r][0]} of 6">${dots(0)}</span><span class="b" aria-label="${esc(Nm(1))} ${st.marks[r][1]} of 6">${dots(1)}</span></div></div>`; }).join('')}</div>`;
 
-const TITLES = { story: 'The story', setup: 'Set up', play: 'Play', score: 'Score', realm: 'Regions', bid: 'The bid', law: 'The law', rewards: 'What you get' };
+const TITLES = { story: 'The story', setup: 'Set up', play: 'Play', score: 'Score', realm: 'Regions', bid: 'The bid', law: 'The law', rewards: 'What you get', visit: 'A visitor' };
 function game() {
   const d = D(), S = steps(d.n), i = S.indexOf(d.step);
   return `<div class="bar-top"><div><div class="row"><button data-a="back">Back</button><b>Game ${d.n}: ${TITLES[d.step]}</b><button data-a="home">Home</button></div><div class="prog">${S.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div></div></div>${SCREENS[d.step](d, E.game(d.n))}`;
@@ -185,6 +186,10 @@ const SCREENS = {
     } else {
       L.push(`<b>Choose your dukes</b><p class="soft">Each of you secretly picks a duke from your own court. Use each one once this season before you use any again.</p>${[0, 1].map(p => { const c = E.dukeChoices(st, p); return c.note === 'borrow' ? `<p>${NN(p)} has no court, and borrows a duke that ${N(1 - p)} isn’t playing.</p>` : `<p class="small">${NN(p)}: ${c.court.map(x => esc(duke(x))).join(', ')}.${c.note === 'again' ? ' The spyglass lets you repeat one this season.' : ''}</p>`; }).join('')}${R.includes('faces') ? '<p>With Two Faces, take two each. You’ll discard one when the first stack runs out.</p>' : ''}`);
     }
+    if (st.turncoat !== null) {
+      const p = st.turncoat, open = R.includes('open');
+      L.push(`<b>${esc(Nm(p))} has the Conspirator</b><p class="soft">${NN(p)} can play Tsoukalos tonight instead of their other duke. ${open ? 'With Open Court, say so out loud.' : `${R.includes('faces') ? 'After discarding a duke for Two Faces, secretly' : 'Secretly'} write down which one you’re playing, and fold the paper. Do this every game, so nobody can tell.`}</p><p class="soft">Tsoukalos scores ${CONSPIRATOR.pays}.</p>`);
+    }
     if (C.sets.includes('relics')) L.push(extra('relics'));
     L.push(`<b>Take your starting resources</b><p class="soft">2 gold and 1 magic each, plus:</p><div class="two" style="margin-top:8px">${[0, 1].map(p => { const x = [...(help[p] ? [`${help[p]} of your choice`] : []), ...st.keep[p].map(k => E.KEEPSAKES[k].start).filter(Boolean)]; return `<div><b class="${p ? 'y' : 'e'}">${esc(Nm(p))}</b>${x.length ? x.map(y => `<br>${y}`).join('') : '<br><span class="small">Nothing extra</span>'}</div>`; }).join('')}</div>`);
     const ap = [0, 1].filter(p => st.keep[p].includes('apron')); if (ap.length) L.push(`<b>Name a citizen</b><p class="soft">The cook’s apron: ${ap.map(NN).join(' and ')} each pick a citizen to buy for 1 less gold, once.</p>`);
@@ -203,7 +208,7 @@ const SCREENS = {
   },
   score(d) {
     const s = scores(), both = d.dukes[0] && d.dukes[1], tie = both && s[0] === s[1], zero = both && s[0] + s[1] === 0;
-    return `<div class="wrap step"><h1 tabindex="-1">Score the game</h1><p>Tap the duke you each played, then count what that duke scores.</p>${rules().includes('duel') ? '<p>Reveal your Duel picks first, and take any points as tokens.</p>' : ''}<div class="cols stack" style="margin-top:18px">${[0, 1].map(p => side(d, p)).join('')}</div><div id="tie">${tieBox(d, tie && !zero)}</div>${next(...scoreNext())}</div>`;
+    return `<div class="wrap step"><h1 tabindex="-1">Score the game</h1><p>Tap the duke you each played, then count what that duke scores.</p>${rules().includes('duel') ? '<p>Reveal your Duel picks first, and take any points as tokens.</p>' : ''}${st.turncoat !== null && !rules().includes('open') ? `<p>Unfold ${N(st.turncoat)}’s paper to see if it was Tsoukalos.</p>` : ''}<div class="cols stack" style="margin-top:18px">${[0, 1].map(p => side(d, p)).join('')}</div><div id="tie">${tieBox(d, tie && !zero)}</div>${next(...scoreNext())}</div>`;
   },
   realm(d) {
     const last = rules().includes('conquest'), open = d.regions.filter(r => !(r in st.settled)), shut = d.regions.filter(r => r in st.settled);
@@ -240,6 +245,7 @@ const SCREENS = {
       if (x.t === 'settled') add(x.p, img('nav-home'), `<b>${x.r} is settled.</b> It’s yours for good.`);
       if (x.t === 'duke') { add(x.p, img(x.d), `<b>${esc(duke(x.d))}</b> joins your court`); if (x.x) add(x.p, '−' + x.x, 'influence for your bid'); }
       if (x.t === 'consolation') add(x.p, '+' + x.x, 'influence for losing the bid');
+      if (x.t === 'turncoat') add(x.p, img(E.TURNCOAT), '<b>Tsoukalos the Conspirator</b> switches to your side');
       if (x.t === 'law') add(x.p, 'Law', `<b>${esc(E.RULES[x.r].name)}</b> is in play from now on${x.out ? `, and ${esc(E.RULES[x.out].name)} is gone` : ''}`);
     }
     const need = end ? [0, 1].filter(p => !d.keep[p]) : [];
@@ -248,7 +254,14 @@ const SCREENS = {
     ${end ? `<div class="season-in"><h2>Something from the castle</h2><p>The season’s over. You each take one keepsake, and it helps you in every game from now on.</p></div><div class="cols stack">${[0, 1].map(p => `<div class="side p${p}"><h3>${esc(Nm(p))}’s keepsake</h3><div class="keep">${Object.entries(E.KEEPSAKES).filter(([k]) => !st.keep[p].includes(k)).map(([k, v]) => `<button data-a="keep" data-p="${p}" data-k="${k}" aria-pressed="${d.keep[p] === k}"><b>${esc(v.name)}</b><small>${esc(v.text)}</small></button>`).join('')}</div></div>`).join('')}</div>` : ''}
     ${d.n < E.LAST ? `<div class="panel"><h3>Next game</h3><p class="soft" style="margin-top:6px">${s2.help ? `${NN(s2.help > 0 ? 1 : 0)} starts with <b>${plural(Math.abs(s2.help), 'extra resource')}</b> to help catch up.` : 'You’re level, so nobody gets extra resources.'} ${NN(E.firstPlayer(s2))} goes first.</p></div>` : ''}
     <div class="panel"><h3>How was tonight?</h3><div class="stars" role="group" aria-label="Fun from 1 to 5">${[1, 2, 3, 4, 5].map(i => `<button data-a="fun" data-v="${i}" aria-pressed="${d.fun === i}">${i}</button>`).join('')}</div><p class="small" style="margin:6px 0 12px;display:flex;justify-content:space-between"><span>Dull</span><span>Loved it</span></p><label for="note">Something worth remembering<textarea id="note" maxlength="300" placeholder="Optional">${esc(d.note)}</textarea></label></div>
-    <div class="act"><button class="btn" data-a="finish" ${need.length ? 'disabled' : ''}>${need.length ? `${esc(need.map(Nm).join(' and '))}: choose a keepsake` : d.n === E.LAST ? 'See who takes the throne' : 'Finish the night'}</button></div></div>`;
+    <div class="act"><button class="btn" data-a="${d.n === E.ARRIVES ? 'next' : 'finish'}" ${need.length ? 'disabled' : ''}>${need.length ? `${esc(need.map(Nm).join(' and '))}: choose a keepsake` : d.n === E.LAST ? 'See who takes the throne' : d.n === E.ARRIVES ? 'Put out the candles' : 'Finish the night'}</button></div></div>`;
+  },
+  visit() {
+    const s2 = E.apply(st, record()).st, p = s2.turncoat, o = 1 - p, r = E.roads(s2), count = q => ['crown', 'court', 'realm'].filter(k => r[k] === q).length, cap = t => t.replace(/^./, c => c.toUpperCase());
+    return `<div class="scene"><img class="bg" src="img/${E.TURNCOAT}.webp" alt=""><img class="fg" src="img/${E.TURNCOAT}.webp" alt="${esc(duke(E.TURNCOAT))}"></div><div class="wrap stack"><h1 tabindex="-1" style="font-size:22px" class="soft">Read this aloud</h1>
+    <div>${CONSPIRATOR.scene(nm(p), nm(o)).map(t => `<p class="read">${esc(cap(t))}</p>`).join('')}</div>
+    <div class="rule" style="margin:0"><h2>The Conspirator</h2><p>Tsoukalos joins ${N(p)}, who ${count(0) === count(1) ? 'lost tonight' : 'is behind'}.</p><ul><li>From the next game on, ${N(p)} can play Tsoukalos instead of their other duke. Use the offer whenever you like.</li><li>After that game, Tsoukalos switches to ${N(o)}’s side, with the same offer. Every time this duke is played, it changes sides.</li><li>You never bid for Tsoukalos, and this duke doesn’t count toward the Court.</li></ul></div>
+    <p class="soft">You don’t need the card. Tsoukalos scores ${CONSPIRATOR.pays}.</p><div class="act"><button class="btn" data-a="finish">Finish the night</button></div></div>`;
   },
 };
 
@@ -269,13 +282,17 @@ function acts(d, p, i) {
 }
 
 const numRow = (p, k, v, sub) => `<li>${img('i_' + ICON[k])}<span class="n">${LABEL[k]}<small>${sub}</small></span><span class="num"><button data-a="bump" data-p="${p}" data-k="${k}" data-by="-1" aria-label="Fewer ${LABEL[k]}">−</button><input inputmode="numeric" id="v${p}-${k}" data-p="${p}" data-k="${k}" aria-label="${esc(Nm(p))}: ${LABEL[k]}" value="${v || 0}"><button data-a="bump" data-p="${p}" data-k="${k}" data-by="1" aria-label="More ${LABEL[k]}">+</button></span></li>`;
+function resourceHint(s, k) {
+  const same = E.RESOURCES.filter(x => s[x] === s[k]);
+  return same.length === 3 ? `All resources ÷ ${s[k]}` : same.length === 1 && s[k] === 1 ? '1 point each' : `${same.map(x => LABEL[x]).join(' and ').replace(/ and (.)/, (m, c) => ' and ' + c.toLowerCase())} ÷ ${s[k]}`;
+}
 function side(d, p) {
   const k = d.dukes[p]; let body = '';
   if (k) {
     const s = DUKES[k].scores;
     body = d.typed[p] !== null
       ? `<ul class="lines"><li>${img('i_vp1')}<span class="n">Final score</span><span class="num"><button data-a="bump" data-p="${p}" data-k="typed" data-by="-1" aria-label="Lower">−</button><input inputmode="numeric" id="v${p}-typed" data-p="${p}" data-k="typed" aria-label="${esc(Nm(p))}: final score" value="${d.typed[p]}"><button data-a="bump" data-p="${p}" data-k="typed" data-by="1" aria-label="Higher">+</button></span></li></ul><button class="link" data-a="typed" data-p="${p}">Count it up instead</button>`
-      : `<ul class="lines">${ORDER.filter(x => s[x]).map(x => numRow(p, x, d.inputs[p][x], ['gold', 'fight', 'magic'].includes(x) ? `All resources ÷ ${s.gold}` : x === 'vp' || x.endsWith('Points') ? 'Add them up' : `${s[x]} ${s[x] === 1 ? 'point' : 'points'} each`)).join('')}</ul><button class="link" data-a="typed" data-p="${p}">Just enter the final score</button>`;
+      : `<ul class="lines">${ORDER.filter(x => s[x]).map(x => numRow(p, x, d.inputs[p][x], E.RESOURCES.includes(x) ? resourceHint(s, x) : x === 'vp' || x.endsWith('Points') ? 'Add them up' : `${s[x]} ${s[x] === 1 ? 'point' : 'points'} each`)).join('')}</ul><button class="link" data-a="typed" data-p="${p}">Just enter the final score</button>`;
   }
   return `<section class="side p${p}"><header><h2>${esc(Nm(p))}</h2><output id="t${p}">${total(p)}</output></header><button class="pick ${k ? '' : 'none'}" data-a="pick" data-p="${p}">${k ? img(k) + `<span>${esc(duke(k))}<small>Change duke</small></span>` : 'Which duke did you play?'}</button>${body}</section>`;
 }
@@ -323,7 +340,7 @@ let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classLis
 function pickDuke(p) {
   const c = E.dukeChoices(st, p), d = D(), other = d.dukes[1 - p];
   const cards = list => `<div class="grid">${list.filter(x => x !== other).sort((a, b) => duke(a).localeCompare(duke(b))).map(x => `<button class="card" data-a="picked" data-p="${p}" data-d="${x}" aria-pressed="${d.dukes[p] === x}">${img(x)}<span>${esc(duke(x))}</span></button>`).join('')}</div>`;
-  show(`<button class="x" data-a="close">Close</button><h2>${esc(Nm(p))}’s duke</h2>${c.court.length ? `<p class="soft">${c.borrow ? 'Borrowed for tonight' : d.n < 19 ? 'From your court, once this season' : 'From your court'}</p>${cards(c.court)}` : ''}${c.deck.length ? `${c.court.length ? '<p class="soft" style="margin-top:18px">From the deck</p>' : ''}${cards(c.deck)}` : ''}`);
+  show(`<button class="x" data-a="close">Close</button><h2>${esc(Nm(p))}’s duke</h2>${c.court.length ? `<p class="soft">${c.borrow ? 'Borrowed for tonight' : d.n < 19 ? 'From your court, once this season' : 'From your court'}</p>${cards(c.court)}` : ''}${c.deck.length ? `${c.court.length ? '<p class="soft" style="margin-top:18px">From the deck</p>' : ''}${cards(c.deck)}` : ''}${st.turncoat === p ? `<p class="soft" style="margin-top:18px">The Conspirator, who then joins ${N(1 - p)}</p>${cards([E.TURNCOAT])}` : ''}`);
 }
 const code = () => btoa(unescape(encodeURIComponent(JSON.stringify(C))));
 function menu() {
