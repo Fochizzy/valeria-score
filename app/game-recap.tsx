@@ -302,7 +302,12 @@ export default function GameRecapScreen() {
                         <View key={`${player.id}:${stat.key}`} style={styles.statTile}>
                           <View style={styles.statTileTopRow}>
                             <View style={styles.statIconWrap}>
-                              <Image source={stat.icon} style={styles.statIcon} resizeMode="contain" />
+                              <Image
+                                source={stat.icon}
+                                style={styles.statIcon}
+                                resizeMode="contain"
+                                resizeMethod="resize"
+                              />
                             </View>
 
                             <View style={styles.statCopy}>

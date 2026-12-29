@@ -150,7 +150,7 @@ export default function NumberPad({
               style={[styles.item, isActive && styles.itemActive]}
               onPress={() => onSelectItem(item.key)}
             >
-              <Image source={item.icon} style={styles.itemIcon} resizeMode="contain" />
+              <Image source={item.icon} style={styles.itemIcon} resizeMode="contain" resizeMethod="resize" />
               <Text style={[styles.itemValue, item.needsCheck && styles.itemValueCheck]}>
                 {isActive && typed !== null ? typed || '–' : item.value ?? '–'}
               </Text>

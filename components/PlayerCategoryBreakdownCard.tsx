@@ -81,6 +81,7 @@ function BreakdownBlock({
                         source={CATEGORY_ICONS[key]}
                         style={styles.icon}
                         resizeMode="contain"
+                        resizeMethod="resize"
                       />
                     </View>
                     <Text style={styles.rowLabel}>{CATEGORY_LABEL[key]}</Text>
