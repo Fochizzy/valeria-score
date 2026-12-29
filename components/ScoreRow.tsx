@@ -310,7 +310,7 @@ export function ScoreRow({
     >
       <View style={[styles.left, layout.resourceFormula && styles.resourceLeft]}>
         <View style={styles.iconWrap}>
-          <Image source={icon} style={styles.icon} resizeMode="contain" />
+          <Image source={icon} style={styles.icon} resizeMode="contain" resizeMethod="resize" />
         </View>
 
         <View style={[styles.meta, layout.hideLabel && styles.centeredMeta]}>
@@ -445,7 +445,12 @@ export function ResourceFormulaChip({
         <Fragment key={key}>
           {index > 0 ? <Text style={styles.formulaSymbol}>+</Text> : null}
           <View style={index === 0 ? styles.formulaLeadingIconSlot : undefined}>
-            <Image source={scoreIcons[key]} style={styles.formulaIcon} resizeMode="contain" />
+            <Image
+              source={scoreIcons[key]}
+              style={styles.formulaIcon}
+              resizeMode="contain"
+              resizeMethod="resize"
+            />
           </View>
         </Fragment>
       ))}

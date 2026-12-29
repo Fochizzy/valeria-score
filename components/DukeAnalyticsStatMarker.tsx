@@ -25,6 +25,7 @@ export default function DukeAnalyticsStatMarker({
         source={scoreIcons[marker.iconKey]}
         style={styles.icon}
         resizeMode="contain"
+        resizeMethod="resize"
         accessibilityLabel={marker.accessibilityLabel}
       />
     </View>
