@@ -63,6 +63,7 @@ const styles = StyleSheet.create({
 
   searchInputInline: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: theme.colors.backgroundAlt,
     borderRadius: 14,
     borderWidth: 1,
