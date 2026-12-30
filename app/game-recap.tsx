@@ -9,16 +9,21 @@ import {
   Text,
   View,
 } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 
 import ValeriaHeader from '../components/ValeriaHeader'
 import { theme } from '../constants/theme'
 import { cardImages } from '../data/cardImages'
+import { performSafeBackNavigation } from '../lib/back-navigation'
 import {
   buildCompletedGameRecap,
   type CompletedGameRecapPlayer,
   type CompletedGameRecapScoreRow,
 } from '../lib/completed-game-recap'
+import {
+  getTrackedPreviousRoute,
+  markTrackedBackNavigation,
+} from '../lib/route-history'
 import { supabase } from '../lib/supabase'
 
 const compareBackdrop = require('../assets/compare.png')
@@ -97,6 +102,16 @@ export default function GameRecapScreen() {
     () => players.find((player) => player.isWinner) ?? players[0] ?? null,
     [players]
   )
+
+  const goBack = useCallback(() => {
+    performSafeBackNavigation({
+      canGoBack: router.canGoBack(),
+      previousHref: getTrackedPreviousRoute(),
+      back: () => router.back(),
+      markBackNavigation: markTrackedBackNavigation,
+      replace: (href) => router.replace(href),
+    })
+  }, [])
 
   const loadRecap = useCallback(async () => {
     if (!sessionId) {
@@ -181,7 +196,7 @@ export default function GameRecapScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <ValeriaHeader compact showBack title="Game Recap" subtitle="Final scoring breakdown" />
+          <ValeriaHeader compact title="Game Recap" subtitle="Final scoring breakdown" />
 
           {loading ? (
             <View style={styles.statusCard}>
@@ -339,6 +354,15 @@ export default function GameRecapScreen() {
                 </View>
               ))
             : null}
+
+          {!loading ? (
+            <Pressable
+              style={({ pressed }) => [styles.exitButton, pressed && styles.buttonPressed]}
+              onPress={goBack}
+            >
+              <Text style={styles.exitButtonText}>Done</Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
       </View>
     </ImageBackground>
@@ -780,5 +804,23 @@ const styles = StyleSheet.create({
   buttonPressed: {
     transform: [{ scale: 0.98 }],
     opacity: 0.92,
+  },
+
+  // '/game-recap' has no bottom nav and the shell hides the native header, so
+  // this is the only on-screen way out of the recap.
+  exitButton: {
+    marginTop: 4,
+    borderRadius: 18,
+    backgroundColor: theme.colors.primary,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...theme.shadow.glow,
+  },
+
+  exitButtonText: {
+    color: theme.colors.text,
+    fontSize: 14,
+    fontWeight: '900',
   },
 })

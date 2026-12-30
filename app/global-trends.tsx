@@ -12,7 +12,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import AnalyticsSegmentedControl from '../components/AnalyticsSegmentedControl'
 import AverageGameShapeCard from '../components/AverageGameShapeCard'
-import ManageAccountModal from '../components/ManageAccountModal'
 import MetaSnapshotCard from '../components/MetaSnapshotCard'
 import TierListCard from '../components/TierListCard'
 import ValeriaHeader from '../components/ValeriaHeader'
@@ -25,19 +24,11 @@ import {
 import { loadGlobalTrendsBundle, type GlobalTrendsBundle } from '../lib/global-trends-fetch'
 import { buildGlobalTrendsStatTiles } from '../lib/global-trends-stat-tiles'
 import { getBottomNavClearance } from '../lib/bottom-nav-layout'
-import { logoutAndClearActiveSessionState } from '../lib/logout'
-import {
-  buildBoundManageAccountMenuActions,
-  manageAccountAlertCopy,
-  manageAccountHeaderProps,
-} from '../lib/manage-account-menu'
 import {
   buildProtectedAnalyticsAccessState,
   resolveProtectedAnalyticsViewerUserId,
 } from '../lib/protected-analytics-access'
-import { clearActiveSessionState } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
-import { Alert } from '../lib/themed-alert'
 
 export default function GlobalTrendsScreen() {
   const insets = useSafeAreaInsets()
@@ -45,8 +36,6 @@ export default function GlobalTrendsScreen() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState('')
-  const [accountMenuVisible, setAccountMenuVisible] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
   const [viewerUserId, setViewerUserId] = useState<string | null | undefined>(undefined)
   const didLoadOnceRef = useRef(false)
 
@@ -104,41 +93,6 @@ export default function GlobalTrendsScreen() {
     }
   }, [load])
 
-  const handleLogout = useCallback(async () => {
-    try {
-      setLoggingOut(true)
-      await logoutAndClearActiveSessionState({
-        signOut: () => supabase.auth.signOut(),
-        clearActiveSessionState,
-      })
-      router.replace('/')
-    } catch (err: any) {
-      Alert.alert('Logout failed', err?.message ?? 'Unknown error')
-    } finally {
-      setLoggingOut(false)
-    }
-  }, [])
-
-  const accountMenuActions = useMemo(
-    () =>
-      buildBoundManageAccountMenuActions({
-        onManageData: () => router.push('/manage-data'),
-        onNewSession: () => router.replace('/create-session'),
-        onDukeStatistics: () => router.push('/duke-stats'),
-        onPlayerStatistics: () => router.push('/player-stats'),
-        onGlobalTrends: () => router.push('/global-trends'),
-        onSoloStatistics: () => router.push('/solo-stats' as never),
-        onLogout: () => {
-          void handleLogout()
-        },
-      }),
-    [handleLogout]
-  )
-
-  const openAccountActions = useCallback(() => {
-    setAccountMenuVisible(true)
-  }, [])
-
   const handleAnalyticsRouteChange = useCallback(
     (key: string) => {
       const nextSegment = analyticsRouteSegments.find((segment) => segment.key === key)
@@ -170,12 +124,8 @@ export default function GlobalTrendsScreen() {
         >
           <ValeriaHeader
             compact
-            showBack
             title="Global Trends"
             subtitle="Meta snapshot, tier list, and game shape"
-            {...manageAccountHeaderProps}
-            onRightPress={openAccountActions}
-            rightDisabled={loggingOut}
           />
 
           <AnalyticsSegmentedControl
@@ -251,14 +201,6 @@ export default function GlobalTrendsScreen() {
             </>
           )}
         </ScrollView>
-
-        <ManageAccountModal
-          visible={accountMenuVisible}
-          title={manageAccountAlertCopy.title}
-          message={manageAccountAlertCopy.message}
-          actions={accountMenuActions}
-          onRequestClose={() => setAccountMenuVisible(false)}
-        />
       </View>
     </View>
   )

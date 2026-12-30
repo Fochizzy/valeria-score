@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, ImageBackground, ScrollView, Share, View } from 'react-native'
+import { AppState, ImageBackground, Pressable, ScrollView, Share, Text, View } from 'react-native'
 import { useLocalSearchParams, router } from 'expo-router'
 import { useFocusEffect } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -8,7 +8,6 @@ import CompareScoresCard from '../components/CompareScoresCard'
 import CompareStatsRow from '../components/CompareStatsRow'
 import CompareStatusStack from '../components/CompareStatusStack'
 import FinishTiebreakModal from '../components/FinishTiebreakModal'
-import ManageAccountModal from '../components/ManageAccountModal'
 import SessionContextStrip from '../components/SessionContextStrip'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { compareScreenStyles as styles } from '../components/compare-screen-styles'
@@ -31,13 +30,6 @@ import {
 import { copyJoinCodeWithFeedback } from '../lib/copy-join-code-client'
 import { deleteOwnedGame } from '../lib/manage'
 import { notifyGameFinished } from '../lib/notifications'
-import {
-  buildManageAccountMenuActions,
-  manageAccountAlertCopy,
-  manageAccountHeaderProps,
-  type ManageAccountModalAction,
-} from '../lib/manage-account-menu'
-import { logoutAndClearActiveSessionState } from '../lib/logout'
 import { buildDangerFlowCopy } from '../lib/p3-feedback'
 import {
   shouldAutoRouteToVictoryOnLock,
@@ -87,8 +79,6 @@ export default function CompareScreen() {
   const [loading, setLoading] = useState(true)
   const [sharing, setSharing] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
-  const [accountMenuVisible, setAccountMenuVisible] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [livePulse, setLivePulse] = useState(false)
   const [isCreator, setIsCreator] = useState(false)
@@ -245,10 +235,6 @@ export default function CompareScreen() {
     [clearCompareState, effectiveSessionId]
   )
 
-  const handleCreateSession = useCallback(() => {
-    router.replace('/create-session')
-  }, [])
-
   const goToPlayerStats = useCallback(() => {
     router.push('/player-stats')
   }, [])
@@ -263,10 +249,6 @@ export default function CompareScreen() {
 
   const goToSoloStats = useCallback(() => {
     router.push('/solo-stats' as never)
-  }, [])
-
-  const goToManageData = useCallback(() => {
-    router.push('/manage-data')
   }, [])
 
   const addGuest = useCallback(() => {
@@ -411,21 +393,6 @@ export default function CompareScreen() {
     },
     [effectiveSessionId, fetchScores, isCreator]
   )
-
-  const handleLogout = useCallback(async () => {
-    try {
-      setLoggingOut(true)
-      await logoutAndClearActiveSessionState({
-        signOut: () => supabase.auth.signOut(),
-        clearActiveSessionState,
-      })
-      router.replace('/')
-    } catch (err: any) {
-      Alert.alert('Logout failed', err?.message ?? 'Unknown error')
-    } finally {
-      setLoggingOut(false)
-    }
-  }, [])
 
   const deleteSession = useCallback(async () => {
     if (!effectiveSessionId) return
@@ -714,39 +681,6 @@ export default function CompareScreen() {
     }
   }, [scores])
 
-  const accountMenuActions = useMemo<ManageAccountModalAction[]>(
-    () =>
-      buildManageAccountMenuActions({
-        includeDeleteSession: isCreator,
-      }).map((action) => {
-        switch (action.id) {
-          case 'manageData':
-            return { ...action, onPress: goToManageData }
-          case 'newSession':
-            return { ...action, onPress: handleCreateSession }
-          case 'logout':
-            return { ...action, onPress: handleLogout }
-          case 'deleteSession':
-            return { ...action, onPress: deleteSession }
-          case 'cancel':
-            return { ...action }
-          default:
-            return action
-        }
-      }),
-    [
-      deleteSession,
-      goToManageData,
-      handleCreateSession,
-      handleLogout,
-      isCreator,
-    ]
-  )
-
-  const openAccountActions = useCallback(() => {
-    setAccountMenuVisible(true)
-  }, [])
-
   const contextItems = useMemo(
     () =>
       buildCompareSessionContextItems({
@@ -786,12 +720,8 @@ export default function CompareScreen() {
         >
           <ValeriaHeader
             compact
-            showBack
             title="Compare Scores"
             subtitle="Live session standings"
-            {...manageAccountHeaderProps}
-            onRightPress={openAccountActions}
-            rightDisabled={loggingOut || deleting}
           />
 
           <SessionContextStrip items={contextItems} />
@@ -846,15 +776,25 @@ export default function CompareScreen() {
             onPressGlobalTrends={goToGlobalTrends}
             onPressSoloStats={goToSoloStats}
           />
-        </ScrollView>
 
-        <ManageAccountModal
-          visible={accountMenuVisible}
-          title={manageAccountAlertCopy.title}
-          message={manageAccountAlertCopy.message}
-          actions={accountMenuActions}
-          onRequestClose={() => setAccountMenuVisible(false)}
-        />
+          {isCreator ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.dangerButton,
+                deleting && styles.ghostedButton,
+                pressed && styles.buttonPressed,
+              ]}
+              disabled={deleting}
+              onPress={() => {
+                void deleteSession()
+              }}
+            >
+              <Text style={styles.dangerButtonText}>
+                {deleting ? 'Deleting Session...' : 'Delete Session'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
 
         <FinishTiebreakModal
           visible={tiebreakVisible}

@@ -21,12 +21,10 @@ import DukeLeaderboardSection from '../components/DukeLeaderboardSection'
 import PlayerCategoryBreakdownCard from '../components/PlayerCategoryBreakdownCard'
 import DukeStatsHeroCard from '../components/DukeStatsHeroCard'
 import DukeVolatilityCard from '../components/DukeVolatilityCard'
-import ManageAccountModal from '../components/ManageAccountModal'
 import PlayerCountFilterChips from '../components/PlayerCountFilterChips'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { playerStatsSurface } from '../constants/analyticsPageSurface'
 import { theme } from '../constants/theme'
-import { Alert } from '../lib/themed-alert'
 import {
   analyticsRouteHrefByKey,
   buildAnalyticsRouteToggleSegments,
@@ -46,12 +44,7 @@ import {
   type RawGlobalGameMarginRow,
   type RawGlobalInputProfileRow,
 } from '../lib/duke-input-analytics'
-import {
-  buildBoundManageAccountMenuActions,
-  manageAccountAlertCopy,
-} from '../lib/manage-account-menu'
 import { getBottomNavClearance } from '../lib/bottom-nav-layout'
-import { logoutAndClearActiveSessionState } from '../lib/logout'
 import {
   buildProtectedAnalyticsAccessState,
   resolveProtectedAnalyticsViewerUserId,
@@ -62,7 +55,6 @@ import { buildDukeBreakdownInsights } from '../lib/duke-breakdown-insights'
 import { loadDukeCategoryStats } from '../lib/duke-category-stats-fetch'
 import type { PlayerCountFilter } from '../lib/player-count-filter'
 import type { PlayerCategoryStats } from '../lib/score-category-breakdown'
-import { clearActiveSessionState } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
 
 type DukeStatsTab = 'leaderboard' | 'breakdown' | 'selected' | 'global'
@@ -98,7 +90,6 @@ export default function DukeStatsScreen() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [loadError, setLoadError] = useState('')
-  const [accountMenuVisible, setAccountMenuVisible] = useState(false)
   const [selectedDukeSlug, setSelectedDukeSlug] = useState<string | null>(null)
   const [detailRows, setDetailRows] = useState<DukeInputProfileRow[]>([])
   const [globalRows, setGlobalRows] = useState<DukeInputProfileRow[]>([])
@@ -410,32 +401,6 @@ export default function DukeStatsScreen() {
       { key: 'global', label: 'Across Games' },
     ]
   }, [screenState.filteredRows.length, screenState.selectedRow?.duke_name])
-  const handleLogout = useCallback(async () => {
-    try {
-      await logoutAndClearActiveSessionState({
-        signOut: () => supabase.auth.signOut(),
-        clearActiveSessionState,
-      })
-      router.replace('/')
-    } catch (err: any) {
-      Alert.alert('Logout failed', err?.message ?? 'Unknown error')
-    }
-  }, [])
-  const accountMenuActions = useMemo(
-    () =>
-      buildBoundManageAccountMenuActions({
-        onManageData: () => router.push('/manage-data'),
-        onNewSession: () => router.replace('/create-session'),
-        onDukeStatistics: () => router.push('/duke-stats'),
-        onPlayerStatistics: () => router.push('/player-stats'),
-        onGlobalTrends: () => router.push('/global-trends'),
-        onSoloStatistics: () => router.push('/solo-stats' as never),
-        onLogout: () => {
-          void handleLogout()
-        },
-      }),
-    [handleLogout]
-  )
   const handleAnalyticsRouteChange = useCallback(
     (key: string) => {
       const nextSegment = analyticsRouteSegments.find((segment) => segment.key === key)
@@ -689,14 +654,6 @@ export default function DukeStatsScreen() {
             </>
           )}
         </ScrollView>
-
-        <ManageAccountModal
-          visible={accountMenuVisible}
-          title={manageAccountAlertCopy.title}
-          message={manageAccountAlertCopy.message}
-          actions={accountMenuActions}
-          onRequestClose={() => setAccountMenuVisible(false)}
-        />
       </View>
     </View>
   )

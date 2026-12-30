@@ -354,7 +354,6 @@ export default function VictoryScreen() {
         >
           <ValeriaHeader
             compact
-            showBack
             title="Victory"
             subtitle="Final standings"
           />

@@ -17,5 +17,3 @@ export function shouldShowBottomNav(pathname: string) {
   if (!pathname || pathname === '/') return false
   return !PATHS_WITHOUT_BOTTOM_NAV.some((blocked) => pathname.startsWith(blocked))
 }
-
-export const shouldShowTopNav = shouldShowBottomNav

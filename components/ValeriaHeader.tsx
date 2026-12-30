@@ -1,58 +1,19 @@
 import { Image, StyleSheet, Text, View } from 'react-native'
-import { type Href } from 'expo-router'
 import { theme } from '../constants/theme'
 
 const logo = require('../assets/valeria_logo.png')
 
-type RightButtonVariant = 'default' | 'tall'
-
-// Back-compat prop bag — most pages still pass these. The top nav now renders
-// the back arrow and the manage-account pill, so we silently ignore them.
+// Presentational only: logo, title, subtitle. Navigation lives elsewhere —
+// BottomNav on the routes that show it, and an explicit in-page control on the
+// ones that don't (see victory and game-recap).
 type Props = {
   title?: string
   subtitle?: string
-  showBack?: boolean
-  onBackPress?: () => void
-  backDisabled?: boolean
-  backFallbackHref?: Href
   compact?: boolean
   showLogo?: boolean
-  rightLabel?: string
-  onRightPress?: () => void
-  rightDisabled?: boolean
-  rightLabelLines?: number
-  rightSlotWidth?: number
-  rightButtonVariant?: RightButtonVariant
 }
 
-export default function ValeriaHeader({
-  title,
-  subtitle,
-  compact = false,
-  showLogo,
-  // The remaining props are accepted but unused — see comment above.
-  showBack: _showBack,
-  onBackPress: _onBackPress,
-  backDisabled: _backDisabled,
-  backFallbackHref: _backFallbackHref,
-  rightLabel: _rightLabel,
-  onRightPress: _onRightPress,
-  rightDisabled: _rightDisabled,
-  rightLabelLines: _rightLabelLines,
-  rightSlotWidth: _rightSlotWidth,
-  rightButtonVariant: _rightButtonVariant,
-}: Props) {
-  void _showBack
-  void _onBackPress
-  void _backDisabled
-  void _backFallbackHref
-  void _rightLabel
-  void _onRightPress
-  void _rightDisabled
-  void _rightLabelLines
-  void _rightSlotWidth
-  void _rightButtonVariant
-
+export default function ValeriaHeader({ title, subtitle, compact = false, showLogo }: Props) {
   const shouldShowLogo = showLogo ?? !compact
 
   return (

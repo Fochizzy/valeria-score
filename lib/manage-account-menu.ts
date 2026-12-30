@@ -44,14 +44,7 @@ export const manageAccountModalPalette = Object.freeze({
   text: '#64A8FF',
 })
 
-export const manageAccountHeaderProps = Object.freeze({
-  rightLabel: 'Navigation',
-  rightLabelLines: 2,
-  rightSlotWidth: 148,
-  rightButtonVariant: 'tall' as const,
-})
-
-export function buildManageAccountMenuActions(
+function buildManageAccountMenuActions(
   options: { includeDeleteSession?: boolean } = {}
 ): ManageAccountMenuAction[] {
   // Logout is intentionally last so the destructive action sits at the bottom

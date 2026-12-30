@@ -405,8 +405,6 @@ export default function GuestPlayerScreen() {
         >
           <ValeriaHeader
             compact
-            showBack
-            backFallbackHref={compareFallbackHref}
             title="Guest Player"
             subtitle="Find an existing shared guest or create a new one"
           />

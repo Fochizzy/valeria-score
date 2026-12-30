@@ -16,7 +16,6 @@ import DukeVsGlobalCard from '../components/DukeVsGlobalCard'
 import FinishDistributionCard from '../components/FinishDistributionCard'
 import FrequentOpponentsCard from '../components/FrequentOpponentsCard'
 import HeadToHeadCard from '../components/HeadToHeadCard'
-import ManageAccountModal from '../components/ManageAccountModal'
 import PercentileGroupCard from '../components/PercentileGroupCard'
 import PlayerCountFilterChips from '../components/PlayerCountFilterChips'
 import PlayerLeaderboardSection from '../components/PlayerLeaderboardSection'
@@ -25,19 +24,12 @@ import PlayerCategoryBreakdownCard from '../components/PlayerCategoryBreakdownCa
 import PlayerStatsHeroCard from '../components/PlayerStatsHeroCard'
 import { playerStatsSurface } from '../constants/analyticsPageSurface'
 import { theme } from '../constants/theme'
-import { Alert } from '../lib/themed-alert'
 import { cards } from '../data/cards'
 import {
   analyticsRouteHrefByKey,
   buildAnalyticsRouteToggleSegments,
 } from '../lib/analytics-route-toggle'
 import { filterDukesByQuery } from '../lib/duke-search'
-import {
-  buildBoundManageAccountMenuActions,
-  manageAccountAlertCopy,
-  manageAccountHeaderProps,
-} from '../lib/manage-account-menu'
-import { logoutAndClearActiveSessionState } from '../lib/logout'
 import { loadFrequentOpponents } from '../lib/frequent-opponents-fetch'
 import type { FrequentOpponent } from '../lib/frequent-opponents'
 import { loadPlayerExtras, type PlayerExtras } from '../lib/player-extras-fetch'
@@ -71,7 +63,6 @@ import type { PlayerCategoryStats } from '../lib/score-category-breakdown'
 import {
   deriveSelectedPlayerInsights,
 } from '../lib/player-stats-insights'
-import { clearActiveSessionState } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
 import ValeriaHeader from '../components/ValeriaHeader'
 
@@ -103,8 +94,6 @@ export default function PlayerStatsScreen() {
   const screenScrollRef = useRef<ScrollView | null>(null)
   const didDefaultSelectRef = useRef(false)
   const [selectedPlayerKey, setSelectedPlayerKey] = useState<string | null>(null)
-  const [accountMenuVisible, setAccountMenuVisible] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
   const [viewerUserId, setViewerUserId] = useState<string | null | undefined>(undefined)
   const didLoadOnceRef = useRef(false)
   const requestedPlayerKey =
@@ -477,39 +466,6 @@ export default function PlayerStatsScreen() {
 
     handleApplyDukeFilter(nextMatch.slug)
   }, [dukeQuery, dukeSearchResults, handleApplyDukeFilter])
-  const handleLogout = useCallback(async () => {
-    try {
-      setLoggingOut(true)
-      await logoutAndClearActiveSessionState({
-        signOut: () => supabase.auth.signOut(),
-        clearActiveSessionState,
-      })
-      router.replace('/')
-    } catch (err: any) {
-      Alert.alert('Logout failed', err?.message ?? 'Unknown error')
-    } finally {
-      setLoggingOut(false)
-    }
-  }, [])
-  const accountMenuActions = useMemo(
-    () =>
-      buildBoundManageAccountMenuActions({
-        onManageData: () => router.push('/manage-data'),
-        onNewSession: () => router.replace('/create-session'),
-        onDukeStatistics: () => router.push('/duke-stats'),
-        onPlayerStatistics: () => router.push('/player-stats'),
-        onGlobalTrends: () => router.push('/global-trends'),
-        onSoloStatistics: () => router.push('/solo-stats' as never),
-        onLogout: () => {
-          void handleLogout()
-        },
-      }),
-    [handleLogout]
-  )
-  const openAccountActions = useCallback(() => {
-    setAccountMenuVisible(true)
-  }, [])
-
   const scrollToSelectedStats = useCallback(() => {
     const target = selectedStatsAnchorY
     if (target === null) return
@@ -570,12 +526,8 @@ export default function PlayerStatsScreen() {
         >
           <ValeriaHeader
             compact
-            showBack
             title="Player Stats"
             subtitle="Global leaderboard + duke breakdown"
-            {...manageAccountHeaderProps}
-            onRightPress={openAccountActions}
-            rightDisabled={loggingOut}
           />
 
           <AnalyticsSegmentedControl
@@ -703,14 +655,6 @@ export default function PlayerStatsScreen() {
             </>
           )}
         </ScrollView>
-
-        <ManageAccountModal
-          visible={accountMenuVisible}
-          title={manageAccountAlertCopy.title}
-          message={manageAccountAlertCopy.message}
-          actions={accountMenuActions}
-          onRequestClose={() => setAccountMenuVisible(false)}
-        />
       </View>
     </View>
   )

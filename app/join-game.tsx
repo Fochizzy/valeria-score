@@ -81,7 +81,6 @@ export default function JoinGameScreen() {
         >
           <ValeriaHeader
             compact
-            showBack
             title="Join Game"
             subtitle="Paste a 6-character code"
           />

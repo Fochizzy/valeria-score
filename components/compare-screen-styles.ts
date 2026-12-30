@@ -636,4 +636,22 @@ export const compareScreenStyles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
+
+  dangerButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 160, 184, 0.42)',
+    backgroundColor: 'rgba(92, 36, 57, 0.44)',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 16,
+  },
+
+  dangerButtonText: {
+    color: '#FFD6DF',
+    fontSize: 13,
+    fontWeight: '900',
+  },
 })
