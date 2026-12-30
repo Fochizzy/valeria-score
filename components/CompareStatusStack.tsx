@@ -11,7 +11,6 @@ type Props = {
   hasScores: boolean
   loading: boolean
   didLoadOnce: boolean
-  deleting: boolean
   onRetry: () => void
 }
 
@@ -22,7 +21,6 @@ export default function CompareStatusStack({
   hasScores,
   loading,
   didLoadOnce,
-  deleting,
   onRetry,
 }: Props) {
   return (
@@ -81,14 +79,6 @@ export default function CompareStatusStack({
         </View>
       ) : null}
 
-      {deleting ? (
-        <View style={styles.statusCard}>
-          <Text style={styles.statusTitle}>Deleting session...</Text>
-          <Text style={styles.statusText}>
-            Removing scores, players, and session record.
-          </Text>
-        </View>
-      ) : null}
     </>
   )
 }

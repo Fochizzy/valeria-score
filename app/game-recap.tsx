@@ -181,7 +181,7 @@ export default function GameRecapScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <ValeriaHeader compact showBack title="Game Recap" subtitle="Final scoring breakdown" />
+          <ValeriaHeader compact title="Game Recap" subtitle="Final scoring breakdown" />
 
           {loading ? (
             <View style={styles.statusCard}>

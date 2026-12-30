@@ -12,7 +12,6 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import FrequentOpponentsCard from '../components/FrequentOpponentsCard'
-import ManageAccountModal from '../components/ManageAccountModal'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { theme } from '../constants/theme'
 import { Alert } from '../lib/themed-alert'
@@ -21,13 +20,6 @@ import { formatDukeName } from '../lib/duke-names'
 import { loadFrequentOpponents } from '../lib/frequent-opponents-fetch'
 import type { FrequentOpponent } from '../lib/frequent-opponents'
 import { getGuestProfileLabels } from '../lib/guest-profile-identity'
-import { logoutAndClearActiveSessionState } from '../lib/logout'
-import {
-  buildManageAccountMenuActions,
-  manageAccountAlertCopy,
-  manageAccountHeaderProps,
-  type ManageAccountModalAction,
-} from '../lib/manage-account-menu'
 import {
   createEmptyProfileDashboard,
   resolveProfileDashboard,
@@ -38,7 +30,7 @@ import { buildPlayerCategoryInsights, type CategoryInsight } from '../lib/catego
 import { loadPlayerCategoryStats } from '../lib/player-category-fetch'
 import { buildProtectedAnalyticsAccessState } from '../lib/protected-analytics-access'
 import { getMyActiveTables, type InProgressSession } from '../lib/create-session'
-import { clearActiveSessionState, setActiveJoinCode, setActiveSessionId } from '../lib/sessions'
+import { setActiveJoinCode, setActiveSessionId } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
 
 const pageSurface = {
@@ -179,8 +171,6 @@ export default function ProfileScreen() {
   const [dashboard, setDashboard] = useState<ProfileDashboard>(createEmptyProfileDashboard())
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
-  const [accountMenuVisible, setAccountMenuVisible] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [viewerUserId, setViewerUserId] = useState<string | null | undefined>(undefined)
   const [categoryInsights, setCategoryInsights] = useState<CategoryInsight[]>([])
@@ -358,52 +348,6 @@ export default function ProfileScreen() {
     void refreshFrequentOpponents()
   }, [refreshFrequentOpponents])
 
-  const handleLogout = useCallback(async () => {
-    try {
-      setLoggingOut(true)
-      await logoutAndClearActiveSessionState({
-        signOut: () => supabase.auth.signOut(),
-        clearActiveSessionState,
-      })
-      router.replace('/')
-    } catch (err: any) {
-      Alert.alert('Logout failed', err?.message ?? 'Unknown error')
-    } finally {
-      setLoggingOut(false)
-    }
-  }, [])
-
-  const accountMenuActions: ManageAccountModalAction[] = buildManageAccountMenuActions().map(
-    (action) => {
-      switch (action.id) {
-        case 'manageData':
-          return {
-            ...action,
-            onPress: () => router.push('/manage-data'),
-          }
-        case 'newSession':
-          return {
-            ...action,
-            onPress: () => router.replace('/create-session'),
-          }
-        case 'logout':
-          return { ...action, onPress: handleLogout }
-        case 'deleteSession':
-          return {
-            ...action,
-          }
-        case 'cancel':
-          return { ...action }
-        default:
-          return action
-      }
-    }
-  )
-
-  const openAccountActions = useCallback(() => {
-    setAccountMenuVisible(true)
-  }, [])
-
   const openGuestProfile = useCallback((guest: GuestProfile) => {
     const labels = getGuestProfileLabels(guest.display_name, guest.public_player_id)
 
@@ -484,11 +428,7 @@ export default function ProfileScreen() {
         >
           <ValeriaHeader
             compact
-            showBack
             title={activeDisplayName}
-            {...manageAccountHeaderProps}
-            onRightPress={openAccountActions}
-            rightDisabled={loggingOut}
           />
 
           {accessState && !accessState.canLoad ? (
@@ -1041,14 +981,6 @@ export default function ProfileScreen() {
             </>
           )}
         </ScrollView>
-
-        <ManageAccountModal
-          visible={accountMenuVisible}
-          title={manageAccountAlertCopy.title}
-          message={manageAccountAlertCopy.message}
-          actions={accountMenuActions}
-          onRequestClose={() => setAccountMenuVisible(false)}
-        />
       </View>
     </View>
   )

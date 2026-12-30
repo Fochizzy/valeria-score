@@ -12,7 +12,6 @@ import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import AnalyticsSegmentedControl from '../components/AnalyticsSegmentedControl'
-import ManageAccountModal from '../components/ManageAccountModal'
 import PlayerCategoryBreakdownCard from '../components/PlayerCategoryBreakdownCard'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { playerStatsSurface } from '../constants/analyticsPageSurface'
@@ -23,17 +22,10 @@ import {
 } from '../lib/analytics-route-toggle'
 import { getBottomNavClearance } from '../lib/bottom-nav-layout'
 import { formatDukeName } from '../lib/duke-names'
-import { logoutAndClearActiveSessionState } from '../lib/logout'
-import {
-  buildBoundManageAccountMenuActions,
-  manageAccountAlertCopy,
-  manageAccountHeaderProps,
-} from '../lib/manage-account-menu'
 import {
   buildProtectedAnalyticsAccessState,
   resolveProtectedAnalyticsViewerUserId,
 } from '../lib/protected-analytics-access'
-import { clearActiveSessionState } from '../lib/sessions'
 import {
   loadSoloStatsBundle,
   type SoloConditionSummaryRow,
@@ -45,7 +37,6 @@ import {
   type SoloVictoryCondition,
 } from '../lib/solo-mode'
 import { supabase } from '../lib/supabase'
-import { Alert } from '../lib/themed-alert'
 
 type InsightRow = {
   label: string
@@ -430,8 +421,6 @@ export default function SoloStatsScreen() {
   const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [expandedMatchupKey, setExpandedMatchupKey] = useState<MatchupExpansionId>(null)
-  const [accountMenuVisible, setAccountMenuVisible] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
   const [viewerUserId, setViewerUserId] = useState<string | null | undefined>(undefined)
 
   const accessState = useMemo(
@@ -485,37 +474,6 @@ export default function SoloStatsScreen() {
       setRefreshing(false)
     }
   }, [load])
-
-  const handleLogout = useCallback(async () => {
-    try {
-      setLoggingOut(true)
-      await logoutAndClearActiveSessionState({
-        signOut: () => supabase.auth.signOut(),
-        clearActiveSessionState,
-      })
-      router.replace('/')
-    } catch (err: any) {
-      Alert.alert('Logout failed', err?.message ?? 'Unknown error')
-    } finally {
-      setLoggingOut(false)
-    }
-  }, [])
-
-  const accountMenuActions = useMemo(
-    () =>
-      buildBoundManageAccountMenuActions({
-        onManageData: () => router.push('/manage-data'),
-        onNewSession: () => router.replace('/create-session'),
-        onDukeStatistics: () => router.push('/duke-stats'),
-        onPlayerStatistics: () => router.push('/player-stats'),
-        onGlobalTrends: () => router.push('/global-trends'),
-        onSoloStatistics: () => router.push('/solo-stats' as never),
-        onLogout: () => {
-          void handleLogout()
-        },
-      }),
-    [handleLogout]
-  )
 
   const handleAnalyticsRouteChange = useCallback(
     (key: string) => {
@@ -583,12 +541,8 @@ export default function SoloStatsScreen() {
         >
           <ValeriaHeader
             compact
-            showBack
             title="Solo Statistics"
             subtitle="Separate solo win-loss trends, matchups, and scoring patterns"
-            {...manageAccountHeaderProps}
-            onRightPress={() => setAccountMenuVisible(true)}
-            rightDisabled={loggingOut}
           />
 
           <AnalyticsSegmentedControl
@@ -704,14 +658,6 @@ export default function SoloStatsScreen() {
             </>
           )}
         </ScrollView>
-
-        <ManageAccountModal
-          visible={accountMenuVisible}
-          title={manageAccountAlertCopy.title}
-          message={manageAccountAlertCopy.message}
-          actions={accountMenuActions}
-          onRequestClose={() => setAccountMenuVisible(false)}
-        />
       </View>
     </View>
   )
