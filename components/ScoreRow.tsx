@@ -27,6 +27,7 @@ type Props = {
   onChange: (value: number) => void
   icon: ImageSourcePropType
   disabled?: boolean
+  readOnly?: boolean
 }
 
 const HOLD_START_DELAY = 350
@@ -93,8 +94,10 @@ export function ScoreRow({
   value,
   onChange,
   icon,
-  disabled = false,
+  disabled: disabledByScreen = false,
+  readOnly = false,
 }: Props) {
+  const disabled = disabledByScreen || readOnly
   const startTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const repeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const holdingRef = useRef(false)
@@ -228,6 +231,7 @@ export function ScoreRow({
             source={scoreIcons.gold}
             style={styles.formulaIcon}
             resizeMode="contain"
+            resizeMethod="resize"
           />
         </View>
 
@@ -237,6 +241,7 @@ export function ScoreRow({
           source={scoreIcons.fight}
           style={styles.formulaIcon}
           resizeMode="contain"
+          resizeMethod="resize"
         />
 
         <Text style={styles.formulaSymbol}>+</Text>
@@ -245,6 +250,7 @@ export function ScoreRow({
           source={scoreIcons.magic}
           style={styles.formulaIcon}
           resizeMode="contain"
+          resizeMethod="resize"
         />
 
         <Text style={styles.formulaDivider}>{RESOURCE_FORMULA_DIVIDER}</Text>
@@ -279,10 +285,10 @@ export function ScoreRow({
   const showStackedMultiplier = !layout.resourceFormula && !layout.plainRuleText
 
   return (
-    <View style={[styles.row, disabled && styles.rowDisabled]}>
-      <View style={styles.left}>
+    <View style={[styles.row, disabled && !readOnly && styles.rowDisabled]}>
+      <View style={[styles.left, layout.resourceFormula && styles.resourceLeft]}>
         <View style={styles.iconWrap}>
-          <Image source={icon} style={styles.icon} resizeMode="contain" />
+          <Image source={icon} style={styles.icon} resizeMode="contain" resizeMethod="resize" />
         </View>
 
         <View style={[styles.meta, layout.hideLabel && styles.centeredMeta]}>
@@ -291,7 +297,7 @@ export function ScoreRow({
               <View style={styles.labelRow}>
                 <Text
                   style={styles.label}
-                  numberOfLines={1}
+                  numberOfLines={2}
                   adjustsFontSizeToFit
                   minimumFontScale={0.88}
                 >
@@ -313,9 +319,13 @@ export function ScoreRow({
         </View>
       </View>
 
-      <View style={[styles.stepper, disabled && styles.disabledButton]}>
+      <View style={[styles.stepper, disabled && !readOnly && styles.disabledButton]}>
         <Pressable
-          style={({ pressed }) => [styles.stepperCell, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.stepperCell,
+            readOnly && styles.disabledButton,
+            pressed && styles.pressed,
+          ]}
           onPress={() => handlePress(-1)}
           onPressIn={() => startHold(-1)}
           onPressOut={endHold}
@@ -357,7 +367,11 @@ export function ScoreRow({
         <View style={styles.stepperDivider} />
 
         <Pressable
-          style={({ pressed }) => [styles.stepperCell, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.stepperCell,
+            readOnly && styles.disabledButton,
+            pressed && styles.pressed,
+          ]}
           onPress={() => handlePress(1)}
           onPressIn={() => startHold(1)}
           onPressOut={endHold}
@@ -376,8 +390,10 @@ export function ScoreRow({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    rowGap: 4,
     backgroundColor: theme.colors.surface,
     borderRadius: 18,
     borderWidth: 1,
@@ -392,11 +408,16 @@ const styles = StyleSheet.create({
   },
 
   left: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 156,
     flexDirection: 'row',
     alignItems: 'center',
     minWidth: 0,
     paddingRight: 10,
+  },
+
+  resourceLeft: {
+    flexBasis: 194,
   },
 
   iconWrap: {
@@ -525,7 +546,9 @@ const styles = StyleSheet.create({
 
   stepper: {
     flexDirection: 'row',
+    flexShrink: 0,
     alignItems: 'stretch',
+    marginLeft: 'auto',
     height: 38,
     borderRadius: 12,
     borderWidth: 1,
@@ -541,7 +564,7 @@ const styles = StyleSheet.create({
   },
 
   stepperValueCell: {
-    minWidth: 52,
+    width: 60,
     paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
@@ -566,7 +589,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '900',
     textAlign: 'center',
-    minWidth: 36,
+    width: '100%',
+    minWidth: 0,
     padding: 0,
     margin: 0,
     height: 24,

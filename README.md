@@ -53,6 +53,23 @@ Copy `.env.example` to `.env` and fill in the Supabase project values before
 running. The `android/` folder is generated (gitignored); EAS builds prebuild
 from `app.json`, so config changes belong there, not in native files.
 
+### Disk and bundle maintenance
+
+```bash
+npm run audit:bloat                   # report generated folders, assets and dependency references
+npm run audit:bloat -- --export-only  # report the current web export footprint
+```
+
+On Windows, in a PowerShell session whose execution policy allows local scripts,
+run `./scripts/cleanup-native-builds.ps1` to preview generated Android intermediates
+in the main checkout's installed packages. After closing Android build tools,
+run `./scripts/cleanup-native-builds.ps1 -Apply` to remove those intermediates. Gradle can
+rebuild them; the next native build may take longer. The command does not
+remove package installations, web exports, assets, Git worktrees, or source.
+CI reports the size of each successful web export for future comparison. Local
+`dist/` measurements can include native OTA exports and source maps if those
+are present; they are not equivalent to the end-user download size.
+
 ## Builds and releases
 
 ```bash

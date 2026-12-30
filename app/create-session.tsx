@@ -12,9 +12,11 @@ import {
 } from 'react-native'
 import { router } from 'expo-router'
 import { useFocusEffect } from '@react-navigation/native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import JoinQrModal from '../components/JoinQrModal'
+import { getBottomNavClearance } from '../lib/bottom-nav-layout'
 import { copyJoinCodeWithFeedback } from '../lib/copy-join-code-client'
 import { logoutAndClearActiveSessionState } from '../lib/logout'
 import { supabase } from '../lib/supabase'
@@ -58,16 +60,6 @@ const pageSurface = {
   inset: 'rgba(18, 24, 43, 0.66)',
 }
 
-const GAME_HUB_LINKS: readonly {
-  label: string
-  route: '/player-stats' | '/duke-stats' | '/manage-data' | '/solo-stats'
-}[] = [
-  { label: 'Player Stats', route: '/player-stats' as const },
-  { label: 'Duke Stats', route: '/duke-stats' as const },
-  { label: 'Recent Recaps', route: '/manage-data' as const },
-  { label: 'Solo Stats', route: '/solo-stats' as const },
-] as const
-
 function formatDate(value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Recently'
@@ -94,6 +86,7 @@ function getSavedSeatCount(session: InProgressSession) {
 }
 
 export default function CreateSessionScreen() {
+  const insets = useSafeAreaInsets()
   const [creating, setCreating] = useState(false)
   const [loadingSessions, setLoadingSessions] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -191,10 +184,6 @@ export default function CreateSessionScreen() {
   const handleCopyJoinCode = useCallback(async (joinCode: string | null) => {
     await copyJoinCodeWithFeedback(joinCode)
   }, [])
-
-  function handleRoutePress(route: (typeof GAME_HUB_LINKS)[number]['route'] | '/profile') {
-    router.push(route)
-  }
 
   function handleNestedPress(event: GestureResponderEvent) {
     event.stopPropagation()
@@ -873,33 +862,10 @@ export default function CreateSessionScreen() {
             </View>
           ) : null}
 
-          <Pressable
-            style={({ pressed }) => [styles.profileRibbon, pressed && styles.pressed]}
-            onPress={() => handleRoutePress('/profile')}
-          >
-            <View style={styles.profileRibbonCopy}>
-              <Text style={styles.profileRibbonTitle}>Profile</Text>
-              <Text style={styles.profileRibbonBody}>
-                Recent recaps, personal history, and your player snapshot live here.
-              </Text>
-            </View>
-            <Text style={styles.profileRibbonCta}>Open Profile</Text>
-          </Pressable>
-
-          <View style={styles.routeLinkGrid}>
-            {GAME_HUB_LINKS.map((link) => (
-              <Pressable
-                key={link.route}
-                style={({ pressed }) => [
-                  styles.routeLinkButton,
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => handleRoutePress(link.route)}
-              >
-                <Text style={styles.routeLinkButtonText}>{link.label}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <View
+            accessible={false}
+            style={{ flexShrink: 0, height: getBottomNavClearance(insets.bottom) }}
+          />
         </ScrollView>
       </View>
 
@@ -933,9 +899,8 @@ const styles = StyleSheet.create({
   },
 
   content: {
-    padding: 6,
+    paddingHorizontal: 6,
     paddingTop: 2,
-    paddingBottom: 20,
   },
 
   currentTableCard: {
@@ -1396,74 +1361,6 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     fontSize: 13,
     fontWeight: '800',
-  },
-
-  profileRibbon: {
-    backgroundColor: pageSurface.panelAlt,
-    borderRadius: theme.radius.xl,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 14,
-    marginBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    ...theme.shadow.card,
-  },
-
-  profileRibbonCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-
-  profileRibbonTitle: {
-    color: theme.colors.text,
-    fontSize: 16,
-    fontWeight: '900',
-    marginBottom: 6,
-  },
-
-  profileRibbonBody: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: '700',
-  },
-
-  profileRibbonCta: {
-    color: theme.colors.accent,
-    fontSize: 12,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-
-  routeLinkGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-
-  routeLinkButton: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    minHeight: 58,
-    backgroundColor: pageSurface.panelRaised,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  routeLinkButtonText: {
-    color: theme.colors.text,
-    fontSize: 14,
-    fontWeight: '900',
-    textAlign: 'center',
   },
 
   statePill: {

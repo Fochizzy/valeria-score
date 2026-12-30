@@ -110,8 +110,11 @@ Three caveats:
 
 ## OTA updates (EAS Update) — ready now
 
-Builds are pinned to `runtimeVersion` `1.0.0` with channels
-`development` / `preview` / `production` (see `eas.json`).
+The next native builds target `runtimeVersion` `1.0.1` with channels
+`development` / `preview` / `production` (see `eas.json`). Existing `1.0.0`
+installs remain on their current runtime. The dependency cleanup removed
+unreferenced native modules (`expo-image`, `expo-symbols`, `expo-web-browser`),
+so ship a full store build before using OTA updates for the new runtime.
 
 Ship a JS-only fix to production installs without a Play review:
 

@@ -40,6 +40,7 @@ import {
   sanitizeSoloInputsForRole,
   validateSoloGameSetup,
   type SoloDraft,
+  type SoloResolution,
   type SoloSideRole,
 } from '../lib/solo-mode'
 import { getRuleText, calculateTotalScore } from '../lib/scoring'
@@ -76,29 +77,14 @@ function findDukeBySlug(slug: string | null): DukeCard | null {
   return cards.find((card) => card.slug === slug) ?? null
 }
 
-function summarizeVictoryOutcomeText(draft: SoloDraft) {
-  const playerInputs = sanitizeSoloInputsForRole('player', draft.player.inputs)
-  const darkLordInputs = sanitizeSoloInputsForRole('dark_lord', draft.darkLord.inputs)
+function summarizeVictoryOutcomeText(resolution?: SoloResolution) {
+  if (!resolution) return ''
 
-  if (!draft.victoryCondition) {
-    return ''
-  }
-
-  const outcome = resolveSoloOutcome({
-    victoryCondition: draft.victoryCondition,
-    playerTotal: findDukeBySlug(draft.player.dukeSlug)
-      ? calculateTotalScore(findDukeBySlug(draft.player.dukeSlug) as DukeCard, playerInputs)
-      : 0,
-    darkLordTotal: findDukeBySlug(draft.darkLord.dukeSlug)
-      ? calculateTotalScore(findDukeBySlug(draft.darkLord.dukeSlug) as DukeCard, darkLordInputs)
-      : 0,
-  })
-
-  if (outcome.resolution === 'player_auto') {
+  if (resolution === 'player_auto') {
     return 'Automatic player victory. Scoring and duke selection are optional, but the result will not finalize until you save.'
   }
 
-  if (outcome.resolution === 'dark_lord_auto') {
+  if (resolution === 'dark_lord_auto') {
     return 'Automatic Dark Lord victory. Scoring and duke selection are optional, but the result will not finalize until you save.'
   }
 
@@ -150,7 +136,13 @@ function SoloSideCard({
     { title: 'Symbols', items: groupedStats.equipment },
     { title: 'Monster Symbols', items: groupedStats.monsterSymbols },
     { title: 'Counts', items: groupedStats.counts },
-    { title: 'Points on Cards', items: groupedStats.points },
+    {
+      title: 'Points on Cards',
+      items: groupedStats.points,
+      help: role === 'player'
+        ? 'Count printed points on your slain Monsters and built Domains.'
+        : 'Count printed points on all surviving Monsters and captured Domains. For Duke bonuses, use those cards and captured Citizens.',
+    },
   ].filter((group) => group.items.length > 0)
 
   return (
@@ -215,7 +207,7 @@ function SoloSideCard({
             onPress={onSelectDuke}
           >
             <Text style={styles.sideButtonText}>
-              {duke ? `Select ${role === 'player' ? 'Your' : 'Dark Lord'} Duke` : 'Select Duke'}
+              {duke ? 'Change Duke' : 'Select Duke'}
             </Text>
           </Pressable>
 
@@ -224,7 +216,7 @@ function SoloSideCard({
               ? 'Press and hold the duke portrait to change the selection.'
               : role === 'player'
               ? 'Choose the duke you played.'
-              : 'Choose the duke assigned to the Dark Lord.'}
+              : 'Reveal the randomly drawn Dark Lord Duke after tallying your score.'}
           </Text>
         </View>
       </View>
@@ -258,6 +250,8 @@ function SoloSideCard({
               <Text style={styles.groupTitle}>{group.title}</Text>
               <Text style={styles.groupCount}>{group.items.length}</Text>
             </View>
+
+            {group.help ? <Text style={styles.groupHelp}>{group.help}</Text> : null}
 
             <View style={styles.groupRows}>
               {group.items.map((stat) => (
@@ -404,10 +398,16 @@ export default function SoloScoreScreen() {
   }, [darkLordTotal, draft.victoryCondition, playerTotal])
 
   const activeVictoryCopy = getSoloVictoryConditionCopy(draft.victoryCondition)
-  const previewWinner = draft.savedWinner ?? currentOutcome?.winner ?? null
+  const setupValidation = validateSoloGameSetup({
+    victoryCondition: draft.victoryCondition,
+    playerDukeSlug: playerDuke?.slug,
+    darkLordDukeSlug: darkLordDuke?.slug,
+  })
+  const previewWinner = setupValidation.ok ? currentOutcome?.winner ?? null : null
+  const savedWinner = draft.savedWinner === previewWinner ? draft.savedWinner : null
   const immediateWinnerRibbon = currentOutcome && !currentOutcome.requiresScoring ? currentOutcome.winner : null
   const scoringRequired = currentOutcome?.requiresScoring ?? false
-  const summaryText = summarizeVictoryOutcomeText(draft)
+  const summaryText = summarizeVictoryOutcomeText(currentOutcome?.resolution)
 
   function markDraftDirty(updater: (current: SoloDraft) => SoloDraft) {
     setDraft((current) => {
@@ -447,11 +447,13 @@ export default function SoloScoreScreen() {
     try {
       await persistDraft()
       if (pathname === '/duke-select') {
+        const otherDuke = role === 'dark_lord' ? draft.player.dukeSlug : draft.darkLord.dukeSlug
         router.push({
           pathname,
           params: {
             returnTo: '/solo-score',
             soloRole: role,
+            excludedSoloDukeSlug: otherDuke ?? undefined,
             soloGameId,
             returnToken: nextReturnToken,
           },
@@ -476,20 +478,13 @@ export default function SoloScoreScreen() {
 
   async function handleEndGameAndSave() {
     if (!ready || !openedDraft || workingRef.current || confirmedSaved) return
-    const validation = {
-      victoryCondition: draft.victoryCondition,
-      playerDukeSlug: draft.player.dukeSlug,
-      darkLordDukeSlug: draft.darkLord.dukeSlug,
-    }
-
     if (!currentOutcome) {
       Alert.alert('Choose a victory condition', 'Pick how the solo game ended before saving it.')
       return
     }
 
-    const { ok, reason } = validateSoloGameSetup(validation)
-    if (!ok) {
-      Alert.alert('Finish setup', reason)
+    if (!setupValidation.ok) {
+      Alert.alert('Finish setup', setupValidation.reason)
       return
     }
 
@@ -653,7 +648,7 @@ export default function SoloScoreScreen() {
         total={playerTotal}
         scoringRequired={scoringRequired}
         previewWinner={previewWinner === 'player'}
-        showWinnerRibbon={draft.savedWinner === 'player' || immediateWinnerRibbon === 'player'}
+        showWinnerRibbon={savedWinner === 'player' || immediateWinnerRibbon === 'player'}
         onSelectDuke={() => {
           void persistDraftAndOpen('/duke-select', 'player')
         }}
@@ -671,7 +666,7 @@ export default function SoloScoreScreen() {
         total={darkLordTotal}
         scoringRequired={scoringRequired}
         previewWinner={previewWinner === 'dark_lord'}
-        showWinnerRibbon={draft.savedWinner === 'dark_lord' || immediateWinnerRibbon === 'dark_lord'}
+        showWinnerRibbon={savedWinner === 'dark_lord' || immediateWinnerRibbon === 'dark_lord'}
         onSelectDuke={() => {
           void persistDraftAndOpen('/duke-select', 'dark_lord')
         }}
@@ -697,7 +692,9 @@ export default function SoloScoreScreen() {
         </View>
 
         <Text style={styles.boardTotalsHint}>
-          {currentOutcome
+          {currentOutcome && !setupValidation.ok
+            ? setupValidation.reason
+            : currentOutcome
             ? currentOutcome.requiresScoring
               ? `Current result: ${currentOutcome.winner === 'player' ? 'Player wins' : 'Dark Lord wins'}`
               : `Current result: ${currentOutcome.winner === 'player' ? 'Player automatic victory' : 'Dark Lord automatic victory'}`
@@ -1069,6 +1066,13 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
     fontSize: 11,
     fontWeight: '900',
+  },
+
+  groupHelp: {
+    color: theme.colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 10,
   },
 
   groupRows: {

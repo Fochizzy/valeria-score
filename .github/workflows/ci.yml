@@ -58,6 +58,9 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
 
+      - name: Report web export size
+        run: npm run audit:bloat -- --export-only
+
   migration-drift:
     runs-on: ubuntu-latest
     # Secrets are unavailable to forked PRs; drift only matters on main.

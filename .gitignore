@@ -60,6 +60,8 @@ expo-devclient.log
 tmp-*
 
 # Claude / AI agent artifacts
+.claude/worktrees/
+.claude/settings.local.json
 .agents/
 .superpowers/
 skills-lock.json

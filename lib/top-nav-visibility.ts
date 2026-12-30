@@ -3,7 +3,6 @@ const PATHS_WITHOUT_BOTTOM_NAV = [
   '/create-user',
   '/reset-password',
   '/choose-player-id',
-  '/create-session',
   '/manage-data',
   '/duke-select',
   '/score',
