@@ -11,7 +11,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import AnalyticsSegmentedControl from '../components/AnalyticsSegmentedControl'
+import UnderlineTabs from '../components/UnderlineTabs'
 import DukeVsGlobalCard from '../components/DukeVsGlobalCard'
 import FinishDistributionCard from '../components/FinishDistributionCard'
 import FrequentOpponentsCard from '../components/FrequentOpponentsCard'
@@ -580,7 +580,7 @@ export default function PlayerStatsScreen() {
             rightDisabled={loggingOut}
           />
 
-          <AnalyticsSegmentedControl
+          <UnderlineTabs
             segments={analyticsRouteSegments}
             activeKey="players"
             onChange={handleAnalyticsRouteChange}

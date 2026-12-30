@@ -10,7 +10,7 @@ import {
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import AnalyticsSegmentedControl from '../components/AnalyticsSegmentedControl'
+import UnderlineTabs from '../components/UnderlineTabs'
 import AverageGameShapeCard from '../components/AverageGameShapeCard'
 import ManageAccountModal from '../components/ManageAccountModal'
 import MetaSnapshotCard from '../components/MetaSnapshotCard'
@@ -178,7 +178,7 @@ export default function GlobalTrendsScreen() {
             rightDisabled={loggingOut}
           />
 
-          <AnalyticsSegmentedControl
+          <UnderlineTabs
             segments={analyticsRouteSegments}
             activeKey="trends"
             onChange={handleAnalyticsRouteChange}

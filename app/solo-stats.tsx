@@ -11,7 +11,7 @@ import {
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import AnalyticsSegmentedControl from '../components/AnalyticsSegmentedControl'
+import UnderlineTabs from '../components/UnderlineTabs'
 import ManageAccountModal from '../components/ManageAccountModal'
 import PlayerCategoryBreakdownCard from '../components/PlayerCategoryBreakdownCard'
 import ValeriaHeader from '../components/ValeriaHeader'
@@ -591,7 +591,7 @@ export default function SoloStatsScreen() {
             rightDisabled={loggingOut}
           />
 
-          <AnalyticsSegmentedControl
+          <UnderlineTabs
             segments={analyticsRouteSegments}
             activeKey="solo"
             onChange={handleAnalyticsRouteChange}
