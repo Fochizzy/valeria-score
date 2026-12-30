@@ -9,12 +9,16 @@ import {
   View,
 } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import DukePicker from '../components/DukePicker'
 import { cards } from '../data/cards'
 import { cardImages } from '../data/cardImages'
 import { theme } from '../constants/theme'
 
+const valeriaLogo = require('../assets/Valeria_Only.png')
+
 export default function DukeSelectScreen() {
+  const insets = useSafeAreaInsets()
   const params = useLocalSearchParams<{
     sessionId?: string
     joinCode?: string
@@ -52,21 +56,31 @@ export default function DukeSelectScreen() {
     })
   }
 
+  function renderHeroHeader() {
+    return (
+      <View style={styles.heroCard}>
+        <Image source={valeriaLogo} style={styles.heroLogo} resizeMode="contain" />
+        <Text style={styles.heroTitle}>Pick Your Duke</Text>
+      </View>
+    )
+  }
+
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: insets.top + 8,
+          paddingBottom: insets.bottom + 24,
+        },
+      ]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
       {!selectedCard ? (
         <>
-          <View style={styles.topBar}>
-            <Text style={styles.title}>Dukes</Text>
-            <View style={styles.countPill}>
-              <Text style={styles.countPillText}>{filteredDukes.length}</Text>
-            </View>
-          </View>
+          {renderHeroHeader()}
 
           <View style={styles.searchCard}>
             <TextInput
@@ -75,6 +89,8 @@ export default function DukeSelectScreen() {
               onChangeText={setQuery}
               placeholder="Search dukes"
               placeholderTextColor={theme.colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
             />
           </View>
 
@@ -90,47 +106,51 @@ export default function DukeSelectScreen() {
           </View>
         </>
       ) : (
-        <View style={styles.selectedCard}>
-          <View style={styles.selectedImageWrap}>
-            {cardImages[selectedCard.slug] ? (
-              <Image
-                source={cardImages[selectedCard.slug]}
-                style={styles.selectedImage}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={styles.noImageState}>
-                <Text style={styles.noImageTitle}>Image Not Found</Text>
-                <Text style={styles.noImageText}>{selectedCard.name}</Text>
-              </View>
-            )}
+        <>
+          {renderHeroHeader()}
+
+          <View style={styles.selectedCard}>
+            <View style={styles.selectedImageWrap}>
+              {cardImages[selectedCard.slug] ? (
+                <Image
+                  source={cardImages[selectedCard.slug]}
+                  style={styles.selectedImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={styles.noImageState}>
+                  <Text style={styles.noImageTitle}>Image Not Found</Text>
+                  <Text style={styles.noImageText}>{selectedCard.name}</Text>
+                </View>
+              )}
+            </View>
+
+            <Text style={styles.selectedLabel}>Selected Duke</Text>
+            <Text style={styles.selectedName}>{selectedCard.name}</Text>
+
+            <View style={styles.actionRow}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.secondaryButton,
+                  pressed && styles.buttonPressed,
+                ]}
+                onPress={() => setSelectedSlug(null)}
+              >
+                <Text style={styles.secondaryButtonText}>Change</Text>
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  pressed && styles.buttonPressed,
+                ]}
+                onPress={handleUseDuke}
+              >
+                <Text style={styles.primaryButtonText}>Use Duke</Text>
+              </Pressable>
+            </View>
           </View>
-
-          <Text style={styles.selectedLabel}>Selected Duke</Text>
-          <Text style={styles.selectedName}>{selectedCard.name}</Text>
-
-          <View style={styles.actionRow}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.secondaryButton,
-                pressed && styles.buttonPressed,
-              ]}
-              onPress={() => setSelectedSlug(null)}
-            >
-              <Text style={styles.secondaryButtonText}>Change</Text>
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.buttonPressed,
-              ]}
-              onPress={handleUseDuke}
-            >
-              <Text style={styles.primaryButtonText}>Use Duke</Text>
-            </Pressable>
-          </View>
-        </View>
+        </>
       )}
     </ScrollView>
   )
@@ -143,47 +163,40 @@ const styles = StyleSheet.create({
   },
 
   content: {
-    padding: 12,
-    paddingBottom: 24,
+    padding: 16,
+    paddingBottom: 28,
   },
 
-  topBar: {
-    flexDirection: 'row',
+  heroCard: {
+    marginBottom: 8,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-    paddingHorizontal: 2,
+    paddingHorizontal: 16,
+    paddingTop: 2,
   },
 
-  title: {
-    color: theme.colors.text,
-    fontSize: 24,
+  heroLogo: {
+    width: '75%',
+    aspectRatio: 1390 / 610,
+    marginBottom: -10,
+  },
+
+  heroTitle: {
+    color: '#FFFFFF',
+    fontSize: 16,
     fontWeight: '900',
-  },
-
-  countPill: {
-    minWidth: 34,
-    height: 34,
-    borderRadius: 999,
-    backgroundColor: 'rgba(220, 203, 255, 0.12)',
-    borderWidth: 1,
-    borderColor: theme.colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-
-  countPillText: {
-    color: theme.colors.accent,
-    fontSize: 12,
-    fontWeight: '900',
+    textAlign: 'center',
+    letterSpacing: 3,
+    textShadowColor: 'rgba(47, 16, 64, 0.92)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 12,
+    textTransform: 'uppercase',
   },
 
   searchCard: {
-    backgroundColor: theme.colors.surfaceAlt,
+    backgroundColor: theme.colors.surfaceRaised,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.borderSoft ?? theme.colors.border,
     padding: 10,
     marginBottom: 10,
     ...theme.shadow.card,
@@ -203,29 +216,34 @@ const styles = StyleSheet.create({
 
   sectionCard: {
     backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.borderSoft ?? theme.colors.border,
     padding: 10,
+    paddingBottom: 12,
     ...theme.shadow.card,
   },
 
   selectedCard: {
     backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: 24,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: theme.colors.borderAccent ?? theme.colors.accent,
     padding: 14,
-    ...theme.shadow.glowStrong,
+    shadowColor: '#8B5CF6',
+    shadowOpacity: 0.32,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 10,
   },
 
   selectedImageWrap: {
     width: '100%',
-    aspectRatio: 1,
+    aspectRatio: 0.88,
     borderRadius: 22,
     overflow: 'hidden',
     backgroundColor: theme.colors.backgroundAlt,
-    marginBottom: 14,
+    marginBottom: 18,
   },
 
   selectedImage: {
@@ -261,18 +279,20 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.8,
     marginBottom: 4,
+    textAlign: 'center',
   },
 
   selectedName: {
     color: theme.colors.text,
     fontSize: 24,
     fontWeight: '900',
-    marginBottom: 14,
+    textAlign: 'center',
+    marginBottom: 16,
   },
 
   actionRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
   },
 
   secondaryButton: {
@@ -293,14 +313,14 @@ const styles = StyleSheet.create({
 
   primaryButton: {
     flex: 1,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: theme.colors.primary,
     borderRadius: 18,
     paddingVertical: 14,
     ...theme.shadow.glow,
   },
 
   primaryButtonText: {
-    color: theme.colors.background,
+    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '900',
     textAlign: 'center',

@@ -59,32 +59,17 @@ export default function DukePicker({
                   </View>
                 )}
 
-                <View style={styles.scrim} />
+                {isSelected ? (
+                  <View style={styles.selectedBadge}>
+                    <Text style={styles.selectedBadgeText}>Selected</Text>
+                  </View>
+                ) : null}
+              </View>
 
-                <View style={styles.textWrap}>
-                  <Text style={styles.name} numberOfLines={2}>
-                    {duke.name}
-                  </Text>
-                </View>
-
-                selectedBadge: {
-  position: 'absolute',
-  top: 8,
-  right: 8,
-  backgroundColor: 'rgba(139,92,246,0.92)',
-  borderWidth: 1,
-  borderColor: '#E6DAFF',
-  paddingHorizontal: 8,
-  paddingVertical: 4,
-  borderRadius: theme.radius.pill,
-},
-
-selectedBadgeText: {
-  color: '#FFF',
-  fontSize: 10,
-  fontWeight: '900',
-  letterSpacing: 0.4,
-},
+              <View style={styles.cardFooter}>
+                <Text style={styles.name} numberOfLines={2}>
+                  {duke.name}
+                </Text>
               </View>
             </Pressable>
           )
@@ -111,16 +96,24 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: 'hidden',
     marginBottom: 2,
-    backgroundColor: 'transparent',
+    backgroundColor: theme.colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSoft ?? theme.colors.border,
+    ...theme.shadow.card,
   },
 
   cardSelected: {
     transform: [{ scale: 1.02 }],
-    ...theme.shadow.glowStrong,
+    borderColor: theme.colors.borderAccent ?? theme.colors.primary,
+    shadowColor: '#8B5CF6',
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 8,
   },
 
   cardMuted: {
-    opacity: 0.36,
+    opacity: 0.42,
   },
 
   cardPressed: {
@@ -131,11 +124,10 @@ const styles = StyleSheet.create({
   imageWrap: {
     width: '100%',
     aspectRatio: 1,
-    borderRadius: 20,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     overflow: 'hidden',
-    backgroundColor: theme.colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.backgroundAlt ?? theme.colors.background,
   },
 
   image: {
@@ -166,27 +158,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  scrim: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: '46%',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-
-  textWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
+  cardFooter: {
+    minHeight: 74,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    justifyContent: 'center',
   },
 
   name: {
-    color: '#FFF',
-    fontSize: 13,
+    color: theme.colors.text,
+    fontSize: 12,
     lineHeight: 18,
     fontWeight: '900',
     textAlign: 'center',

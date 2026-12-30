@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Duke Header Options V2</title>
+    <style>
+      :root {
+        --bg: #0a0f1e;
+        --bg-alt: #12182b;
+        --surface: rgba(31, 22, 52, 0.94);
+        --border: rgba(170, 145, 255, 0.28);
+        --text: #f8f7ff;
+        --muted: #b2a7d8;
+        --purple: #8e72ff;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+        background:
+          radial-gradient(circle at top, rgba(158, 108, 255, 0.18), transparent 34%),
+          linear-gradient(180deg, #10172a 0%, var(--bg) 38%, #070b15 100%);
+        color: var(--text);
+      }
+
+      .page {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 32px 20px 40px;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: 32px;
+        line-height: 1.1;
+      }
+
+      .subtitle {
+        margin: 0 0 26px;
+        max-width: 780px;
+        color: var(--muted);
+        font-size: 18px;
+        line-height: 1.5;
+      }
+
+      .options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 20px;
+      }
+
+      .card {
+        border-radius: 28px;
+        border: 1px solid var(--border);
+        background: linear-gradient(180deg, rgba(39, 28, 66, 0.98), rgba(22, 16, 38, 0.98));
+        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.32);
+        overflow: hidden;
+      }
+
+      .meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 18px 0;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(170, 145, 255, 0.22);
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .frame {
+        margin: 14px 18px 18px;
+        border-radius: 32px;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at top, rgba(177, 127, 255, 0.24), transparent 32%),
+          linear-gradient(180deg, #0d1324 0%, #0a0f1e 100%);
+        border: 1px solid rgba(170, 145, 255, 0.16);
+      }
+
+      .phone {
+        position: relative;
+        min-height: 640px;
+        padding: 26px 18px 24px;
+      }
+
+      .header-shell {
+        position: relative;
+        padding-top: 6px;
+        margin-bottom: 18px;
+      }
+
+      .logo-wrap {
+        position: relative;
+        display: flex;
+        justify-content: center;
+        filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.36));
+      }
+
+      .logo {
+        width: 100%;
+        max-width: 470px;
+        display: block;
+        border-radius: 24px;
+      }
+
+      .title-tight,
+      .title-tighter {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        color: #ffffff;
+        font-weight: 900;
+        letter-spacing: 0.03em;
+        text-shadow:
+          0 2px 0 rgba(47, 16, 64, 0.92),
+          0 0 14px rgba(142, 114, 255, 0.22);
+      }
+
+      .title-tight {
+        bottom: 26px;
+        font-size: 24px;
+      }
+
+      .title-tighter {
+        bottom: 40px;
+        font-size: 24px;
+      }
+
+      .search-block {
+        margin-top: 2px;
+        padding: 16px;
+        border-radius: 24px;
+        background: rgba(42, 31, 70, 0.96);
+        border: 1px solid rgba(123, 92, 255, 0.22);
+      }
+
+      .search {
+        height: 66px;
+        display: flex;
+        align-items: center;
+        padding: 0 24px;
+        border-radius: 22px;
+        border: 1px solid rgba(170, 145, 255, 0.12);
+        background: var(--bg-alt);
+        color: #8f85b5;
+        font-size: 28px;
+        font-weight: 800;
+      }
+
+      .sample-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        margin-top: 18px;
+      }
+
+      .duke-card {
+        border-radius: 24px;
+        overflow: hidden;
+        background: rgba(41, 29, 70, 0.98);
+        border: 1px solid rgba(123, 92, 255, 0.16);
+      }
+
+      .duke-card img {
+        width: 100%;
+        display: block;
+        aspect-ratio: 1;
+        object-fit: cover;
+      }
+
+      .duke-card .name {
+        min-height: 74px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+        text-align: center;
+        font-size: 15px;
+        line-height: 1.25;
+        font-weight: 900;
+      }
+
+      .body {
+        padding: 0 18px 20px;
+      }
+
+      .body h2 {
+        margin: 0 0 8px;
+        font-size: 24px;
+      }
+
+      .body p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <h1>Tighter Duke Header</h1>
+      <p class="subtitle">
+        Same logo treatment, now with white <strong>Pick Your Duke</strong> text
+        pulled much closer to the bottom curve. The left version is tight; the
+        right version is even more tucked into the logo.
+      </p>
+
+      <div class="options">
+        <section class="card">
+          <div class="meta">
+            <div class="tag">A · Tight</div>
+          </div>
+          <div class="frame">
+            <div class="phone">
+              <div class="header-shell">
+                <div class="logo-wrap">
+                  <img class="logo" src="../../assets/Valeria_Only.png" alt="Valeria logo" />
+                </div>
+                <div class="title-tight">Pick Your Duke</div>
+              </div>
+              <div class="search-block">
+                <div class="search">Search dukes</div>
+                <div class="sample-grid">
+                  <div class="duke-card">
+                    <img src="../../assets/cards/aguilar_the_gilded_knight.png" alt="" />
+                    <div class="name">Aguilar the Gilded Knight</div>
+                  </div>
+                  <div class="duke-card">
+                    <img src="../../assets/cards/cornelius_the_dreamer.png" alt="" />
+                    <div class="name">Cornelius the Dreamer</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="body">
+            <h2>Tight</h2>
+            <p>
+              Much less gap than before, but the title still reads as a separate
+              line under the logo.
+            </p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="meta">
+            <div class="tag">B · Tighter</div>
+          </div>
+          <div class="frame">
+            <div class="phone">
+              <div class="header-shell">
+                <div class="logo-wrap">
+                  <img class="logo" src="../../assets/Valeria_Only.png" alt="Valeria logo" />
+                </div>
+                <div class="title-tighter">Pick Your Duke</div>
+              </div>
+              <div class="search-block">
+                <div class="search">Search dukes</div>
+                <div class="sample-grid">
+                  <div class="duke-card">
+                    <img src="../../assets/cards/daniela_the_huntress.png" alt="" />
+                    <div class="name">Daniela the Huntress</div>
+                  </div>
+                  <div class="duke-card">
+                    <img src="../../assets/cards/drakkenstrike.png" alt="" />
+                    <div class="name">Drakkenstrike</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="body">
+            <h2>Tighter</h2>
+            <p>
+              This one nests the title deeper into the arch so the header feels
+              more like a single crest.
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </body>
+</html>
