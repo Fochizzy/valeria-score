@@ -33,7 +33,7 @@ export default function UnderlineTabs<Key extends string>({
                 key={key}
                 accessibilityRole="tab"
                 accessibilityLabel={accessibilityLabel}
-                accessibilityState={{ selected }}
+                aria-selected={selected}
                 onPress={() => onChange(key)}
                 style={({ pressed }) => [
                   styles.tab,
