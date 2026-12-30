@@ -8,11 +8,13 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import { router, useLocalSearchParams } from 'expo-router'
+import { router, Stack, useLocalSearchParams } from 'expo-router'
 import DukePicker from '../components/DukePicker'
 import { cards } from '../data/cards'
 import { cardImages } from '../data/cardImages'
 import { theme } from '../constants/theme'
+
+const logo = require('../assets/valeria_logo.jpeg')
 
 export default function DukeSelectScreen() {
   const params = useLocalSearchParams<{
@@ -39,6 +41,17 @@ export default function DukeSelectScreen() {
     return dukeCards.find((card) => card.slug === selectedSlug) ?? null
   }, [dukeCards, selectedSlug])
 
+  const resultLabel = useMemo(() => {
+    if (selectedCard) return 'Duke ready'
+
+    const count = filteredDukes.length
+    if (query.trim()) {
+      return count === 1 ? '1 match' : `${count} matches`
+    }
+
+    return count === 1 ? '1 duke' : `${count} dukes`
+  }, [filteredDukes.length, query, selectedCard])
+
   function handleUseDuke() {
     if (!selectedCard) return
 
@@ -52,6 +65,16 @@ export default function DukeSelectScreen() {
     })
   }
 
+  function handleSelectDuke(slug: string) {
+    setSelectedSlug(slug)
+    setQuery('')
+  }
+
+  function handleChangeDuke() {
+    setSelectedSlug(null)
+    setQuery('')
+  }
+
   return (
     <ScrollView
       style={styles.screen}
@@ -59,15 +82,36 @@ export default function DukeSelectScreen() {
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
-      {!selectedCard ? (
-        <>
-          <View style={styles.topBar}>
-            <Text style={styles.title}>Dukes</Text>
-            <View style={styles.countPill}>
-              <Text style={styles.countPillText}>{filteredDukes.length}</Text>
-            </View>
+      <Stack.Screen options={{ headerShown: false }} />
+
+      <View style={styles.heroCard}>
+        <View style={styles.logoWrap}>
+          <Image source={logo} style={styles.logo} resizeMode="contain" />
+        </View>
+
+        <Text style={styles.kicker}>Duke Selection</Text>
+        <Text style={styles.heroTitle}>Pick Your Duke</Text>
+        <Text style={styles.heroSubtitle}>
+          {selectedCard
+            ? 'Your choice is locked in below. Review it, then move straight into scoring.'
+            : 'Search the duke deck, compare the card art, and tap one to preview your choice.'}
+        </Text>
+
+        <View style={styles.heroMetaRow}>
+          <View style={styles.countPill}>
+            <Text style={styles.countPillText}>{resultLabel}</Text>
           </View>
 
+          {selectedCard ? (
+            <View style={styles.statusPill}>
+              <Text style={styles.statusPillText}>Selected</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      {!selectedCard ? (
+        <>
           <View style={styles.searchCard}>
             <TextInput
               style={styles.search}
@@ -85,7 +129,7 @@ export default function DukeSelectScreen() {
                 name: duke.name,
               }))}
               selectedSlug={selectedSlug}
-              onSelect={setSelectedSlug}
+              onSelect={handleSelectDuke}
             />
           </View>
         </>
@@ -109,17 +153,7 @@ export default function DukeSelectScreen() {
           <Text style={styles.selectedLabel}>Selected Duke</Text>
           <Text style={styles.selectedName}>{selectedCard.name}</Text>
 
-          <View style={styles.actionRow}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.secondaryButton,
-                pressed && styles.buttonPressed,
-              ]}
-              onPress={() => setSelectedSlug(null)}
-            >
-              <Text style={styles.secondaryButtonText}>Change</Text>
-            </Pressable>
-
+          <View style={styles.actionStack}>
             <Pressable
               style={({ pressed }) => [
                 styles.primaryButton,
@@ -127,7 +161,17 @@ export default function DukeSelectScreen() {
               ]}
               onPress={handleUseDuke}
             >
-              <Text style={styles.primaryButtonText}>Use Duke</Text>
+              <Text style={styles.primaryButtonText}>Use this Duke</Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.secondaryButton,
+                pressed && styles.buttonPressed,
+              ]}
+              onPress={handleChangeDuke}
+            >
+              <Text style={styles.secondaryButtonText}>Change</Text>
             </Pressable>
           </View>
         </View>
@@ -143,40 +187,108 @@ const styles = StyleSheet.create({
   },
 
   content: {
-    padding: 12,
-    paddingBottom: 24,
+    padding: 16,
+    paddingBottom: 28,
   },
 
-  topBar: {
-    flexDirection: 'row',
+  heroCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.xxl,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSoft,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-    paddingHorizontal: 2,
+    paddingHorizontal: 20,
+    paddingVertical: 22,
+    marginBottom: 14,
+    ...theme.shadow.glow,
   },
 
-  title: {
-    color: theme.colors.text,
-    fontSize: 24,
+  logoWrap: {
+    width: 164,
+    height: 88,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+
+  logo: {
+    width: 156,
+    height: 82,
+  },
+
+  kicker: {
+    color: theme.colors.primaryLight,
+    fontSize: 11,
     fontWeight: '900',
+    textTransform: 'uppercase',
+    letterSpacing: 1.1,
+    marginBottom: 6,
+  },
+
+  heroTitle: {
+    color: theme.colors.text,
+    fontSize: 28,
+    lineHeight: 32,
+    fontWeight: '900',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+
+  heroSubtitle: {
+    color: theme.colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 14,
+  },
+
+  heroMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
 
   countPill: {
-    minWidth: 34,
-    height: 34,
-    borderRadius: 999,
+    minHeight: 34,
+    borderRadius: theme.radius.pill,
     backgroundColor: 'rgba(220, 203, 255, 0.12)',
     borderWidth: 1,
     borderColor: theme.colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
 
   countPillText: {
     color: theme.colors.accent,
     fontSize: 12,
     fontWeight: '900',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+
+  statusPill: {
+    minHeight: 34,
+    borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(112, 215, 165, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(112, 215, 165, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+
+  statusPillText: {
+    color: theme.colors.success,
+    fontSize: 12,
+    fontWeight: '900',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
 
   searchCard: {
@@ -216,12 +328,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.borderAccent ?? theme.colors.accent,
     padding: 14,
+    alignItems: 'center',
     ...theme.shadow.glowStrong,
   },
 
   selectedImageWrap: {
     width: '100%',
-    aspectRatio: 1,
+    maxWidth: 640,
+    aspectRatio: 0.92,
     borderRadius: 22,
     overflow: 'hidden',
     backgroundColor: theme.colors.backgroundAlt,
@@ -260,42 +374,41 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.8,
-    marginBottom: 4,
+    marginBottom: 6,
+    textAlign: 'center',
   },
 
   selectedName: {
     color: theme.colors.text,
     fontSize: 24,
     fontWeight: '900',
+    textAlign: 'center',
     marginBottom: 14,
   },
 
-  actionRow: {
-    flexDirection: 'row',
+  actionStack: {
+    width: '100%',
     gap: 10,
   },
 
   secondaryButton: {
-    flex: 1,
-    backgroundColor: theme.colors.surfaceRaised,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingVertical: 14,
+    width: '100%',
+    backgroundColor: 'transparent',
+    paddingVertical: 8,
   },
 
   secondaryButtonText: {
-    color: theme.colors.text,
+    color: theme.colors.textMuted,
     fontSize: 14,
     fontWeight: '900',
     textAlign: 'center',
   },
 
   primaryButton: {
-    flex: 1,
+    width: '100%',
     backgroundColor: theme.colors.accent,
     borderRadius: 18,
-    paddingVertical: 14,
+    paddingVertical: 16,
     ...theme.shadow.glow,
   },
 

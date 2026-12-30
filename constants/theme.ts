@@ -80,6 +80,13 @@ export const theme = {
       shadowOffset: { width: 0, height: 0 },
       elevation: 8,
     },
+    glowStrong: {
+      shadowColor: '#8B5CF6',
+      shadowOpacity: 0.44,
+      shadowRadius: 20,
+      shadowOffset: { width: 0, height: 0 },
+      elevation: 12,
+    },
   },
 }
 
