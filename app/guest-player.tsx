@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useFocusEffect } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import UnderlineTabs from '../components/UnderlineTabs'
 import JoinQrModal from '../components/JoinQrModal'
 import ValeriaHeader from '../components/ValeriaHeader'
 import { performSafeBackNavigation } from '../lib/back-navigation'
@@ -424,43 +425,14 @@ export default function GuestPlayerScreen() {
           <View style={styles.switchCard}>
             <Text style={styles.switchTitle}>Choose Flow</Text>
 
-            <View style={styles.modeRow}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.modeButton,
-                  mode === 'find' && styles.modeButtonActive,
-                  pressed && styles.buttonPressed,
-                ]}
-                onPress={() => setMode('find')}
-              >
-                <Text
-                  style={[
-                    styles.modeButtonText,
-                    mode === 'find' && styles.modeButtonTextActive,
-                  ]}
-                >
-                  Find Existing
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={({ pressed }) => [
-                  styles.modeButton,
-                  mode === 'create' && styles.modeButtonActive,
-                  pressed && styles.buttonPressed,
-                ]}
-                onPress={() => setMode('create')}
-              >
-                <Text
-                  style={[
-                    styles.modeButtonText,
-                    mode === 'create' && styles.modeButtonTextActive,
-                  ]}
-                >
-                  Create New
-                </Text>
-              </Pressable>
-            </View>
+            <UnderlineTabs<GuestPlayerMode>
+              segments={[
+                { key: 'find', label: 'Find Existing' },
+                { key: 'create', label: 'Create New' },
+              ]}
+              activeKey={mode}
+              onChange={setMode}
+            />
           </View>
 
           {sessionGuests.length > 0 && effectiveJoinCode ? (
@@ -719,37 +691,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '900',
     marginBottom: 10,
-  },
-
-  modeRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-
-  modeButton: {
-    flex: 1,
-    backgroundColor: theme.colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 14,
-    paddingVertical: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  modeButtonActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.borderAccent ?? theme.colors.accent,
-  },
-
-  modeButtonText: {
-    color: theme.colors.text,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-
-  modeButtonTextActive: {
-    color: theme.colors.text,
   },
 
   card: {

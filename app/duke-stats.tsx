@@ -7,13 +7,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import AnalyticsSegmentedControl from '../components/AnalyticsSegmentedControl'
+import UnderlineTabs from '../components/UnderlineTabs'
 import DukeGlobalAnalyticsPanel from '../components/DukeGlobalAnalyticsPanel'
 import DukeInputProfilePanel from '../components/DukeInputProfilePanel'
 import DukeInputMixHeatmapCard from '../components/DukeInputMixHeatmapCard'
@@ -93,7 +92,6 @@ function isMissingDukeInputAnalyticsError(message: string) {
 
 export default function DukeStatsScreen() {
   const insets = useSafeAreaInsets()
-  const { width } = useWindowDimensions()
   const [activeTab, setActiveTab] = useState<DukeStatsTab>('leaderboard')
   const [rows, setRows] = useState<ResolvedDukeStatsRow[]>([])
   const [refreshing, setRefreshing] = useState(false)
@@ -415,14 +413,16 @@ export default function DukeStatsScreen() {
     setActiveTab('selected')
   }, [screenState.filteredRows, screenState.selectedDukeSlug])
 
-  const tabLayoutMode = width < 430 ? 'fitCompact' : 'fit'
   const tabSegments = useMemo(() => {
     const selectedName = screenState.selectedRow?.duke_name
-    const selectedLabel = selectedName ? `Selected — ${selectedName}` : 'Selected Duke'
     return [
       { key: 'leaderboard', label: 'Leaderboard', badge: screenState.filteredRows.length },
       { key: 'breakdown', label: 'Duke Breakdown' },
-      { key: 'selected', label: selectedLabel },
+      {
+        key: 'selected',
+        label: 'Selected Duke',
+        accessibilityLabel: selectedName ? 'Selected Duke, ' + selectedName : 'Selected Duke',
+      },
       { key: 'global', label: 'Across Games' },
     ]
   }, [screenState.filteredRows.length, screenState.selectedRow?.duke_name])
@@ -665,7 +665,7 @@ export default function DukeStatsScreen() {
             subtitle="Leaderboard + icon trends"
           />
 
-          <AnalyticsSegmentedControl
+          <UnderlineTabs
             segments={analyticsRouteSegments}
             activeKey="dukes"
             onChange={handleAnalyticsRouteChange}
@@ -714,11 +714,10 @@ export default function DukeStatsScreen() {
                 </View>
               ) : null}
 
-              <AnalyticsSegmentedControl
+              <UnderlineTabs
                 segments={tabSegments}
                 activeKey={activeTab}
                 onChange={(key) => setActiveTab(key as DukeStatsTab)}
-                layoutMode={tabLayoutMode}
               />
 
               {screenState.selectedDukeSlug ? (
