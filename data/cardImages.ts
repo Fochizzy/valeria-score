@@ -23,6 +23,7 @@ export const cardImages: Record<string, ImageSourcePropType> = {
   simon_the_unclean: require('../assets/cards/simon_the_unclean.png'),
   sir_gustavo_the_wrathborn: require('../assets/cards/sir_gustavo_the_wrathborn.png'),
   sir_roberts_of_stoneblood: require('../assets/cards/sir_roberts_of_stoneblood.png'),
+  tsoukalos_the_conspirator: require('../assets/cards/tsoukalos_the_conspirator.png'),
   waryn_lord_of_rogues: require('../assets/cards/waryn_lord_of_rogues.png'),
   waybright_the_wise: require('../assets/cards/waybright_the_wise.png'),
 }

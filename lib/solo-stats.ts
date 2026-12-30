@@ -881,7 +881,7 @@ export async function saveSoloGameResult(input: {
 
   const { data, error } = await supabase
     .from('solo_game_results')
-    .insert(input.newGameId ? { ...payload, id: input.newGameId } : payload)
+    .insert({ ...payload, ...(input.newGameId ? { id: input.newGameId } : {}) })
     .select(
       'id, owner_user_id, player_duke_slug, dark_lord_duke_slug, victory_condition, winner, resolution, player_total, dark_lord_total, player_inputs, dark_lord_inputs, created_at, updated_at'
     )

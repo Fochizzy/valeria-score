@@ -33,6 +33,7 @@ import { getStatsForCard, type StatMetaItem } from '../data/statMeta'
 import {
   calculateTotalScore,
   createEmptyInputs,
+  getResourceGroups,
   getRuleText,
   hasAnyInput,
   normalizeScoreInputs,
@@ -99,7 +100,6 @@ const portraitDukeSlugs = new Set([
   'mulholland_the_brave',
   'sir_gustavo_the_wrathborn',
   'sir_roberts_of_stoneblood',
-  'tsoukalos_the_conspirator',
 ])
 
 type ScoreSaveActorIds = {
@@ -259,6 +259,10 @@ export default function ScoreScreen() {
     return dukeCards.find((card) => card.slug === selectedSlug) ?? null
   }, [dukeCards, selectedSlug])
   const selectedDukeThumbIsPortrait = selectedDuke ? portraitDukeSlugs.has(selectedDuke.slug) : false
+  const resourceGroups = useMemo(
+    () => selectedDuke ? getResourceGroups(selectedDuke) : [],
+    [selectedDuke]
+  )
 
   const filteredDukeCards = useMemo(() => {
     return filterDukesByQuery(dukeCards, dukeQuery)
@@ -1530,6 +1534,7 @@ export default function ScoreScreen() {
               key={stat.key}
               label={stat.label}
               ruleText={getRuleText(stat.key, selectedDuke.multipliers[stat.key] ?? 0)}
+              resourceGroup={resourceGroups.find((group) => group.keys.includes(stat.key))}
               value={inputs[stat.key]}
               onChange={(value) => updateInput(stat.key, value)}
               icon={stat.icon}

@@ -554,6 +554,31 @@ export const cards: DukeCard[] = [
     image: 'sir_gustavo_the_wrathborn.png',
   },
   {
+    name: 'Tsoukalos the Conspirator',
+    slug: 'tsoukalos_the_conspirator',
+    multipliers: {
+      // Two divisors: gold on its own, then mana and fight added together.
+      gold: 1,
+      magic: 2,
+      fight: 2,
+      vp: 1,
+      hammer: 0,
+      helmet: 0,
+      key: 0,
+      holy: 0,
+      citizenCount: 0,
+      monstersCount: 0,
+      monsterPoints: 1,
+      bossCount: 0,
+      lieutenantCount: 0,
+      beastCount: 0,
+      minionCount: 0,
+      domainCount: 2,
+      domainPoints: 1,
+    },
+    image: 'tsoukalos_the_conspirator.png',
+  },
+  {
     name: 'Waryn, Lord of Rogues',
     slug: 'waryn_lord_of_rogues',
     multipliers: {

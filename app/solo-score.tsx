@@ -43,7 +43,7 @@ import {
   type SoloResolution,
   type SoloSideRole,
 } from '../lib/solo-mode'
-import { getRuleText, calculateTotalScore } from '../lib/scoring'
+import { getResourceGroups, getRuleText, calculateTotalScore } from '../lib/scoring'
 import { loadSoloResultById, saveSoloGameResult } from '../lib/solo-stats'
 import { supabase } from '../lib/supabase'
 
@@ -52,7 +52,6 @@ const portraitDukeSlugs = new Set([
   'mulholland_the_brave',
   'sir_gustavo_the_wrathborn',
   'sir_roberts_of_stoneblood',
-  'tsoukalos_the_conspirator',
 ])
 
 const sidePalette = {
@@ -129,6 +128,7 @@ function SoloSideCard({
   )
   const groupedStats = useMemo(() => groupScoreScreenStats(visibleStats), [visibleStats])
   const imageSource = duke ? cardImages[duke.slug] : null
+  const resourceGroups = useMemo(() => duke ? getResourceGroups(duke) : [], [duke])
   const imagePortrait = duke ? portraitDukeSlugs.has(duke.slug) : false
   const winnerBanner = showWinnerRibbon ? buildSoloWinnerBanner(role === 'player' ? 'player' : 'dark_lord') : ''
   const groupedSections = [
@@ -259,6 +259,7 @@ function SoloSideCard({
                   key={`${role}-${stat.key}`}
                   label={stat.label}
                   ruleText={getRuleText(stat.key, duke.multipliers[stat.key] ?? 0)}
+                  resourceGroup={resourceGroups.find((resources) => resources.keys.includes(stat.key))}
                   value={scopedInputs[stat.key]}
                   onChange={(value) => onChangeInput(stat.key, value)}
                   icon={stat.icon}

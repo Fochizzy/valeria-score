@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import {
   Image,
   Pressable,
@@ -11,6 +11,7 @@ import {
 import * as Haptics from 'expo-haptics'
 import { theme } from '../constants/theme'
 import { scoreIcons } from '../data/scoreIcons'
+import type { ResourceGroup } from '../lib/scoring'
 import {
   RESOURCE_FORMULA_DIVIDER,
   RESOURCE_FORMULA_ICON_SIZE,
@@ -23,6 +24,7 @@ import {
 type Props = {
   label: string
   ruleText: string
+  resourceGroup?: ResourceGroup
   value: number
   onChange: (value: number) => void
   icon: ImageSourcePropType
@@ -91,6 +93,7 @@ function getAccentForTone(tone: ScoreRowAccentTone) {
 export function ScoreRow({
   label,
   ruleText,
+  resourceGroup,
   value,
   onChange,
   icon,
@@ -108,7 +111,6 @@ export function ScoreRow({
   const displayedRuleText = layout.plainRuleText
     ? ruleText.replace(/\s+/g, '')
     : ruleText
-  const modifierText = ruleText.replace(/\D+/g, '') || ruleText.trim()
 
   const [editText, setEditText] = useState<string>(String(value))
   const [editing, setEditing] = useState<boolean>(false)
@@ -215,7 +217,7 @@ export function ScoreRow({
     })
   }
 
-  function renderResourceFormula() {
+  function renderResourceFormula({ keys, divisor }: ResourceGroup) {
     return (
       <View
         style={[
@@ -228,35 +230,29 @@ export function ScoreRow({
       >
         <View style={styles.formulaLeadingIconSlot}>
           <Image
-            source={scoreIcons.gold}
+            source={scoreIcons[keys[0]]}
             style={styles.formulaIcon}
             resizeMode="contain"
             resizeMethod="resize"
           />
         </View>
 
-        <Text style={styles.formulaSymbol}>+</Text>
+        {keys.slice(1).map((key) => (
+          <Fragment key={key}>
+            <Text style={styles.formulaSymbol}>+</Text>
+            <Image
+              source={scoreIcons[key]}
+              style={styles.formulaIcon}
+              resizeMode="contain"
+              resizeMethod="resize"
+            />
+          </Fragment>
+        ))}
 
-        <Image
-          source={scoreIcons.fight}
-          style={styles.formulaIcon}
-          resizeMode="contain"
-          resizeMethod="resize"
-        />
-
-        <Text style={styles.formulaSymbol}>+</Text>
-
-        <Image
-          source={scoreIcons.magic}
-          style={styles.formulaIcon}
-          resizeMode="contain"
-          resizeMethod="resize"
-        />
-
-        <Text style={styles.formulaDivider}>{RESOURCE_FORMULA_DIVIDER}</Text>
+        <Text style={styles.formulaDivider}>{divisor === 1 ? '×' : RESOURCE_FORMULA_DIVIDER}</Text>
 
         <Text style={[styles.formulaModifier, { color: accent.ring }]}>
-          {modifierText}
+          {divisor}
         </Text>
       </View>
     )
@@ -309,8 +305,8 @@ export function ScoreRow({
             </View>
           ) : null}
 
-          {layout.resourceFormula ? (
-            renderResourceFormula()
+          {layout.resourceFormula && resourceGroup ? (
+            renderResourceFormula(resourceGroup)
           ) : layout.plainRuleText ? (
             <Text style={[styles.plainRule, { color: accent.ring }]}>
               {displayedRuleText}
