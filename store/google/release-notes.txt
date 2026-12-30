@@ -1,5 +1,3 @@
-- Join a table by scanning its code. No account and no install needed.
-- Give a guest a QR code of their own. The score goes to that guest's profile.
-- Invite players to your table instead of typing their password.
-- Added Tsoukalos the Conspirator.
-- Smaller download.
+- Updated all 25 Dukes and the scoring symbols with HD artwork.
+- Stats menus now fit in two rows. An underline shows which tab is open.
+- Find Existing and Create New use the same tabs when adding a guest.

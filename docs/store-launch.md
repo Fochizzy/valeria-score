@@ -73,7 +73,7 @@ The app already exists in Play Console, with production closed until a qualifyin
 
    > I made a free score keeper for Valeria: Card Kingdoms, and Google needs 12 people to test it for two weeks. Join with this link on your Android phone: [opt-in link]. Install it, score a game or try a pretend one, tell me what was confusing, and please keep it installed until [date].
 4. While the 14 days run, fill in the forms:
-   - **Store listing**: `store/filled/google/` (art-free: `google-artfree/`), screenshots from `store/screenshots/android-phone/`, `store/screenshots/feature-graphic.png`, and `store/play-icon.png` (the art-free files end in `-artfree`)
+   - **Store listing** uses the copy in `store/filled/google/` and the icon in `store/play-icon.png`. Use the captioned PNGs in `store/screenshots/android-phone/`, `android-tablet-7/` and `android-tablet-10/` in numerical order, plus `store/screenshots/feature-graphic.png`. The screenshot script generates raw captures and replaces the phone images and feature graphic, so run it in a separate working copy. For the art-free listing use `google-artfree/` and only the files and folders ending in `-artfree`.
    - **Data safety**: `store/privacy-answers.md`
    - **Content rating** and **target audience**: `store/content-rating.md`
    - **App access**: the demo account and the steps in `store/filled/apple/store.config.json`, under `notes`
