@@ -60,6 +60,7 @@ import {
   type SoloGameResultRow,
 } from '../lib/solo-stats'
 import { supabase } from '../lib/supabase'
+import { OnlineHistory, useOnlineFeed } from '../components/OnlineResults'
 import { Alert } from '../lib/themed-alert'
 
 const logo = require('../assets/valeria_logo.png')
@@ -113,6 +114,7 @@ function buildHistoryCardCopy(item: ManageDataHistoryItem) {
 
 export default function ManageDataScreen() {
   const [refreshing, setRefreshing] = useState(false)
+  const { snapshot: online, refreshOnline } = useOnlineFeed()
   const [working, setWorking] = useState(false)
   const [exportingCsv, setExportingCsv] = useState(false)
   const [visibleHistoryCount, setVisibleHistoryCount] = useState(20)
@@ -726,7 +728,7 @@ export default function ManageDataScreen() {
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
-                onRefresh={onRefresh}
+                onRefresh={() => { void refreshOnline(); void onRefresh() }}
                 tintColor={theme.colors.accent}
               />
             }
@@ -841,6 +843,7 @@ export default function ManageDataScreen() {
                 )}
               </View>
 
+              <OnlineHistory viewer={online.owner} />
               <View style={styles.sectionCard}>
                 <View style={styles.sectionHeader}>
                   <View style={styles.sectionIconWrap}>
@@ -852,7 +855,7 @@ export default function ManageDataScreen() {
                   </View>
 
                   <View style={styles.sectionHeaderCopy}>
-                    <Text style={styles.sectionTitle}>Completed Games</Text>
+                    <Text style={styles.sectionTitle}>Games saved in Score</Text>
                     <Text style={styles.sectionSubtitle}>
                       Finished games and solo runs tied to your account. Tap to open or hold for actions.
                     </Text>
@@ -884,7 +887,7 @@ export default function ManageDataScreen() {
 
                 {historyItems.length === 0 ? (
                   <View style={styles.emptyPanel}>
-                    <Text style={styles.emptyTitle}>No finished games yet</Text>
+                    <Text style={styles.emptyTitle}>No finished games saved in Score yet</Text>
                     <Text style={styles.emptyText}>
                       Completed multiplayer games and saved solo runs will appear here.
                     </Text>

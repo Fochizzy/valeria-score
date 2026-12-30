@@ -73,6 +73,7 @@ import {
 } from '../lib/player-stats-insights'
 import { clearActiveSessionState } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
+import { OnlineStats, useOnlineFeed } from '../components/OnlineResults'
 import ValeriaHeader from '../components/ValeriaHeader'
 
 type TimeWindow = PlayerStatsTimeWindow
@@ -106,6 +107,7 @@ export default function PlayerStatsScreen() {
   const [accountMenuVisible, setAccountMenuVisible] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const [viewerUserId, setViewerUserId] = useState<string | null | undefined>(undefined)
+  const { refreshOnline } = useOnlineFeed()
   const didLoadOnceRef = useRef(false)
   const requestedPlayerKey =
     typeof params.playerKey === 'string' && params.playerKey.trim()
@@ -562,7 +564,7 @@ export default function PlayerStatsScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={onRefresh}
+              onRefresh={() => { void refreshOnline(); void onRefresh() }}
               tintColor={theme.colors.accent}
             />
           }
@@ -618,6 +620,11 @@ export default function PlayerStatsScreen() {
                 label="Filter your stats by player count"
               />
 
+              {isViewerSelected || !selectedPlayerKey ? (
+                <OnlineStats viewer={viewerUserId} filters={{
+                  count: playerCountFilter, time: timeWindow, duke: dukeFilter,
+                }} />
+              ) : null}
               <FrequentOpponentsCard
                 opponents={frequentOpponents}
                 loading={frequentOpponentsLoading}

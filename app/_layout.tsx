@@ -19,6 +19,8 @@ import {
 import { subscribeToNotificationOpens } from '../lib/notification-responses'
 import { takePendingJoinCode } from '../lib/no-account'
 import { supabase } from '../lib/supabase'
+import { OnlineProvider } from '../components/OnlineResults'
+import { onlineTransport } from '../lib/online-transport'
 import { buildVictoryRoute } from '../lib/victory-route'
 import { resolveHardwareBackIntent } from '../lib/back-navigation'
 import { leaveGameToHub } from '../lib/leave-game'
@@ -29,6 +31,14 @@ import {
   noteTrackedRouteVisit,
 } from '../lib/route-history'
 import { shouldShowBottomNav } from '../lib/top-nav-visibility'
+import { resolveProfileDashboard } from '../lib/profile-dashboard-data'
+
+async function loadOnlineManualHistory() {
+  const { data, error } = await supabase.rpc('get_profile_dashboard')
+  if (error || !data || !Array.isArray(data.history)) throw new Error('History unavailable')
+  const { summary, history } = resolveProfileDashboard(data)
+  return { summary, history }
+}
 
 const manageAccountSwipeBackScreenOptions = Object.freeze({
   gestureEnabled: true,
@@ -158,6 +168,7 @@ function Layout() {
 
   return (
     <SafeAreaProvider>
+      <OnlineProvider auth={supabase.auth} transport={onlineTransport} loadManual={loadOnlineManualHistory}>
       <SafeAreaView style={styles.safe}>
         <StatusBar style="light" />
         <PageTitle title={isJoiningByLink ? 'Join the table - Valeria Score' : 'Valeria Score'} />
@@ -208,6 +219,7 @@ function Layout() {
 
         <ThemedAlertHost />
       </SafeAreaView>
+      </OnlineProvider>
     </SafeAreaProvider>
   )
 }

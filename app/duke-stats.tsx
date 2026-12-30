@@ -65,6 +65,7 @@ import type { PlayerCountFilter } from '../lib/player-count-filter'
 import type { PlayerCategoryStats } from '../lib/score-category-breakdown'
 import { clearActiveSessionState } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
+import { OnlineStats, useOnlineFeed } from '../components/OnlineResults'
 
 type DukeStatsTab = 'leaderboard' | 'breakdown' | 'selected' | 'global'
 
@@ -110,6 +111,7 @@ export default function DukeStatsScreen() {
   const [globalAnalyticsError, setGlobalAnalyticsError] = useState('')
   const [inputAnalyticsAvailable, setInputAnalyticsAvailable] = useState(true)
   const [viewerUserId, setViewerUserId] = useState<string | null | undefined>(undefined)
+  const { refreshOnline } = useOnlineFeed()
   const [dukeExtras, setDukeExtras] = useState<DukeExtras | null>(null)
   const [dukeExtrasLoading, setDukeExtrasLoading] = useState(false)
   const [dukeExtrasUnavailable, setDukeExtrasUnavailable] = useState(false)
@@ -650,7 +652,7 @@ export default function DukeStatsScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={onRefresh}
+              onRefresh={() => { void refreshOnline(); void onRefresh() }}
               tintColor={theme.colors.accent}
             />
           }
@@ -719,6 +721,11 @@ export default function DukeStatsScreen() {
                 layoutMode={tabLayoutMode}
               />
 
+              {screenState.selectedDukeSlug ? (
+                <OnlineStats viewer={viewerUserId} filters={{
+                  count: playerCountFilter, duke: screenState.selectedDukeSlug,
+                }} />
+              ) : null}
               {activePanel}
             </>
           )}

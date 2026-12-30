@@ -40,6 +40,7 @@ import { buildProtectedAnalyticsAccessState } from '../lib/protected-analytics-a
 import { getMyActiveTables, type InProgressSession } from '../lib/create-session'
 import { clearActiveSessionState, setActiveJoinCode, setActiveSessionId } from '../lib/sessions'
 import { supabase } from '../lib/supabase'
+import { useOnlineResults } from '../components/OnlineResults'
 
 const pageSurface = {
   panel: 'rgba(25, 18, 43, 0.74)',
@@ -175,13 +176,20 @@ export default function ProfileScreen() {
   const activeGuestProfileId =
     typeof params.guestProfileId === 'string' ? params.guestProfileId : ''
 
-  const [dashboard, setDashboard] = useState<ProfileDashboard>(createEmptyProfileDashboard())
+  const [baseDashboard, setDashboard] = useState<ProfileDashboard>(createEmptyProfileDashboard())
+  const [dashboardOwner, setDashboardOwner] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const [accountMenuVisible, setAccountMenuVisible] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [viewerUserId, setViewerUserId] = useState<string | null | undefined>(undefined)
+  const { dashboard, panel: onlinePanel, openDetail, refreshOnline,
+    displayHistory, onlineLabel } = useOnlineResults(
+    viewerUserId === dashboardOwner ? viewerUserId : null,
+    Boolean(activeGuestProfileId),
+    baseDashboard,
+  )
   const [categoryInsights, setCategoryInsights] = useState<CategoryInsight[]>([])
   const [activeTables, setActiveTables] = useState<InProgressSession[]>([])
   const [frequentOpponents, setFrequentOpponents] = useState<FrequentOpponent[]>([])
@@ -244,6 +252,7 @@ export default function ProfileScreen() {
       setViewerUserId(user?.id ?? null)
 
       if (!user) {
+        setDashboardOwner(null)
         setDashboard(createEmptyProfileDashboard())
         setCategoryInsights([])
         setActiveTables([])
@@ -261,6 +270,7 @@ export default function ProfileScreen() {
       if (error) throw error
 
       setDashboard(resolveProfileDashboard(data))
+      setDashboardOwner(user.id)
       setActiveTables(nextActiveTables)
       didLoadOnceRef.current = true
 
@@ -475,7 +485,7 @@ export default function ProfileScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={onRefresh}
+              onRefresh={() => { void refreshOnline(); void onRefresh() }}
               tintColor={theme.colors.accent}
             />
           }
@@ -552,6 +562,7 @@ export default function ProfileScreen() {
                 </View>
               ) : null}
 
+              {onlinePanel}
               <View style={styles.summaryCard}>
                 <Text style={styles.kicker}>
                   {viewingGuestProfile ? 'Guest Profile Snapshot' : 'Profile Snapshot'}
@@ -736,7 +747,7 @@ export default function ProfileScreen() {
                             pressed && styles.buttonPressed,
                           ]}
                           onPress={() =>
-                            router.push({
+                            openDetail(targetSessionId) || router.push({
                               pathname: '/game-recap',
                               params: { sessionId: targetSessionId },
                             })
@@ -762,18 +773,18 @@ export default function ProfileScreen() {
                 <View style={styles.sectionCard}>
                   <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>Recent Games</Text>
-                    {history.length > 0 ? (
-                      <Text style={styles.sectionMeta}>{history.length} finalized</Text>
+                    {displayHistory.length > 0 ? (
+                      <Text style={styles.sectionMeta}>{displayHistory.length} finalized</Text>
                     ) : null}
                   </View>
 
-                  {history.length > 0 ? (
+                  {displayHistory.length > 0 ? (
                     <Text style={styles.sectionHint}>
                       Press &amp; hold any row for game details.
                     </Text>
                   ) : null}
 
-                  {history.length === 0 ? (
+                  {displayHistory.length === 0 ? (
                     <View style={styles.emptyStateCard}>
                       <Text style={styles.emptyTitle}>No finalized games yet</Text>
                       <Text style={styles.emptyText}>
@@ -791,7 +802,7 @@ export default function ProfileScreen() {
                       </Pressable>
                     </View>
                   ) : (
-                    history.map((row, index) => (
+                    displayHistory.map((row, index) => (
                       <Pressable
                         key={`${row.sessionId}-${index}`}
                         style={({ pressed }) => [
@@ -799,7 +810,7 @@ export default function ProfileScreen() {
                           pressed && styles.rowCardPressed,
                         ]}
                         onLongPress={() =>
-                          router.push({
+                          openDetail(row.sessionId) || router.push({
                             pathname: '/game-recap',
                             params: { sessionId: row.sessionId },
                           })
@@ -835,6 +846,7 @@ export default function ProfileScreen() {
                                 })}
                               </Text>
                               <Text style={styles.rowSub}>
+                                {onlineLabel(row.sessionId)}
                                 {formatDate(row.updatedAt)} · {row.playerCount}-player table
                               </Text>
                             </View>
